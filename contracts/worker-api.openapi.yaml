@@ -1,0 +1,256 @@
+openapi: 3.0.3
+info:
+  title: CV AI worker
+  version: 1.2.0
+  description: >-
+    Optional AI. Every app feature works without it; apps treat every AI call as optional and never retry in a loop.
+    Local mock first (lane E). No real keys are created or stored; provider keys are future environment secrets on the worker, never in an app.
+    Changes from 1.0.0: request headers, optional warnings[], one shared error body with a closed code enum, statuses 400/403/413/422,
+    /v1/quota works without headers.
+    1.2.0 adds POST /v1/ai/suggest-edits (before/after/reason proposals, never auto-applied, placeholders instead of invented numbers).
+servers:
+  - url: http://localhost:8787
+x-rules:
+  - Per-install daily cap default 3 (config), hard server cap default 400 (config), fallback order configurable.
+  - No CV text is stored or logged. No error body, warning or log line ever contains CV text.
+  - Request bodies are size limited (default 64 KB, field limits below).
+  - The quota day is UTC. resetAt is an ISO 8601 UTC timestamp.
+  - Apps show the real remaining number from /v1/quota. On SERVER_CAP they show "AI is busy today, try tomorrow". On any 429 they honor Retry-After and do not retry automatically.
+  - X-Guard-Token is an abuse deterrent only. It is public and is NOT proof of identity or of a genuine device. The real limits are the per-install and server caps.
+  - X-Install-Id is a random UUID made on the device, never derived from hardware, advertising or account ids. The user can reset it (this gives a fresh daily allowance; the server cap bounds the damage).
+  - warnings[].message is for developers and is never shown to the user as is; apps map warnings[].code to their own localized text.
+paths:
+  /v1/ai/polish:
+    post:
+      summary: Polish text the user wrote (grammar, clarity). Never invents facts.
+      parameters: [ { $ref: '#/components/parameters/InstallId' }, { $ref: '#/components/parameters/Platform' }, { $ref: '#/components/parameters/GuardToken' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [locale, text], properties: { locale: { type: string }, text: { type: string, maxLength: 1500 }, role: { type: string, maxLength: 80 } } }
+      responses:
+        '200': { $ref: '#/components/responses/AiResult' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Quota' }
+  /v1/ai/summary:
+    post:
+      summary: Draft a professional summary from CV facts the client sends.
+      parameters: [ { $ref: '#/components/parameters/InstallId' }, { $ref: '#/components/parameters/Platform' }, { $ref: '#/components/parameters/GuardToken' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [locale, facts], properties: { locale: { type: string }, facts: { type: object } } }
+      responses:
+        '200': { $ref: '#/components/responses/AiResult' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Quota' }
+  /v1/ai/cover-letter:
+    post:
+      summary: Draft a cover letter from resolved CV and pasted job text.
+      parameters: [ { $ref: '#/components/parameters/InstallId' }, { $ref: '#/components/parameters/Platform' }, { $ref: '#/components/parameters/GuardToken' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [locale, cv, job], properties: { locale: { type: string }, cv: { type: object }, job: { type: string, maxLength: 6000 }, tone: { enum: [formal, friendly, concise] } } }
+      responses:
+        '200': { $ref: '#/components/responses/AiResult' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Quota' }
+  /v1/ai/structure-import:
+    post:
+      summary: Turn raw extracted CV text into import-result JSON. 422 IMPORT_INVALID when the result still fails validation after one retry.
+      parameters: [ { $ref: '#/components/parameters/InstallId' }, { $ref: '#/components/parameters/Platform' }, { $ref: '#/components/parameters/GuardToken' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [text], properties: { text: { type: string, maxLength: 20000 }, hintLocale: { type: string } } }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: 'import-result.schema.json' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Quota' }
+  /v1/ai/translate-draft:
+    post:
+      summary: Optional draft of one line in another locale. Client must show it for accept or edit; never auto-applied. Response includes numbers/names found in the source so the client can verify they all survive.
+      parameters: [ { $ref: '#/components/parameters/InstallId' }, { $ref: '#/components/parameters/Platform' }, { $ref: '#/components/parameters/GuardToken' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [from, to, text], properties: { from: { type: string }, to: { type: string }, text: { type: string, maxLength: 600 } } }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [text, preserved]
+                properties:
+                  text: { type: string }
+                  provider: { type: string }
+                  warnings: { $ref: '#/components/schemas/Warnings' }
+                  preserved: { type: object, properties: { numbers: { type: array, items: { type: string } }, names: { type: array, items: { type: string } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Quota' }
+  /v1/ai/suggest-edits:
+    post:
+      summary: >-
+        Suggest edits to several CV lines at once. Returns proposals, never applies anything. Each proposal has before (the exact text
+        the client sent), after, and a reason code. The server never invents numbers: where a number would help, after holds a placeholder
+        token ([X%], [N], [AMOUNT], [PERIOD]) and placeholders[] carries a question code. The client must ask the user and substitute the
+        answer, or leave the proposal unaccepted; a proposal whose after still contains a token must never be applied as is.
+        One call is one quota action whatever the number of items; an empty proposals list costs nothing.
+      parameters: [ { $ref: '#/components/parameters/InstallId' }, { $ref: '#/components/parameters/Platform' }, { $ref: '#/components/parameters/GuardToken' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [locale, items]
+              properties:
+                locale: { type: string }
+                focus: { type: string, enum: [clarity, impact, concise] }
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 12
+                  description: Only lines that are visible in the CV. Total text at most 4000 characters (413 TOO_LARGE otherwise).
+                  items:
+                    type: object
+                    required: [path, text]
+                    properties:
+                      path:
+                        type: string
+                        maxLength: 200
+                        pattern: '^[A-Za-z0-9_.\[\]-]{1,200}$'
+                        description: Opaque id of the line (a CV document path). Echoed back and never interpreted. Unique per request.
+                      text: { type: string, maxLength: 600 }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [proposals]
+                properties:
+                  provider: { type: string }
+                  proposals: { type: array, items: { $ref: '#/components/schemas/Proposal' } }
+                  warnings: { $ref: '#/components/schemas/Warnings' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Quota' }
+  /v1/quota:
+    get:
+      summary: Remaining AI actions for this install today. Works without any header; without X-Install-Id it reports what a fresh install would get (limited by the server cap).
+      parameters: [ { $ref: '#/components/parameters/InstallIdOptional' } ]
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { type: object, required: [remaining, resetAt], properties: { remaining: { type: integer }, resetAt: { type: string } } } } } }
+        '400': { $ref: '#/components/responses/Error' }
+components:
+  parameters:
+    InstallId:
+      name: X-Install-Id
+      in: header
+      required: true
+      description: Random UUID generated on the device. Never derived from hardware or account ids. The user can reset it.
+      schema: { type: string, format: uuid }
+    InstallIdOptional:
+      name: X-Install-Id
+      in: header
+      required: false
+      schema: { type: string, format: uuid }
+    Platform:
+      name: X-Platform
+      in: header
+      required: true
+      schema: { type: string, enum: [android, web] }
+    GuardToken:
+      name: X-Guard-Token
+      in: header
+      required: false
+      description: Turnstile token (web) or Play Integrity token (android). Abuse deterrent only. Public, not proof of identity.
+      schema: { type: string }
+  schemas:
+    Warnings:
+      type: array
+      description: Absent means none. A result with warnings must not be applied automatically.
+      items:
+        type: object
+        required: [code, message]
+        properties:
+          code: { type: string, enum: [NUMBERS_CHANGED, NAMES_CHANGED, EMPTY_OUTPUT, TRUNCATED, PROVIDER_FALLBACK] }
+          message: { type: string }
+    Proposal:
+      type: object
+      required: [id, path, before, after, reason]
+      description: One suggested change. The user accepts or rejects each one separately. Nothing is auto-applied.
+      properties:
+        id: { type: string }
+        path: { type: string, description: Same value the client sent. }
+        before: { type: string, description: Exact text the client sent for this path. }
+        after: { type: string, description: Proposed text. Every number, date and name of before survives; no new number appears except through a placeholder token. }
+        reason:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string, enum: [FIX_GRAMMAR, STRONGER_VERB, REMOVE_FIRST_PERSON, ADD_METRIC_PLACEHOLDER, CLARITY, REMOVE_REPETITION] }
+            message: { type: string, description: Developer text. The app shows its own localized text chosen by code. }
+        placeholders:
+          type: array
+          description: One entry per distinct token present in after.
+          items:
+            type: object
+            required: [token, question]
+            properties:
+              token: { type: string, enum: ['[X%]', '[N]', '[AMOUNT]', '[PERIOD]'] }
+              question:
+                type: object
+                required: [code, message]
+                properties:
+                  code: { type: string, enum: [ASK_PERCENT, ASK_COUNT, ASK_AMOUNT, ASK_PERIOD] }
+                  message: { type: string }
+    ErrorCode:
+      type: string
+      enum: [BAD_REQUEST, BAD_JSON, BAD_INSTALL, BAD_PLATFORM, GUARD_DENIED, TOO_LARGE, IMPORT_INVALID, NOT_FOUND, METHOD_NOT_ALLOWED, INTERNAL]
+  responses:
+    AiResult:
+      description: ok
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [text]
+            properties:
+              text: { type: string }
+              provider: { type: string }
+              warnings: { $ref: '#/components/schemas/Warnings' }
+    Error:
+      description: Error. 400 BAD_REQUEST|BAD_JSON|BAD_INSTALL|BAD_PLATFORM, 403 GUARD_DENIED, 413 TOO_LARGE (body over size limits), 422 IMPORT_INVALID. Never contains CV text.
+      content:
+        application/json:
+          schema: { type: object, required: [code, message], properties: { code: { $ref: '#/components/schemas/ErrorCode' }, message: { type: string } } }
+    Quota:
+      description: Quota or provider exhausted. Honor Retry-After. Never retry in a loop.
+      headers:
+        Retry-After: { schema: { type: integer } }
+      content:
+        application/json:
+          schema: { type: object, required: [code, message], properties: { code: { type: string, enum: [DEVICE_CAP, SERVER_CAP, PROVIDERS_DOWN] }, message: { type: string } } }

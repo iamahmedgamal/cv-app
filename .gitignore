@@ -1,0 +1,26 @@
+node_modules/
+*.ttf
+*.otf
+*.woff2
+*.pdf
+*.png
+*.jpg
+!docs/**/*.png
+.DS_Store
+
+# The five pdf fonts are committed: they are the exact bytes every measured number depends on, and an
+# offline build cannot fetch them. OFL-1.1 allows redistribution; the licence texts sit beside them.
+!contracts/fonts-pdf/*.ttf
+!engine-pdf/web/fonts-pdf/*.ttf
+
+# The UI face is IBM Plex Sans Arabic, Regular and Bold, unmodified: the OFL requires the bytes to travel with the
+# repository, and an offline build cannot fetch them.
+!android/app/src/main/res/font/*.ttf
+
+# The five PDF fonts the engine bundle opens (FontPack.REQUIRED, hashed by assets/pdf/fonts.lock.json). Without
+# them every export fails with "font ... missing from the bundle", and a *.ttf ignore rule had kept them out of
+# the tree entirely.
+!android/app/src/main/assets/pdf/*.ttf
+
+dist/
+engine-pdf/web/cvrender-nat

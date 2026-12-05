@@ -1,0 +1,622 @@
+{
+ "schemaVersion": 1,
+ "locale": "ar",
+ "dir": "rtl",
+ "page": "A4",
+ "templateId": "clean-1",
+ "style": {
+  "margins": "normal",
+  "dateFormat": "MMM YYYY",
+  "digits": "latin",
+  "photoShape": "round",
+  "fontSizeScale": 1,
+  "accent": "#141414"
+ },
+ "header": {
+  "name": [
+   {
+    "text": "أحمد جمال",
+    "dir": "rtl",
+    "kind": "name"
+   }
+  ],
+  "contacts": [
+   {
+    "runs": [
+     {
+      "text": "test.user@example.com",
+      "dir": "ltr",
+      "kind": "email",
+      "isolate": true
+     }
+    ]
+   },
+   {
+    "runs": [
+     {
+      "text": "+20 100 123 4567",
+      "dir": "ltr",
+      "kind": "phone",
+      "isolate": true
+     }
+    ]
+   },
+   {
+    "runs": [
+     {
+      "text": "القاهرة، مصر",
+      "dir": "rtl",
+      "kind": "text"
+     }
+    ]
+   },
+   {
+    "runs": [
+     {
+      "text": "linkedin.com/in/test-user",
+      "dir": "ltr",
+      "kind": "url",
+      "isolate": true
+     }
+    ]
+   }
+  ],
+  "photo": null,
+  "headline": [
+   {
+    "text": "مدير حساب ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "Key Account Manager",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   }
+  ]
+ },
+ "sections": [
+  {
+   "id": "summary",
+   "kind": "summary",
+   "title": {
+    "text": "نبذة مهنية",
+    "dir": "rtl",
+    "kind": "label"
+   },
+   "items": [
+    {
+     "id": "summary",
+     "lines": [
+      {
+       "role": "body",
+       "runs": [
+        {
+         "text": "مدير حساب بخبرة ٥ سنوات في إدارة العملاء لدى ",
+         "dir": "rtl",
+         "kind": "text"
+        },
+        {
+         "text": "Orange Egypt",
+         "dir": "ltr",
+         "kind": "latin-term",
+         "isolate": true
+        },
+        {
+         "text": " و",
+         "dir": "rtl",
+         "kind": "text"
+        },
+        {
+         "text": "Vodafone",
+         "dir": "ltr",
+         "kind": "latin-term",
+         "isolate": true
+        },
+        {
+         "text": "، حققت زيادة ",
+         "dir": "rtl",
+         "kind": "text"
+        },
+        {
+         "text": "25%",
+         "dir": "ltr",
+         "kind": "number",
+         "isolate": true
+        },
+        {
+         "text": " في الإيرادات باستخدام ",
+         "dir": "rtl",
+         "kind": "text"
+        },
+        {
+         "text": "C++",
+         "dir": "ltr",
+         "kind": "latin-term",
+         "isolate": true
+        },
+        {
+         "text": " و ",
+         "dir": "rtl",
+         "kind": "text"
+        },
+        {
+         "text": "SQL",
+         "dir": "ltr",
+         "kind": "latin-term",
+         "isolate": true
+        },
+        {
+         "text": " و ",
+         "dir": "rtl",
+         "kind": "text"
+        },
+        {
+         "text": "CRM",
+         "dir": "ltr",
+         "kind": "latin-term",
+         "isolate": true
+        },
+        {
+         "text": ".",
+         "dir": "rtl",
+         "kind": "text"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "experience",
+   "kind": "experience",
+   "title": {
+    "text": "الخبرة العملية",
+    "dir": "rtl",
+    "kind": "label"
+   },
+   "items": [
+    {
+     "id": "e1",
+     "lines": [
+      {
+       "role": "title",
+       "runs": [
+        {
+         "text": "مدير حساب",
+         "dir": "rtl",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "subtitle",
+       "runs": [
+        {
+         "text": "Orange Egypt",
+         "dir": "ltr",
+         "kind": "latin-term",
+         "isolate": true
+        },
+        {
+         "text": " | القاهرة",
+         "dir": "rtl",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "date",
+       "runs": [
+        {
+         "text": "يناير 2022 – يونيو 2024",
+         "dir": "rtl",
+         "kind": "date",
+         "isolate": true
+        }
+       ]
+      },
+      {
+       "role": "bullet",
+       "runs": [
+        {
+         "text": "إدارة ",
+         "dir": "rtl",
+         "kind": "text"
+        },
+        {
+         "text": "40",
+         "dir": "ltr",
+         "kind": "number",
+         "isolate": true
+        },
+        {
+         "text": " حسابًا رئيسيًا بقيمة ",
+         "dir": "rtl",
+         "kind": "text"
+        },
+        {
+         "text": "3.5",
+         "dir": "ltr",
+         "kind": "number",
+         "isolate": true
+        },
+        {
+         "text": " مليون جنيه",
+         "dir": "rtl",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "bullet",
+       "runs": [
+        {
+         "text": "خفض معدل فقدان العملاء بنسبة ",
+         "dir": "rtl",
+         "kind": "text"
+        },
+        {
+         "text": "12%",
+         "dir": "ltr",
+         "kind": "number",
+         "isolate": true
+        },
+        {
+         "text": " خلال ",
+         "dir": "rtl",
+         "kind": "text"
+        },
+        {
+         "text": "C#",
+         "dir": "ltr",
+         "kind": "latin-term",
+         "isolate": true
+        },
+        {
+         "text": " و ",
+         "dir": "rtl",
+         "kind": "text"
+        },
+        {
+         "text": ".NET",
+         "dir": "ltr",
+         "kind": "latin-term",
+         "isolate": true
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "e2",
+     "lines": [
+      {
+       "role": "title",
+       "runs": [
+        {
+         "text": "مندوب مبيعات",
+         "dir": "rtl",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "subtitle",
+       "runs": [
+        {
+         "text": "Vodafone Egypt",
+         "dir": "ltr",
+         "kind": "latin-term",
+         "isolate": true
+        }
+       ]
+      },
+      {
+       "role": "date",
+       "runs": [
+        {
+         "text": "مارس 2019 – ديسمبر 2021",
+         "dir": "rtl",
+         "kind": "date",
+         "isolate": true
+        }
+       ]
+      },
+      {
+       "role": "bullet",
+       "runs": [
+        {
+         "text": "تجاوز هدف المبيعات الشهري بنسبة ",
+         "dir": "rtl",
+         "kind": "text"
+        },
+        {
+         "text": "130%",
+         "dir": "ltr",
+         "kind": "number",
+         "isolate": true
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "education",
+   "kind": "education",
+   "title": {
+    "text": "التعليم",
+    "dir": "rtl",
+    "kind": "label"
+   },
+   "items": [
+    {
+     "id": "d1",
+     "lines": [
+      {
+       "role": "title",
+       "runs": [
+        {
+         "text": "بكالوريوس تجارة | إدارة أعمال",
+         "dir": "rtl",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "subtitle",
+       "runs": [
+        {
+         "text": "جامعة القاهرة",
+         "dir": "rtl",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "date",
+       "runs": [
+        {
+         "text": "سبتمبر 2014 – يونيو 2018",
+         "dir": "rtl",
+         "kind": "date",
+         "isolate": true
+        }
+       ]
+      },
+      {
+       "role": "body",
+       "runs": [
+        {
+         "text": "جيد جدًا",
+         "dir": "rtl",
+         "kind": "text"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "skills",
+   "kind": "skills",
+   "title": {
+    "text": "المهارات",
+    "dir": "rtl",
+    "kind": "label"
+   },
+   "items": [
+    {
+     "id": "s1",
+     "lines": [
+      {
+       "role": "tag",
+       "runs": [
+        {
+         "text": "Excel",
+         "dir": "ltr",
+         "kind": "latin-term",
+         "isolate": true
+        }
+       ],
+       "group": [
+        {
+         "text": "الأدوات",
+         "dir": "rtl",
+         "kind": "text"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "s2",
+     "lines": [
+      {
+       "role": "tag",
+       "runs": [
+        {
+         "text": "SQL",
+         "dir": "ltr",
+         "kind": "latin-term",
+         "isolate": true
+        }
+       ],
+       "group": [
+        {
+         "text": "الأدوات",
+         "dir": "rtl",
+         "kind": "text"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "s3",
+     "lines": [
+      {
+       "role": "tag",
+       "runs": [
+        {
+         "text": "التفاوض",
+         "dir": "rtl",
+         "kind": "text"
+        }
+       ],
+       "group": [
+        {
+         "text": "المهارات الشخصية",
+         "dir": "rtl",
+         "kind": "text"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "s4",
+     "lines": [
+      {
+       "role": "tag",
+       "runs": [
+        {
+         "text": "إدارة الحسابات",
+         "dir": "rtl",
+         "kind": "text"
+        }
+       ],
+       "group": [
+        {
+         "text": "المهارات الشخصية",
+         "dir": "rtl",
+         "kind": "text"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "languages",
+   "kind": "languages",
+   "title": {
+    "text": "اللغات",
+    "dir": "rtl",
+    "kind": "label"
+   },
+   "items": [
+    {
+     "id": "l1",
+     "lines": [
+      {
+       "role": "title",
+       "runs": [
+        {
+         "text": "العربية",
+         "dir": "rtl",
+         "kind": "text"
+        },
+        {
+         "text": " – ",
+         "dir": "rtl",
+         "kind": "text"
+        },
+        {
+         "text": "اللغة الأم",
+         "dir": "rtl",
+         "kind": "label"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "l2",
+     "lines": [
+      {
+       "role": "title",
+       "runs": [
+        {
+         "text": "الإنجليزية",
+         "dir": "rtl",
+         "kind": "text"
+        },
+        {
+         "text": " – ",
+         "dir": "rtl",
+         "kind": "text"
+        },
+        {
+         "text": "طلاقة",
+         "dir": "rtl",
+         "kind": "label"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "courses",
+   "kind": "courses",
+   "title": {
+    "text": "الدورات التدريبية",
+    "dir": "rtl",
+    "kind": "label"
+   },
+   "items": [
+    {
+     "id": "c1",
+     "lines": [
+      {
+       "role": "title",
+       "runs": [
+        {
+         "text": "أساسيات التفاوض",
+         "dir": "rtl",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "subtitle",
+       "runs": [
+        {
+         "text": "Coursera",
+         "dir": "ltr",
+         "kind": "latin-term",
+         "isolate": true
+        }
+       ]
+      },
+      {
+       "role": "date",
+       "runs": [
+        {
+         "text": "مايو 2023",
+         "dir": "rtl",
+         "kind": "date",
+         "isolate": true
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "footer": {
+  "page": "صفحة",
+  "of": "من",
+  "digitChars": "0123456789"
+ },
+ "warnings": []
+}

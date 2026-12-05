@@ -1,0 +1,38 @@
+{
+ "schemaVersion": 1,
+ "cvId": "cv1",
+ "findings": [
+  {
+   "id": "SECTION_EMPTY:cvs[0].sections.experience:default",
+   "code": "SECTION_EMPTY",
+   "severity": "suggest",
+   "path": "cvs[0].sections.experience",
+   "messageKey": "check.section_empty",
+   "params": {
+    "section": "experience"
+   }
+  }
+ ],
+ "completeness": {
+  "percent": 27,
+  "missing": [
+   "profile.personal.headline",
+   "profile.personal.phone",
+   "profile.personal.city",
+   "profile.experience",
+   "profile.experience.bullets",
+   "profile.personal.links"
+  ]
+ },
+ "keywordGap": {
+  "jobHash": "e713d2fe63012dff",
+  "present": [],
+  "missing": [
+   "crm",
+   "key account",
+   "key account management",
+   "negotiation",
+   "sql"
+  ]
+ }
+}

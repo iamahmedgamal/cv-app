@@ -1,0 +1,85 @@
+{
+ "schemaVersion": 1,
+ "locale": "fr",
+ "dir": "ltr",
+ "page": "A4",
+ "templateId": "clean-1",
+ "style": {
+  "margins": "normal",
+  "dateFormat": "MMM YYYY",
+  "digits": "latin",
+  "photoShape": "round",
+  "fontSizeScale": 1,
+  "accent": "#141414"
+ },
+ "header": {
+  "name": [
+   {
+    "text": "Élodie Lefèvre",
+    "dir": "ltr",
+    "kind": "name"
+   }
+  ],
+  "contacts": [
+   {
+    "runs": [
+     {
+      "text": "elodie@example.fr",
+      "dir": "ltr",
+      "kind": "email",
+      "isolate": true
+     }
+    ]
+   },
+   {
+    "runs": [
+     {
+      "text": "Lyon, France",
+      "dir": "ltr",
+      "kind": "text"
+     }
+    ]
+   }
+  ],
+  "photo": null
+ },
+ "sections": [
+  {
+   "id": "summary",
+   "kind": "summary",
+   "title": {
+    "text": "Summary",
+    "dir": "ltr",
+    "kind": "label"
+   },
+   "items": [
+    {
+     "id": "summary",
+     "lines": [
+      {
+       "role": "body",
+       "runs": [
+        {
+         "text": "Ingénieure logiciel, spécialisée en données.",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "footer": {
+  "page": "Page",
+  "of": "of",
+  "digitChars": "0123456789"
+ },
+ "warnings": [
+  {
+   "code": "missing_catalog",
+   "path": "i18n.fr"
+  }
+ ]
+}

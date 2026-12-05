@@ -1,0 +1,27 @@
+{
+  "contractVersion": "1.0.0",
+  "page": {"A4": {"w_mm": 210, "h_mm": 297}, "Letter": {"w_mm": 215.9, "h_mm": 279.4}},
+  "margins_mm": {"compact": 12, "normal": 16, "relaxed": 20},
+  "font": {
+    "stacks": {
+      "Arab": ["Noto Naskh Arabic", "Noto Sans Arabic", "Cairo", "Tajawal"],
+      "Latn": ["Inter", "Noto Sans"],
+      "Hebr": ["Noto Sans Hebrew"],
+      "Cyrl": ["Noto Sans"],
+      "Deva": ["Noto Sans Devanagari"]
+    },
+    "rule": "Static TTF only, bundled, no variable fonts, no system fonts. Each font file listed in fonts.lock.json with sha256 and licence (OFL).",
+    "sizesPt": {"name": 22, "headline": 12, "sectionTitle": 11.5, "body": 10.5, "meta": 9.5},
+    "lineHeight": 1.35
+  },
+  "color": {
+    "ink": "#1A1A1A", "muted": "#555555", "rule": "#D9D9D9", "accents": ["#0F766E", "#1D4ED8", "#B45309", "#7C3AED", "#BE123C", "#111827"]
+  },
+  "spacingPt": {"s1": 2, "s2": 4, "s3": 8, "s4": 12, "s5": 18},
+  "ui": {
+    "note": "UI tokens shared by Compose and CSS. Generated into Kotlin and CSS by lane G. No hard-coded colours in app code.",
+    "radius": {"sm": 6, "md": 12, "lg": 20},
+    "touchTargetMin_dp": 48,
+    "brand": {"primary": "#0F766E", "onPrimary": "#FFFFFF", "surface": "#FFFFFF", "surfaceDim": "#F4F5F4", "danger": "#B91C1C"}
+  }
+}

@@ -1,0 +1,187 @@
+name: CI
+
+# What this run does and does not prove.
+#
+# core  : Kotlin compiles and every test in :core that needs nothing outside this repo passes.
+#         Excluded by name, because the binary or tree they need is not here:
+#           cv.core.PdfWrapperTest      needs -PcvrenderBin (host cvrender from the native lane)
+#           cv.core.MarksProjectionTest needs -PcvrenderBin
+#           cv.core.ArDatesHostTest     needs -PcvrenderBin
+#           cv.core.ImporterTest        needs -PimporterDir (lane D kotlin/tests tree)
+#           cv.core.ImportPipelineTest  needs -PimporterDir
+#         The exclusion is mechanical (core/build.gradle.kts drops a suite only when its property
+#         is absent) and the job summary repeats the list, so a green core job never reads as
+#         "everything ran".
+#
+# app   : :app compiles against the Android SDK. Compile only, deliberately:
+#         :app:testDebugUnitTest needs -PimportFixturesDir, -PnativeSoDir and a host x86_64
+#         libcvtypst.so, none of which this repo carries, so those tests are not run here at all.
+#         A green app job means the app sources compile, nothing more.
+
+# notice: the third-party notice carries the sha256 of the shipped libcvtypst.so and this job recomputes it.
+#         A rebuilt binary changes the hash, so the job fails until the notice is updated: a notice can never
+#         describe a binary that is not in the tree, and nobody has to guess whether the page is still true.
+#         It proves identity only, not completeness of the list.
+#
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    name: core (JVM, pure tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '11'
+
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '7.6.4'
+
+      - name: Test :core
+        working-directory: android
+        run: gradle :core:test -PcontractsDir="$GITHUB_WORKSPACE/contracts" --stacktrace
+
+      # The two fit implementations, diffed over a shared table. engine.mjs cannot be imported in a bare node process
+      # (it loads typst at import time), so choosefit-js.mjs extracts its own chooseFit from the source text.
+      - name: Fit selection parity, engine.mjs against the Kotlin port
+        run: |
+          node engine-pdf/web/choosefit-js.mjs > /tmp/js-fit.txt
+          diff -u /tmp/js-fit.txt android/core/build/fit-parity/kotlin.txt
+          echo "fit parity: $(wc -l < /tmp/js-fit.txt) cases, engine.mjs chooseFit and the Kotlin port identical" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Say what this run did not cover
+        if: always()
+        run: |
+          {
+            echo "### :core:test"
+            echo ""
+            echo "Excluded, not run (the binary or tree they need is not in this repo):"
+            echo "- \`cv.core.PdfWrapperTest\`, \`cv.core.MarksProjectionTest\`, \`cv.core.ArDatesHostTest\` need \`-PcvrenderBin\` (host cvrender from the native lane)."
+            echo "- \`cv.core.ImporterTest\`, \`cv.core.ImportPipelineTest\` need \`-PimporterDir\` (lane D kotlin/tests tree)."
+            echo ""
+            echo "\`:app:testDebugUnitTest\` is not run in this workflow at all: it needs \`-PimportFixturesDir\`, \`-PnativeSoDir\` and a host x86_64 \`libcvtypst.so\`."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: core-test-report
+          path: android/core/build/reports/tests/test
+          if-no-files-found: ignore
+
+  app:
+    name: app (Android compile only)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # JDK 17 here, not 11: the SDK's cmdline-tools refuse to run on 11 ("This tool requires JDK 17 or later").
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+        with:
+          # Not the action's default "tools platform-tools": the current repository has no package named
+          # "tools", so that default fails with "Failed to find package 'tools'".
+          packages: platform-tools
+
+      - name: Install SDK 33
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-33" "build-tools;33.0.0" "platform-tools"
+
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '7.6.4'
+
+      - name: Compile :app and its unit-test sources
+        working-directory: android
+        run: gradle :app:compileDebugKotlin :app:compileDebugUnitTestKotlin -PcontractsDir="$GITHUB_WORKSPACE/contracts" --stacktrace
+
+      # The app tests that need nothing this repository does not already have. Named one by one, so this step runs
+      # exactly these three classes and cannot grow a silent pass over tests that would fail for a missing fixture.
+      - name: Run the app tests that need no external tree
+        working-directory: android
+        run: |
+          gradle :app:testDebugUnitTest -PcontractsDir="$GITHUB_WORKSPACE/contracts" \
+            --tests 'cv.app.MeasureTest' --tests 'cv.app.StyleBlockTest' --tests 'cv.app.PdfGlyphsTest' \
+            --tests 'cv.app.ScreenHarnessTest' --tests 'cv.app.PreviewFontsTest' --stacktrace
+
+      - name: Upload the screen frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screen-frames
+          path: android/app/build/harness
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: app-test-report
+          path: android/app/build/reports/tests/testDebugUnitTest
+          if-no-files-found: ignore
+
+      - name: Say what this run did not cover
+        if: always()
+        run: |
+          {
+            echo "### :app"
+            echo ""
+            echo "Compiled: \`:app:compileDebugKotlin\` and \`:app:compileDebugUnitTestKotlin\`."
+            echo ""
+            echo "Executed: \`cv.app.MeasureTest\`, \`cv.app.StyleBlockTest\`, \`cv.app.PdfGlyphsTest\`, \`cv.app.ScreenHarnessTest\`, \`cv.app.PreviewFontsTest\` (Robolectric on the host JVM, contracts from this repo)."
+            echo ""
+            echo "Not executed, and why:"
+            echo "- \`com.cvapp.pdf.AllCasesRenderTest\`, \`com.cvapp.pdf.LongTokenRenderTest\`, \`com.cvapp.pdf.TypstNativeSmokeTest\` need \`-PnativeSoDir\`, a host x86_64 \`libcvtypst.so\` that is not in this repository."
+            echo "- \`cv.app.PdfImportHostTest\`, \`cv.app.PdfImportSweepTest\`, \`cv.app.WarningBreakdownTest\` need \`-PimportFixturesDir\`, lane A's fixture tree."
+            echo "- \`cv.app.AppBarShotTest\`, \`cv.app.ExportShotTest\`, \`cv.app.HomeLangShotTest\`, \`cv.app.PickerShotTest\` are Compose screenshot tests tuned for a 1 GB build box; they are not run here."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # The notice is pinned to the binary, not to a version someone remembers.
+  notice:
+    name: notice (third-party notice pinned to the shipped .so)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The .so hashes to the value its notice carries
+        run: |
+          set -euo pipefail
+          so=android/app/src/main/jniLibs/arm64-v8a/libcvtypst.so
+          notice=android/THIRD-PARTY-NOTICES.md
+          test -f "$so" || { echo "::error::no native engine in the tree: $so"; exit 1; }
+          test -f "$notice" || { echo "::error::no third-party notice: $notice"; exit 1; }
+          actual=$(sha256sum "$so" | cut -d' ' -f1)
+          noticed=$(grep -oE 'sha256: [0-9a-f]{64}' "$notice" | head -1 | cut -d' ' -f2 || true)
+          if [ -z "$noticed" ]; then
+            echo "::error::$notice carries no 'sha256: <64 hex>' line, so nothing pins it to a binary"
+            exit 1
+          fi
+          {
+            echo "### third-party notice"
+            echo ""
+            echo "| | sha256 |"
+            echo "| --- | --- |"
+            echo "| binary on disk | \`$actual\` |"
+            echo "| notice | \`$noticed\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$actual" != "$noticed" ]; then
+            echo "::error::the .so on disk does not hash to the value in $notice: update the notice for this binary"
+            exit 1
+          fi
+          echo "notice is pinned to the shipped binary ($actual)"

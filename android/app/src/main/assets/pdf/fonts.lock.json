@@ -1,0 +1,64 @@
+{
+ "fonts": [
+  {
+   "file": "NotoSans-Regular.ttf",
+   "family": "Noto Sans",
+   "weight": "400",
+   "version": "Version 2.004",
+   "licence": "OFL-1.1",
+   "sha256": "89c3c497f618fdaa0b2d1e98fef93582f28c71debd2c4a8cdf41f190ced2909d",
+   "bytes": 512672,
+   "source": "https://github.com/notofonts/latin-greek-cyrillic",
+   "sourceNote": "static TTF, unmodified, byte-identical to lane G assets/fonts (sha256 matches)",
+   "licenceFile": "fonts-pdf/OFL-Noto.txt"
+  },
+  {
+   "file": "NotoSans-Bold.ttf",
+   "family": "Noto Sans",
+   "weight": "700",
+   "version": "Version 2.004",
+   "licence": "OFL-1.1",
+   "sha256": "e83493c945848ecd4a9ad0f6d19164541a0d3e23a9c952304a00a46e00272ac5",
+   "bytes": 515752,
+   "source": "https://github.com/notofonts/latin-greek-cyrillic",
+   "sourceNote": "static TTF, unmodified, byte-identical to lane G assets/fonts (sha256 matches)",
+   "licenceFile": "fonts-pdf/OFL-Noto.txt"
+  },
+  {
+   "file": "NotoNaskhArabic-Regular.ttf",
+   "family": "Noto Naskh Arabic",
+   "weight": "400",
+   "version": "2.004",
+   "licence": "OFL-1.1",
+   "sha256": "8c67eaa2f0086872628fc3f7f760386f83c8be5c5e9a1ba3a38891237b2ac7cb",
+   "bytes": 175792,
+   "source": "https://github.com/notofonts/arabic",
+   "sourceNote": "static TTF, unmodified, byte-identical to lane G assets/fonts (sha256 matches)",
+   "licenceFile": "fonts-pdf/OFL-Noto.txt"
+  },
+  {
+   "file": "NotoNaskhArabic-Bold.ttf",
+   "family": "Noto Naskh Arabic",
+   "weight": "700",
+   "version": "2.004",
+   "licence": "OFL-1.1",
+   "sha256": "b5cbcb561b4b540ff11d7b6934577dbbbbb9e1d152d47f6f31f19176d58ff39c",
+   "bytes": 181192,
+   "source": "https://github.com/notofonts/arabic",
+   "sourceNote": "static TTF, unmodified, byte-identical to lane G assets/fonts (sha256 matches)",
+   "licenceFile": "fonts-pdf/OFL-Noto.txt"
+  },
+  {
+   "file": "NotoEmoji-Regular.ttf",
+   "family": "Noto Emoji",
+   "weight": "400",
+   "version": "Version 3.002 (static instance, wght=400)",
+   "licence": "OFL-1.1",
+   "licenceFile": "fonts-pdf/OFL-NotoEmoji.txt",
+   "sha256": "e98c8e797d581c3018179f7e376877008bda1cbfbae672f6dc2657341a280f1a",
+   "bytes": 886628,
+   "source": "https://github.com/google/fonts/tree/main/ofl/notoemoji",
+   "sourceNote": "static instance at wght=400 made with fontTools varLib.instancer from the variable file NotoEmoji[wght].ttf (sha256 de6c18832938afc99caf132b39d6a30a19bac7f2e812e28db2535b4608d27551, 1,982,596 bytes); monochrome outline glyphs; no other change. Covers 1,489 code points including regional indicators."
+  }
+ ]
+}

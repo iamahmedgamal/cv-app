@@ -1,0 +1,75 @@
+plugins {
+    id("com.android.application")
+    kotlin("android")
+    kotlin("plugin.serialization")
+}
+
+android {
+    namespace = "cv.app"
+    compileSdk = 33
+    defaultConfig {
+        applicationId = "app.cvbuilder.local"
+        minSdk = 24
+        targetSdk = 33
+        versionCode = 1
+        versionName = "0.1.0-local"
+    }
+    buildTypes {
+        debug { isMinifyEnabled = false }
+        release {
+            isMinifyEnabled = false // Ahmed 19:05: size does not matter; no R8, so nothing can be stripped that fails only at runtime
+            isShrinkResources = false
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+        // No release/store build in this project phase: local debug builds only.
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
+    }
+    kotlinOptions { jvmTarget = "11" }
+    testOptions { unitTests { isIncludeAndroidResources = true } }
+    buildFeatures { compose = true }
+    composeOptions { kotlinCompilerExtensionVersion = "1.5.10" }
+    packagingOptions {
+        resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        jniLibs { useLegacyPackaging = true }
+    }
+    defaultConfig { ndk { abiFilters += "arm64-v8a" } }
+    lint { abortOnError = false; checkReleaseBuilds = false }
+}
+
+dependencies {
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0") // PDF text for the importer (lane D). UNPROVEN on a phone.
+    implementation(project(":core"))
+    implementation("androidx.core:core-ktx:1.10.1")
+    implementation("androidx.activity:activity-compose:1.7.2")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.6.2")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.6.2")
+    implementation(platform("androidx.compose:compose-bom:2023.06.01"))
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-core")
+    implementation("com.google.zxing:core:3.5.2")
+    testImplementation(kotlin("test"))
+    testImplementation("org.robolectric:robolectric:4.11.1") // host JVM tests: Android Context for the PDF import path and Compose screenshots
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+}
+
+tasks.withType<Test>().configureEach {
+    // The build box has 1 GB of RAM. Running the Robolectric screenshot tests (PickerShotTest) alongside the other app
+    // tests exhausts the default test heap: the PickerShotTest XML comes out 0 bytes and the task fails with
+    // "Could not write XML test results". Cap the test JVM at 768m and keep the drawn shots small (PickerShotTest uses
+    // qualifiers h1400dp for the 320dp shot and h1200dp for the wide shot). If a future test needs a bigger bitmap,
+    // shrink the qualifier height rather than raising this - there is no RAM for a larger heap on this box.
+    maxHeapSize = "768m"
+    // JNI smoke test: load the x86_64 host build of libcvtypst. -PnativeSoDir=<dir holding libcvtypst.so>
+    (project.findProperty("nativeSoDir") as String?)?.let { systemProperty("java.library.path", it) }
+    (project.findProperty("contractsDir") as String?)?.let { systemProperty("contractsDir", it) }
+    (project.findProperty("importFixturesDir") as String?)?.let { systemProperty("importFixturesDir", it) }
+    // A failure has to say what it expected, not just where it threw: without this a failing assertEquals prints only
+    // the class and the line, which is not enough to tell a regression from a test that was never true.
+    testLogging { events("passed", "failed", "skipped"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+}

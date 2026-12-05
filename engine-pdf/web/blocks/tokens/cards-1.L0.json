@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "fitLevel": 0,
+  "templateId": "cards-1",
+  "templateHash": "44cfd87af537",
+  "page": {
+    "width": "210mm",
+    "height": "297mm"
+  },
+  "size": {
+    "name": {
+      "ltr": "22pt",
+      "rtl": "21pt"
+    },
+    "role": {
+      "ltr": "10pt",
+      "rtl": "11pt"
+    },
+    "contact": "8.5pt",
+    "sec": {
+      "ltr": "9.5pt",
+      "rtl": "12pt"
+    },
+    "track": "0.085em",
+    "body": "10pt",
+    "lead": {
+      "ltr": "0.736em",
+      "rtl": "0.866em"
+    },
+    "secgap": "12pt",
+    "entrygap": "8pt",
+    "bulletgap": "2.4pt"
+  },
+  "margins": {
+    "top": "13mm",
+    "bottom": "13.2mm",
+    "start": "15mm",
+    "end": "15mm"
+  },
+  "rail": {
+    "dropped": true
+  },
+  "accent": "#7A3B2E",
+  "inputs": {
+    "footer": false,
+    "dir": "ltr",
+    "fontSizeScale": 1.0
+  }
+}

@@ -1,0 +1,418 @@
+{
+ "schemaVersion": 1,
+ "locale": "en",
+ "dir": "ltr",
+ "page": "A4",
+ "templateId": "clean-1",
+ "style": {
+  "margins": "normal",
+  "dateFormat": "MMM YYYY",
+  "digits": "latin",
+  "photoShape": "round",
+  "fontSizeScale": 1,
+  "accent": "#141414"
+ },
+ "header": {
+  "name": [
+   {
+    "text": "Ahmed Gamal",
+    "dir": "ltr",
+    "kind": "name"
+   }
+  ],
+  "contacts": [
+   {
+    "runs": [
+     {
+      "text": "test.user@example.com",
+      "dir": "ltr",
+      "kind": "email",
+      "isolate": true
+     }
+    ]
+   },
+   {
+    "runs": [
+     {
+      "text": "+20 100 123 4567",
+      "dir": "ltr",
+      "kind": "phone",
+      "isolate": true
+     }
+    ]
+   },
+   {
+    "runs": [
+     {
+      "text": "Cairo, Egypt",
+      "dir": "ltr",
+      "kind": "text"
+     }
+    ]
+   },
+   {
+    "runs": [
+     {
+      "text": "linkedin.com/in/test-user",
+      "dir": "ltr",
+      "kind": "url",
+      "isolate": true
+     }
+    ]
+   }
+  ],
+  "photo": null,
+  "headline": [
+   {
+    "text": "Key Account Manager",
+    "dir": "ltr",
+    "kind": "text"
+   }
+  ]
+ },
+ "sections": [
+  {
+   "id": "experience",
+   "kind": "experience",
+   "title": {
+    "text": "Experience",
+    "dir": "ltr",
+    "kind": "label"
+   },
+   "items": [
+    {
+     "id": "e1",
+     "lines": [
+      {
+       "role": "title",
+       "runs": [
+        {
+         "text": "Key Account Manager",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "subtitle",
+       "runs": [
+        {
+         "text": "Orange Egypt | Cairo",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "date",
+       "runs": [
+        {
+         "text": "Jan 2022 – Jun 2024",
+         "dir": "ltr",
+         "kind": "date",
+         "isolate": true
+        }
+       ]
+      },
+      {
+       "role": "bullet",
+       "runs": [
+        {
+         "text": "Managed 40 key accounts worth EGP 3.5M",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "e2",
+     "lines": [
+      {
+       "role": "title",
+       "runs": [
+        {
+         "text": "Sales Representative",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "subtitle",
+       "runs": [
+        {
+         "text": "Vodafone Egypt",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "date",
+       "runs": [
+        {
+         "text": "Mar 2019 – Dec 2021",
+         "dir": "ltr",
+         "kind": "date",
+         "isolate": true
+        }
+       ]
+      },
+      {
+       "role": "bullet",
+       "runs": [
+        {
+         "text": "Exceeded the monthly sales target by 30%",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "education",
+   "kind": "education",
+   "title": {
+    "text": "Education",
+    "dir": "ltr",
+    "kind": "label"
+   },
+   "items": [
+    {
+     "id": "d1",
+     "lines": [
+      {
+       "role": "title",
+       "runs": [
+        {
+         "text": "Bachelor of Commerce | Business Administration",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "subtitle",
+       "runs": [
+        {
+         "text": "Cairo University",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "date",
+       "runs": [
+        {
+         "text": "Sep 2014 – Jun 2018",
+         "dir": "ltr",
+         "kind": "date",
+         "isolate": true
+        }
+       ]
+      },
+      {
+       "role": "body",
+       "runs": [
+        {
+         "text": "Very Good",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "skills",
+   "kind": "skills",
+   "title": {
+    "text": "Skills",
+    "dir": "ltr",
+    "kind": "label"
+   },
+   "items": [
+    {
+     "id": "s1",
+     "lines": [
+      {
+       "role": "tag",
+       "runs": [
+        {
+         "text": "Excel",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "s2",
+     "lines": [
+      {
+       "role": "tag",
+       "runs": [
+        {
+         "text": "Negotiation",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "s3",
+     "lines": [
+      {
+       "role": "tag",
+       "runs": [
+        {
+         "text": "C++",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "languages",
+   "kind": "languages",
+   "title": {
+    "text": "Languages",
+    "dir": "ltr",
+    "kind": "label"
+   },
+   "items": [
+    {
+     "id": "l1",
+     "lines": [
+      {
+       "role": "title",
+       "runs": [
+        {
+         "text": "Arabic",
+         "dir": "ltr",
+         "kind": "text"
+        },
+        {
+         "text": " – ",
+         "dir": "ltr",
+         "kind": "text"
+        },
+        {
+         "text": "Native",
+         "dir": "ltr",
+         "kind": "label"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "l2",
+     "lines": [
+      {
+       "role": "title",
+       "runs": [
+        {
+         "text": "English",
+         "dir": "ltr",
+         "kind": "text"
+        },
+        {
+         "text": " – ",
+         "dir": "ltr",
+         "kind": "text"
+        },
+        {
+         "text": "Fluent",
+         "dir": "ltr",
+         "kind": "label"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "courses",
+   "kind": "courses",
+   "title": {
+    "text": "Courses",
+    "dir": "ltr",
+    "kind": "label"
+   },
+   "items": [
+    {
+     "id": "c1",
+     "lines": [
+      {
+       "role": "title",
+       "runs": [
+        {
+         "text": "Negotiation Basics",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "subtitle",
+       "runs": [
+        {
+         "text": "Coursera",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "date",
+       "runs": [
+        {
+         "text": "May 2023",
+         "dir": "ltr",
+         "kind": "date",
+         "isolate": true
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "footer": {
+  "page": "Page",
+  "of": "of",
+  "digitChars": "0123456789"
+ },
+ "warnings": [
+  {
+   "code": "missing_text",
+   "path": "summary"
+  },
+  {
+   "code": "empty_section_dropped",
+   "path": "summary"
+  },
+  {
+   "code": "missing_text",
+   "path": "experience.e1.bullets.b2"
+  }
+ ]
+}

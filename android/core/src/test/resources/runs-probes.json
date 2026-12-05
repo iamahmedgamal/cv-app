@@ -1,0 +1,1348 @@
+[
+ {
+  "text": "بكالوريوس B.Sc. (Hons) جامعة القاهرة",
+  "digits": "latin",
+  "runs": [
+   {
+    "text": "بكالوريوس ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "B.Sc. (Hons)",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   },
+   {
+    "text": " جامعة القاهرة",
+    "dir": "rtl",
+    "kind": "text"
+   }
+  ]
+ },
+ {
+  "text": "تقدير 3.5/4.0 جيد",
+  "digits": "latin",
+  "runs": [
+   {
+    "text": "تقدير ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "3.5/4.0",
+    "dir": "ltr",
+    "kind": "number",
+    "isolate": true
+   },
+   {
+    "text": " جيد",
+    "dir": "rtl",
+    "kind": "text"
+   }
+  ]
+ },
+ {
+  "text": "خبرة في CRM. ثم SQL-",
+  "digits": "latin",
+  "runs": [
+   {
+    "text": "خبرة في ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "CRM",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   },
+   {
+    "text": ". ثم ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "SQL",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   },
+   {
+    "text": "-",
+    "dir": "rtl",
+    "kind": "text"
+   }
+  ]
+ },
+ {
+  "text": "زيادة 25% و C++ و .NET و (Excel) فقط",
+  "digits": "latin",
+  "runs": [
+   {
+    "text": "زيادة ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "25%",
+    "dir": "ltr",
+    "kind": "number",
+    "isolate": true
+   },
+   {
+    "text": " و ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "C++",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   },
+   {
+    "text": " و ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": ".NET",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   },
+   {
+    "text": " و ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "(Excel)",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   },
+   {
+    "text": " فقط",
+    "dir": "rtl",
+    "kind": "text"
+   }
+  ]
+ },
+ {
+  "text": "مدير حساب Key Account Manager",
+  "digits": "latin",
+  "runs": [
+   {
+    "text": "مدير حساب ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "Key Account Manager",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   }
+  ]
+ },
+ {
+  "text": "هاتف +20 100 123 4567 وبريد a@b.com",
+  "digits": "latin",
+  "runs": [
+   {
+    "text": "هاتف +",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "20",
+    "dir": "ltr",
+    "kind": "number",
+    "isolate": true
+   },
+   {
+    "text": " ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "100",
+    "dir": "ltr",
+    "kind": "number",
+    "isolate": true
+   },
+   {
+    "text": " ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "123",
+    "dir": "ltr",
+    "kind": "number",
+    "isolate": true
+   },
+   {
+    "text": " ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "4567",
+    "dir": "ltr",
+    "kind": "number",
+    "isolate": true
+   },
+   {
+    "text": " وبريد ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "a",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   },
+   {
+    "text": "@",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "b.com",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   }
+  ]
+ },
+ {
+  "text": "من 01/2022 – 06/2024 في Orange Egypt.",
+  "digits": "latin",
+  "runs": [
+   {
+    "text": "من ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "01/2022",
+    "dir": "ltr",
+    "kind": "number",
+    "isolate": true
+   },
+   {
+    "text": " – ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "06/2024",
+    "dir": "ltr",
+    "kind": "number",
+    "isolate": true
+   },
+   {
+    "text": " في ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "Orange Egypt",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   },
+   {
+    "text": ".",
+    "dir": "rtl",
+    "kind": "text"
+   }
+  ]
+ },
+ {
+  "text": "C# و F# و Node.js/Express و R&D",
+  "digits": "latin",
+  "runs": [
+   {
+    "text": "C#",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   },
+   {
+    "text": " و ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "F#",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   },
+   {
+    "text": " و ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "Node.js/Express",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   },
+   {
+    "text": " و ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "R&D",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   }
+  ]
+ },
+ {
+  "text": "Power BI، SQL.",
+  "digits": "latin",
+  "runs": [
+   {
+    "text": "Power BI",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   },
+   {
+    "text": "، ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "SQL",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   },
+   {
+    "text": ".",
+    "dir": "rtl",
+    "kind": "text"
+   }
+  ]
+ },
+ {
+  "text": "١٢٣ و 45 و 6.5",
+  "digits": "latin",
+  "runs": [
+   {
+    "text": "١٢٣ و ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "45",
+    "dir": "ltr",
+    "kind": "number",
+    "isolate": true
+   },
+   {
+    "text": " و ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "6.5",
+    "dir": "ltr",
+    "kind": "number",
+    "isolate": true
+   }
+  ]
+ },
+ {
+  "text": "ثم ... Python... وبعدها",
+  "digits": "latin",
+  "runs": [
+   {
+    "text": "ثم ... ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "Python",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   },
+   {
+    "text": "... وبعدها",
+    "dir": "rtl",
+    "kind": "text"
+   }
+  ]
+ },
+ {
+  "text": "",
+  "digits": "latin",
+  "runs": []
+ },
+ {
+  "text": " ",
+  "digits": "latin",
+  "runs": [
+   {
+    "text": " ",
+    "dir": "rtl",
+    "kind": "text"
+   }
+  ]
+ },
+ {
+  "text": "x",
+  "digits": "latin",
+  "runs": [
+   {
+    "text": "x",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   }
+  ]
+ },
+ {
+  "text": "واحد (two) ثلاثة",
+  "digits": "latin",
+  "runs": [
+   {
+    "text": "واحد ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "(two)",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   },
+   {
+    "text": " ثلاثة",
+    "dir": "rtl",
+    "kind": "text"
+   }
+  ]
+ },
+ {
+  "text": "100/200 و 3.5/ و /4",
+  "digits": "latin",
+  "runs": [
+   {
+    "text": "100/200",
+    "dir": "ltr",
+    "kind": "number",
+    "isolate": true
+   },
+   {
+    "text": " و ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "3.5",
+    "dir": "ltr",
+    "kind": "number",
+    "isolate": true
+   },
+   {
+    "text": "/ و /",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "4",
+    "dir": "ltr",
+    "kind": "number",
+    "isolate": true
+   }
+  ]
+ },
+ {
+  "text": "ASP.NET Core 8.0 و Power BI 2019",
+  "digits": "latin",
+  "runs": [
+   {
+    "text": "ASP.NET Core 8.0",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   },
+   {
+    "text": " و ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "Power BI 2019",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   }
+  ]
+ },
+ {
+  "text": "من 2022-2024 و 2022 – 2024",
+  "digits": "latin",
+  "runs": [
+   {
+    "text": "من ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "2022-2024",
+    "dir": "ltr",
+    "kind": "number",
+    "isolate": true
+   },
+   {
+    "text": " و ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "2022",
+    "dir": "ltr",
+    "kind": "number",
+    "isolate": true
+   },
+   {
+    "text": " – ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "2024",
+    "dir": "ltr",
+    "kind": "number",
+    "isolate": true
+   }
+  ]
+ },
+ {
+  "text": "خبرة 5 years في العمل",
+  "digits": "latin",
+  "runs": [
+   {
+    "text": "خبرة ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "5",
+    "dir": "ltr",
+    "kind": "number",
+    "isolate": true
+   },
+   {
+    "text": " ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "years",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   },
+   {
+    "text": " في العمل",
+    "dir": "rtl",
+    "kind": "text"
+   }
+  ]
+ },
+ {
+  "text": "ملف 3.5/4.0 و 10-20 و 1–20",
+  "digits": "latin",
+  "runs": [
+   {
+    "text": "ملف ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "3.5/4.0",
+    "dir": "ltr",
+    "kind": "number",
+    "isolate": true
+   },
+   {
+    "text": " و ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "10-20",
+    "dir": "ltr",
+    "kind": "number",
+    "isolate": true
+   },
+   {
+    "text": " و ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "1–20",
+    "dir": "ltr",
+    "kind": "number",
+    "isolate": true
+   }
+  ]
+ },
+ {
+  "text": "مطور .NET Senior (Lead) 2022-2024 هنا",
+  "digits": "latin",
+  "runs": [
+   {
+    "text": "مطور ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": ".NET Senior (Lead) 2022-2024",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   },
+   {
+    "text": " هنا",
+    "dir": "rtl",
+    "kind": "text"
+   }
+  ]
+ },
+ {
+  "text": "Python 3 – 5 سنوات",
+  "digits": "latin",
+  "runs": [
+   {
+    "text": "Python 3",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   },
+   {
+    "text": " – ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "5",
+    "dir": "ltr",
+    "kind": "number",
+    "isolate": true
+   },
+   {
+    "text": " سنوات",
+    "dir": "rtl",
+    "kind": "text"
+   }
+  ]
+ },
+ {
+  "text": "Python 3-5 سنوات",
+  "digits": "latin",
+  "runs": [
+   {
+    "text": "Python 3-5",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   },
+   {
+    "text": " سنوات",
+    "dir": "rtl",
+    "kind": "text"
+   }
+  ]
+ },
+ {
+  "text": "بكالوريوس B.Sc. (Hons) جامعة القاهرة",
+  "digits": "arabic-indic",
+  "runs": [
+   {
+    "text": "بكالوريوس ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "B.Sc. (Hons)",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   },
+   {
+    "text": " جامعة القاهرة",
+    "dir": "rtl",
+    "kind": "text"
+   }
+  ]
+ },
+ {
+  "text": "تقدير 3.5/4.0 جيد",
+  "digits": "arabic-indic",
+  "runs": [
+   {
+    "text": "تقدير ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "٣.٥/٤.٠",
+    "dir": "ltr",
+    "kind": "number",
+    "isolate": true
+   },
+   {
+    "text": " جيد",
+    "dir": "rtl",
+    "kind": "text"
+   }
+  ]
+ },
+ {
+  "text": "خبرة في CRM. ثم SQL-",
+  "digits": "arabic-indic",
+  "runs": [
+   {
+    "text": "خبرة في ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "CRM",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   },
+   {
+    "text": ". ثم ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "SQL",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   },
+   {
+    "text": "-",
+    "dir": "rtl",
+    "kind": "text"
+   }
+  ]
+ },
+ {
+  "text": "زيادة 25% و C++ و .NET و (Excel) فقط",
+  "digits": "arabic-indic",
+  "runs": [
+   {
+    "text": "زيادة ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "٢٥%",
+    "dir": "ltr",
+    "kind": "number",
+    "isolate": true
+   },
+   {
+    "text": " و ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "C++",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   },
+   {
+    "text": " و ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": ".NET",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   },
+   {
+    "text": " و ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "(Excel)",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   },
+   {
+    "text": " فقط",
+    "dir": "rtl",
+    "kind": "text"
+   }
+  ]
+ },
+ {
+  "text": "مدير حساب Key Account Manager",
+  "digits": "arabic-indic",
+  "runs": [
+   {
+    "text": "مدير حساب ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "Key Account Manager",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   }
+  ]
+ },
+ {
+  "text": "هاتف +20 100 123 4567 وبريد a@b.com",
+  "digits": "arabic-indic",
+  "runs": [
+   {
+    "text": "هاتف +",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "٢٠",
+    "dir": "ltr",
+    "kind": "number",
+    "isolate": true
+   },
+   {
+    "text": " ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "١٠٠",
+    "dir": "ltr",
+    "kind": "number",
+    "isolate": true
+   },
+   {
+    "text": " ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "١٢٣",
+    "dir": "ltr",
+    "kind": "number",
+    "isolate": true
+   },
+   {
+    "text": " ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "٤٥٦٧",
+    "dir": "ltr",
+    "kind": "number",
+    "isolate": true
+   },
+   {
+    "text": " وبريد ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "a",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   },
+   {
+    "text": "@",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "b.com",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   }
+  ]
+ },
+ {
+  "text": "من 01/2022 – 06/2024 في Orange Egypt.",
+  "digits": "arabic-indic",
+  "runs": [
+   {
+    "text": "من ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "٠١/٢٠٢٢",
+    "dir": "ltr",
+    "kind": "number",
+    "isolate": true
+   },
+   {
+    "text": " – ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "٠٦/٢٠٢٤",
+    "dir": "ltr",
+    "kind": "number",
+    "isolate": true
+   },
+   {
+    "text": " في ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "Orange Egypt",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   },
+   {
+    "text": ".",
+    "dir": "rtl",
+    "kind": "text"
+   }
+  ]
+ },
+ {
+  "text": "C# و F# و Node.js/Express و R&D",
+  "digits": "arabic-indic",
+  "runs": [
+   {
+    "text": "C#",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   },
+   {
+    "text": " و ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "F#",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   },
+   {
+    "text": " و ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "Node.js/Express",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   },
+   {
+    "text": " و ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "R&D",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   }
+  ]
+ },
+ {
+  "text": "Power BI، SQL.",
+  "digits": "arabic-indic",
+  "runs": [
+   {
+    "text": "Power BI",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   },
+   {
+    "text": "، ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "SQL",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   },
+   {
+    "text": ".",
+    "dir": "rtl",
+    "kind": "text"
+   }
+  ]
+ },
+ {
+  "text": "١٢٣ و 45 و 6.5",
+  "digits": "arabic-indic",
+  "runs": [
+   {
+    "text": "١٢٣ و ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "٤٥",
+    "dir": "ltr",
+    "kind": "number",
+    "isolate": true
+   },
+   {
+    "text": " و ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "٦.٥",
+    "dir": "ltr",
+    "kind": "number",
+    "isolate": true
+   }
+  ]
+ },
+ {
+  "text": "ثم ... Python... وبعدها",
+  "digits": "arabic-indic",
+  "runs": [
+   {
+    "text": "ثم ... ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "Python",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   },
+   {
+    "text": "... وبعدها",
+    "dir": "rtl",
+    "kind": "text"
+   }
+  ]
+ },
+ {
+  "text": "",
+  "digits": "arabic-indic",
+  "runs": []
+ },
+ {
+  "text": " ",
+  "digits": "arabic-indic",
+  "runs": [
+   {
+    "text": " ",
+    "dir": "rtl",
+    "kind": "text"
+   }
+  ]
+ },
+ {
+  "text": "x",
+  "digits": "arabic-indic",
+  "runs": [
+   {
+    "text": "x",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   }
+  ]
+ },
+ {
+  "text": "واحد (two) ثلاثة",
+  "digits": "arabic-indic",
+  "runs": [
+   {
+    "text": "واحد ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "(two)",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   },
+   {
+    "text": " ثلاثة",
+    "dir": "rtl",
+    "kind": "text"
+   }
+  ]
+ },
+ {
+  "text": "100/200 و 3.5/ و /4",
+  "digits": "arabic-indic",
+  "runs": [
+   {
+    "text": "١٠٠/٢٠٠",
+    "dir": "ltr",
+    "kind": "number",
+    "isolate": true
+   },
+   {
+    "text": " و ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "٣.٥",
+    "dir": "ltr",
+    "kind": "number",
+    "isolate": true
+   },
+   {
+    "text": "/ و /",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "٤",
+    "dir": "ltr",
+    "kind": "number",
+    "isolate": true
+   }
+  ]
+ },
+ {
+  "text": "ASP.NET Core 8.0 و Power BI 2019",
+  "digits": "arabic-indic",
+  "runs": [
+   {
+    "text": "ASP.NET Core 8.0",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   },
+   {
+    "text": " و ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "Power BI 2019",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   }
+  ]
+ },
+ {
+  "text": "من 2022-2024 و 2022 – 2024",
+  "digits": "arabic-indic",
+  "runs": [
+   {
+    "text": "من ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "٢٠٢٢-٢٠٢٤",
+    "dir": "ltr",
+    "kind": "number",
+    "isolate": true
+   },
+   {
+    "text": " و ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "٢٠٢٢",
+    "dir": "ltr",
+    "kind": "number",
+    "isolate": true
+   },
+   {
+    "text": " – ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "٢٠٢٤",
+    "dir": "ltr",
+    "kind": "number",
+    "isolate": true
+   }
+  ]
+ },
+ {
+  "text": "خبرة 5 years في العمل",
+  "digits": "arabic-indic",
+  "runs": [
+   {
+    "text": "خبرة ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "٥",
+    "dir": "ltr",
+    "kind": "number",
+    "isolate": true
+   },
+   {
+    "text": " ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "years",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   },
+   {
+    "text": " في العمل",
+    "dir": "rtl",
+    "kind": "text"
+   }
+  ]
+ },
+ {
+  "text": "ملف 3.5/4.0 و 10-20 و 1–20",
+  "digits": "arabic-indic",
+  "runs": [
+   {
+    "text": "ملف ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "٣.٥/٤.٠",
+    "dir": "ltr",
+    "kind": "number",
+    "isolate": true
+   },
+   {
+    "text": " و ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "١٠-٢٠",
+    "dir": "ltr",
+    "kind": "number",
+    "isolate": true
+   },
+   {
+    "text": " و ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "١–٢٠",
+    "dir": "ltr",
+    "kind": "number",
+    "isolate": true
+   }
+  ]
+ },
+ {
+  "text": "مطور .NET Senior (Lead) 2022-2024 هنا",
+  "digits": "arabic-indic",
+  "runs": [
+   {
+    "text": "مطور ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": ".NET Senior (Lead) 2022-2024",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   },
+   {
+    "text": " هنا",
+    "dir": "rtl",
+    "kind": "text"
+   }
+  ]
+ },
+ {
+  "text": "Python 3 – 5 سنوات",
+  "digits": "arabic-indic",
+  "runs": [
+   {
+    "text": "Python 3",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   },
+   {
+    "text": " – ",
+    "dir": "rtl",
+    "kind": "text"
+   },
+   {
+    "text": "٥",
+    "dir": "ltr",
+    "kind": "number",
+    "isolate": true
+   },
+   {
+    "text": " سنوات",
+    "dir": "rtl",
+    "kind": "text"
+   }
+  ]
+ },
+ {
+  "text": "Python 3-5 سنوات",
+  "digits": "arabic-indic",
+  "runs": [
+   {
+    "text": "Python 3-5",
+    "dir": "ltr",
+    "kind": "latin-term",
+    "isolate": true
+   },
+   {
+    "text": " سنوات",
+    "dir": "rtl",
+    "kind": "text"
+   }
+  ]
+ }
+]

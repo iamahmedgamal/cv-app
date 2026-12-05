@@ -1,0 +1,393 @@
+package cv.app
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import cv.core.Backup
+import cv.core.CoverLetter
+import cv.core.CoverLetters
+import cv.core.CvDocument
+import cv.core.CvView
+import cv.core.CvVersion
+import cv.core.Edit
+import cv.core.HistoryCodec
+import cv.core.NamedSnapshot
+import cv.core.TrashedCv
+import cv.core.UndoStack
+import cv.core.Looks
+import cv.core.RenderSnapshot
+import cv.core.Resolver
+import cv.core.ResolvedCv
+import cv.core.SchemaInfo
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import cv.core.PdfOptions
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+enum class SaveState { IDLE, SAVING, SAVED, FAILED }
+
+class AppViewModel(app: Application) : AndroidViewModel(app) {
+    val strings = UiStrings(app)
+    private val tokensJson = app.assets.open("contract/tokens.json").bufferedReader().use { it.readText() }
+    val tokens: Tokens = Tokens.parse(tokensJson)
+    val settings = Settings.of(app)
+    private val root = File(app.filesDir, "cv")
+    val store = FileCvStore(root)
+    private val coverStore = CoverLetterStore(root)
+    val photos = PhotoStore(File(root, "photos"))
+
+    private val _doc = MutableStateFlow(store.load() ?: Edit.emptyDocument("ar", strings.get(settings.uiLang, "ui.home.firstCvName")))
+    val doc: StateFlow<CvDocument> = _doc.asStateFlow()
+    private val _save = MutableStateFlow(SaveState.IDLE)
+    val saveState: StateFlow<SaveState> = _save.asStateFlow()
+    private val _covers = MutableStateFlow(coverStore.load())
+    val covers: StateFlow<List<CoverLetter>> = _covers.asStateFlow()
+    private val _uiLang = MutableStateFlow(settings.uiLang)
+    val uiLang: StateFlow<String> = _uiLang.asStateFlow()
+    private val _theme = MutableStateFlow(settings.theme)
+    val theme: StateFlow<String> = _theme.asStateFlow()
+    /** CVs for which the user turned on "fit to one page". In memory only; the export uses it. */
+    private val _fitOn = MutableStateFlow<Set<String>>(emptySet())
+    val fitOn: StateFlow<Set<String>> = _fitOn.asStateFlow()
+    fun setFit(cvId: String, on: Boolean) { _fitOn.value = if (on) _fitOn.value + cvId else _fitOn.value - cvId }
+
+    /** Last measured page count per CV (set by the preview's fit measurement), used by the Check mode PAGE_COUNT rule. */
+    private val _pages = MutableStateFlow<Map<String, Int>>(emptyMap())
+    val pages: StateFlow<Map<String, Int>> = _pages.asStateFlow()
+    fun setPages(cvId: String, n: Int) { if (_pages.value[cvId] != n) _pages.value = _pages.value + (cvId to n) }
+
+    /** One engine measurement, counters only: the PDF bytes are released as soon as they are read. */
+    sealed interface MeasureState {
+        object Busy : MeasureState
+        class Done(val pageCount: Int, val fitLevel: Int, val fitReached: Boolean, val uncovered: List<String>) : MeasureState
+        class Unavailable(val why: String) : MeasureState
+        object Failed : MeasureState
+    }
+
+    private val _measure = MutableStateFlow<Map<String, MeasureState>>(emptyMap())
+    val measure: StateFlow<Map<String, MeasureState>> = _measure.asStateFlow()
+    private val measureKey = HashMap<String, String>()
+    private val measureLock = Mutex()
+
+    /**
+     * Measure [cvId] once per (document, fit switch) and share the answer: the preview's FitPanel and the hidden-pane
+     * PageMeasure both call this, so one document change is one engine compile, not two. Only the counters survive the
+     * call - the PDF bytes are dropped immediately, which is what keeps a two-page render from doubling its footprint.
+     * A native failure is caught as Throwable, not Exception: an OutOfMemoryError is an Error, and the old code let it
+     * through and took the whole app down with no message. A failure now becomes a state the screens can show.
+     */
+    suspend fun measure(cvId: String) {
+        val on = cvId in _fitOn.value
+        val key = try { "$on|" + resolved(cvId).hashCode() } catch (t: Throwable) { setMeasure(cvId, MeasureState.Failed); return }
+        if (measureKey[cvId] == key && _measure.value[cvId] is MeasureState.Done) return
+        measureLock.withLock {
+            if (measureKey[cvId] == key && _measure.value[cvId] is MeasureState.Done) return
+            setMeasure(cvId, MeasureState.Busy)
+            val state: MeasureState = try {
+                val r = withContext(Dispatchers.Default) {
+                    Engines.pdf.renderPdf(resolved(cvId), PdfOptions(if (on) "auto" else "none", 1))
+                }
+                MeasureState.Done(r.pageCount, r.fitLevel, r.fitReached, r.uncoveredChars)
+            } catch (e: app.cv.pdf.PdfUnavailableException) {
+                MeasureState.Unavailable(e.message ?: "")
+            } catch (c: kotlinx.coroutines.CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                MeasureState.Failed
+            }
+            measureKey[cvId] = key
+            setMeasure(cvId, state)
+            if (state is MeasureState.Done) {
+                setPages(cvId, state.pageCount)
+                // the snapshot records the level it was computed at, so a change of level rewrites it: an export must never
+                // recompute a fit level for a document that already has one stored
+                val cv = _doc.value.cvs.firstOrNull { it.id == cvId }
+                if (cv != null && RenderSnapshot.levelOf(cv.render) != state.fitLevel) {
+                    val block = snapshotFor(cv, state.fitLevel)
+                    if (block != null) {
+                        writeWithoutUndo(_doc.value.copy(cvs = _doc.value.cvs.map { if (it.id == cvId) it.copy(render = block) else it }), cvId)
+                        // Writing the block changed the document, so the key this measurement was made under is already
+                        // stale: without this line the second call site (the hidden page counter asking about the same
+                        // edit) sees a different key and compiles the document a second time. MeasureTest measured it.
+                        measureKey[cvId] = try { "$on|" + resolved(cvId).hashCode() } catch (t: Throwable) { key }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun setMeasure(cvId: String, s: MeasureState) { _measure.value = _measure.value + (cvId to s) }
+
+    private val _versionsTick = MutableStateFlow(0)
+    val versionsTick: StateFlow<Int> = _versionsTick.asStateFlow()
+
+    private var saveJob: Job? = null
+    private val lastSnapshot = HashMap<String, Long>()
+    private val dirtyCvs = LinkedHashSet<String>()
+
+    // ---- undo/redo (200 steps), typing within 1.2 s stays one step
+    private val undo = UndoStack(_doc.value)
+    private var lastEditAt = 0L
+    private val _undoTick = MutableStateFlow(0)
+    val canUndo: StateFlow<Boolean> get() = _canUndo.asStateFlow()
+    private val _canUndo = MutableStateFlow(false)
+    private val _canRedo = MutableStateFlow(false)
+    val canRedo: StateFlow<Boolean> = _canRedo.asStateFlow()
+    private fun undoFlags() { _canUndo.value = undo.canUndo; _canRedo.value = undo.canRedo }
+    fun undoEdit() { if (!undo.canUndo) return; applyHistory(undo.undo()) }
+    fun redoEdit() { if (!undo.canRedo) return; applyHistory(undo.redo()) }
+    private fun applyHistory(d: CvDocument) {
+        _doc.value = d; lastEditAt = 0L; undoFlags()
+        d.cvs.forEach { dirtyCvs.add(it.id) }
+        scheduleSave()
+    }
+
+    // ---- crash recovery: the latest state is also written at once to draft.json; the debounced save removes it
+    private fun writeDraft(d: CvDocument) { viewModelScope.launch(Dispatchers.IO) { try { cv.core.Draft.write(root, d) } catch (_: Exception) {} } }
+
+    // ---- trash (30 days) and named snapshots, app-only files
+    private val trashFile = File(root, "trash.json")
+    private val snapFile = File(root, "snapshots.json")
+    private val _trash = MutableStateFlow(try { if (trashFile.exists()) HistoryCodec.purge(HistoryCodec.decodeTrash(trashFile.readText()), System.currentTimeMillis()) else emptyList() } catch (_: Exception) { emptyList() })
+    val trash: StateFlow<List<TrashedCv>> = _trash.asStateFlow()
+    private val _snaps = MutableStateFlow(try { if (snapFile.exists()) HistoryCodec.decodeSnapshots(snapFile.readText()) else emptyList() } catch (_: Exception) { emptyList() })
+    val snapshots: StateFlow<List<NamedSnapshot>> = _snaps.asStateFlow()
+    private fun persistTrash() { val l = _trash.value; viewModelScope.launch(Dispatchers.IO) { atomicWrite(trashFile, HistoryCodec.encodeTrash(l)) } }
+    private fun persistSnaps() { val l = _snaps.value; viewModelScope.launch(Dispatchers.IO) { atomicWrite(snapFile, HistoryCodec.encodeSnapshots(l)) } }
+
+    fun deleteCv(cvId: String) {
+        val cv = _doc.value.cvs.firstOrNull { it.id == cvId } ?: return
+        if (_doc.value.cvs.size <= 1) return
+        _trash.value = HistoryCodec.purge(_trash.value, System.currentTimeMillis()) + TrashedCv(cvId, System.currentTimeMillis(), cv)
+        persistTrash()
+        edit(null) { Edit.deleteCv(it, cvId) }
+    }
+    fun restoreFromTrash(cvId: String) {
+        val e = HistoryCodec.purge(_trash.value, System.currentTimeMillis()).firstOrNull { it.id == cvId } ?: return
+        _trash.value = _trash.value.filter { it.id != cvId }; persistTrash()
+        edit(cvId) { d -> d.copy(cvs = d.cvs.filter { it.id != e.cv.id } + e.cv) }
+    }
+    fun takeSnapshot(cvId: String, name: String) {
+        val cv = _doc.value.cvs.firstOrNull { it.id == cvId } ?: return
+        val now = System.currentTimeMillis()
+        _snaps.value = (_snaps.value + NamedSnapshot(now, cvId, name.trim(), now, cv)); persistSnaps()
+    }
+    fun restoreSnapshot(id: Long) {
+        val s = _snaps.value.firstOrNull { it.id == id } ?: return
+        edit(s.cvId) { d -> if (d.cvs.any { it.id == s.cvId }) d.copy(cvs = d.cvs.map { if (it.id == s.cvId) s.cv else it }) else d.copy(cvs = d.cvs + s.cv) }
+    }
+    fun deleteSnapshot(id: Long) { _snaps.value = _snaps.value.filter { it.id != id }; persistSnaps() }
+
+    init {
+        // recover an unsaved draft left by a crash or kill within the autosave debounce
+        cv.core.Draft.recover(root, store.load())?.let { _doc.value = it; store.save(it, null) }
+        if (store.load() == null) store.save(_doc.value)
+    }
+
+    fun t(key: String, vararg args: Any) = strings.get(_uiLang.value, key, *args)
+    fun dirOf(code: String) = strings.locales.firstOrNull { it.code == code }?.dir ?: "ltr"
+
+    /** Apply an edit: state updates at once, disk write is debounced (autosave), a version snapshot is taken at most every 2 minutes per CV. */
+    fun edit(changedCv: String? = null, f: (CvDocument) -> CvDocument) {
+        val before = _doc.value
+        val next = f(before)
+        val now = System.currentTimeMillis()
+        if (now - lastEditAt > 1200) undo.push(next) else undo.replaceCurrent(next)
+        lastEditAt = now; undoFlags()
+        _doc.value = next
+        if (changedCv != null) dirtyCvs.add(changedCv)
+        writeDraft(next)
+        scheduleSave()
+        // A style change is one gesture and one undo step, but it also changes what the document renders with, so the block
+        // it invalidates is rewritten here without a second undo step. Without this, a document that already has a block
+        // keeps its old margins, accent, size, page or direction, and the moment the template reads the block the control
+        // stops moving the page with nothing on screen to explain it.
+        if (changedCv != null) restyleBlock(before, next, changedCv)
+    }
+
+    /** The document values a render block is derived from, apart from the fit level, which the measurement owns. */
+    private fun blockInputs(cv: CvView): List<Any?> = listOf(
+        cv.templateId, cv.page, cv.locale,
+        cv.style?.get("margins"), cv.style?.get("accent"), cv.style?.get("fontSizeScale"),
+    )
+
+    /**
+     * Rewrite the block after an edit that changed what it is derived from, at the level it already records, without an
+     * undo step (same shape as the fit-level rewrite in [measure]). A document with no block is left alone: the template
+     * is its fallback and stays so.
+     */
+    private fun restyleBlock(before: CvDocument, after: CvDocument, cvId: String) {
+        val b = before.cvs.firstOrNull { it.id == cvId } ?: return
+        val a = after.cvs.firstOrNull { it.id == cvId } ?: return
+        if (a.render == null || blockInputs(b) == blockInputs(a)) return
+        val block = snapshotFor(a, RenderSnapshot.levelOf(a.render) ?: 0) ?: return
+        if (block == a.render) return
+        val updated = _doc.value.copy(cvs = _doc.value.cvs.map { if (it.id == cvId) it.copy(render = block) else it })
+        // the block belongs to the same gesture, so undo and redo carry the document and its block together: no second step,
+        // and a redo can never bring back a document whose block no longer matches its style
+        undo.replaceCurrent(updated)
+        writeWithoutUndo(updated, cvId)
+    }
+
+    /** A write that is not a user edit (the render snapshot follows the measurement), so it must not add an undo step. */
+    private fun writeWithoutUndo(next: CvDocument, changedCv: String?) {
+        _doc.value = next
+        if (changedCv != null) dirtyCvs.add(changedCv)
+        writeDraft(next)
+        scheduleSave()
+    }
+
+    private fun scheduleSave() {
+        _save.value = SaveState.SAVING
+        saveJob?.cancel()
+        saveJob = viewModelScope.launch {
+            delay(400)
+            flushNow()
+        }
+    }
+
+    private suspend fun flushNow() {
+        val snapshot = _doc.value
+        val now = System.currentTimeMillis()
+        val due = dirtyCvs.filter { now - (lastSnapshot[it] ?: 0L) > 120_000 }
+        try {
+            withContext(Dispatchers.IO) { store.save(snapshot, null); due.forEach { store.save(snapshot, it) } }
+            due.forEach { lastSnapshot[it] = now; dirtyCvs.remove(it) }
+            if (due.isNotEmpty()) _versionsTick.value++
+            if (snapshot == _doc.value) cv.core.Draft.clear(root)
+            _save.value = SaveState.SAVED
+        } catch (e: Exception) { _save.value = SaveState.FAILED }
+    }
+
+    /** Force a version snapshot (called when leaving the editor). */
+    fun snapshotNow(cvId: String) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { store.save(_doc.value, cvId) }
+            lastSnapshot[cvId] = System.currentTimeMillis(); dirtyCvs.remove(cvId); _versionsTick.value++
+        }
+    }
+
+    fun versions(cvId: String): List<CvVersion> = store.versions(cvId)
+    fun restoreVersion(cvId: String, id: Long) {
+        val d = store.restore(cvId, id) ?: return
+        undo.push(d); undoFlags(); lastEditAt = 0L
+        _doc.value = d; _versionsTick.value++; _save.value = SaveState.SAVED
+    }
+
+    /** Lane F suggestions, loaded lazily per domain from assets/dict. Arabic entries show only while SHOW_UNREVIEWED is true (local builds). */
+    val dictionary: cv.core.Dictionary by lazy {
+        val am = getApplication<Application>().assets
+        cv.core.Dictionary({ d -> try { am.open("dict/$d.json").bufferedReader(Charsets.UTF_8).use { it.readText() } } catch (e: Exception) { null } }, SHOW_UNREVIEWED)
+    }
+    private val assist: cv.core.assist.Assist by lazy {
+        val am = getApplication<Application>().assets
+        cv.core.assist.Assist(cv.core.assist.AssistData { n -> am.open("assist/$n").bufferedReader(Charsets.UTF_8).use { it.readText() } })
+    }
+    private fun docJson(d: CvDocument) = cv.core.Codec.json.encodeToJsonElement(CvDocument.serializer(), d) as kotlinx.serialization.json.JsonObject
+    /** Local checks for one CV (lane K engine). [jobText] is used for this call only and is never stored. */
+    fun runChecks(cvId: String, jobText: String?): Pair<cv.core.assist.FindingsResult, Map<String, String>> {
+        val d = docJson(_doc.value)
+        val r = assist.runChecks(d, cvId, _pages.value[cvId], jobText)
+        return r to r.findings.mapNotNull { f -> assist.lineText(d, cvId, f.path)?.let { f.id to it } }.toMap()
+    }
+
+    private val templateText: String by lazy {
+        getApplication<Application>().assets.open("pdf/template.typ").bufferedReader().use { it.readText() }
+    }
+
+    private val pageMm: Map<String, Pair<Double, Double>> by lazy {
+        val page = kotlinx.serialization.json.Json.parseToJsonElement(tokensJson).jsonObject["page"]?.jsonObject ?: return@lazy emptyMap()
+        val out = LinkedHashMap<String, Pair<Double, Double>>()
+        for ((k, v) in page) {
+            val o = v.jsonObject
+            val w = o["w_mm"]?.jsonPrimitive?.doubleOrNull
+            val h = o["h_mm"]?.jsonPrimitive?.doubleOrNull
+            if (w != null && h != null) out[k] = w to h
+        }
+        out
+    }
+
+    /** The block this CV would render with at [level]; null when the template cannot be read as expected, and then nothing is written. */
+    fun snapshotFor(cv: CvView, level: Int): kotlinx.serialization.json.JsonObject? {
+        fun styleStr(k: String): String? = (cv.style?.get(k) as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull
+        val accent = styleStr("accent") ?: tokens.templateColours[cv.templateId] ?: "#141414"
+        val scale = styleStr("fontSizeScale")?.toDoubleOrNull() ?: 1.0
+        return RenderSnapshot.build(
+            templateText = templateText, lookId = cv.templateId, marginsKey = styleStr("margins") ?: "normal",
+            level = level, footer = false, dir = dirOf(cv.locale), fontSizeScale = scale, accent = accent,
+            templateHash = app.cv.pdf.PdfBundle.TEMPLATE_SHA_PREFIX, page = cv.page ?: "A4", pageMm = pageMm,
+        )
+    }
+
+    /**
+     * Apply a look. One undo step, and the document keeps the values it renders with: the snapshot is written here with the
+     * fit level this CV is currently measured at, and [measure] rewrites it when that level changes, so the export always
+     * renders the stored values and never recomputes them.
+     */
+    fun applyTemplate(cvId: String, templateId: String) {
+        val cv = _doc.value.cvs.firstOrNull { it.id == cvId } ?: return
+        val next = cv.copy(templateId = templateId)
+        val block = snapshotFor(next, RenderSnapshot.levelOf(cv.render) ?: 0)
+        edit(cvId) { Edit.setTemplate(it, cvId, templateId, block) }
+    }
+
+    fun resolved(cvId: String): ResolvedCv =
+        Resolver.resolve(_doc.value, cvId, strings.locales, strings.catalogs, templateColours = tokens.templateColours)
+
+    /** Looks the bundled engine template declares, in declaration order. The picker grows when the template does. */
+    val looks: List<String> by lazy {
+        Looks.declared(getApplication<Application>().assets.open("pdf/template.typ").bufferedReader().use { it.readText() })
+            .ifEmpty { SchemaInfo.templates }
+    }
+
+    /** The same looks grouped by family (tokens.templates), families in template declaration order. */
+    val lookFamilies: List<Pair<String, List<String>>> by lazy {
+        Looks.families(getApplication<Application>().assets.open("pdf/template.typ").bufferedReader().use { it.readText() }, tokensJson)
+    }
+
+    /** Resolve [cvId] as it would render in [templateId] (look picker thumbnails). The user's own style picks carry
+     *  over; with no accent pick the look's own signature colour applies (contract 1.0.55). Nothing is persisted. */
+    fun resolvedAs(cvId: String, templateId: String): ResolvedCv {
+        val d = _doc.value
+        val patched = d.copy(cvs = d.cvs.map { if (it.id == cvId) it.copy(templateId = templateId) else it })
+        return Resolver.resolve(patched, cvId, strings.locales, strings.catalogs, templateColours = tokens.templateColours)
+    }
+
+    fun setUiLang(code: String) { settings.uiLang = code; _uiLang.value = code }
+    fun setTheme(v: String) { settings.theme = v; _theme.value = v }
+
+    // ---- cover letters
+    fun addCover(title: String, locale: String): String {
+        val (l, id) = CoverLetters.add(_covers.value, title, locale, System.currentTimeMillis())
+        _covers.value = l; persistCovers(); return id
+    }
+    fun updateCover(id: String, f: (CoverLetter) -> CoverLetter) {
+        _covers.value = CoverLetters.update(_covers.value, id, System.currentTimeMillis(), f); persistCovers()
+    }
+    fun deleteCover(id: String) { _covers.value = CoverLetters.delete(_covers.value, id); persistCovers() }
+    private fun persistCovers() { val l = _covers.value; viewModelScope.launch(Dispatchers.IO) { coverStore.save(l) } }
+
+    // ---- backup
+    fun backupText(): String = Backup.export(_doc.value, store.allVersions(), System.currentTimeMillis())
+
+    /** Returns null on success or the backup error code (not_a_backup | newer_version | corrupt). */
+    fun restoreBackup(text: String): String? = try {
+        val (d, v) = Backup.import(text)
+        _doc.value = d; store.save(d, null); store.replaceVersions(v); _versionsTick.value++; _save.value = SaveState.SAVED; null
+    } catch (e: Backup.BackupException) { e.message ?: "corrupt" }
+}
+
+/** Local builds only. Release for users stays false until Ahmed has reviewed the Arabic entries. */
+const val SHOW_UNREVIEWED = true

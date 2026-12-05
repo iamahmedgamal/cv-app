@@ -1,0 +1,23 @@
+package cv.app
+
+sealed class Screen {
+    object Home : Screen()
+    object Profile : Screen()
+    data class ProfileList(val key: String) : Screen()          // key: section kind or custom/<id>
+    data class ProfileItem(val key: String, val id: String) : Screen()
+    object ProfilePersonal : Screen()
+    data class CvEditor(val cvId: String, val tab: Int = 0) : Screen()
+    data class Export(val cvId: String) : Screen()
+    data class Ats(val cvId: String) : Screen()
+    data class Versions(val cvId: String) : Screen()
+    data class Snapshots(val cvId: String) : Screen()
+    object Trash : Screen()
+    object Settings : Screen()
+    object Privacy : Screen()
+    object About : Screen()
+    object Backup : Screen()
+    object CoverList : Screen()
+    data class CoverEdit(val id: String) : Screen()
+    object Website : Screen()
+    object ImportCv : Screen()
+}

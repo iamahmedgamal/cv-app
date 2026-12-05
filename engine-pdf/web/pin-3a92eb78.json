@@ -1,0 +1,383 @@
+{
+ "template": "3a92eb78120a99d56652c5ae61bd0d69b44579dd419d0c5f51f3f82d38b05cfc",
+ "contracts": "1.0.61",
+ "digest_script": "engine-pdf/web/normalise-pdf.mjs (masks /CreationDate, /ModDate, /ID, xmp:CreateDate, xmp:ModifyDate, xmpMM:InstanceID, xmpMM:DocumentID; hashes every other byte)",
+ "cases": [
+  "01-ar-experienced",
+  "02-en-experienced",
+  "03-ar-arabic-indic-digits",
+  "04-ar-service-worker",
+  "05-ar-minimal",
+  "06-ar-multi-page",
+  "07-en-translation-gap",
+  "08-fa-no-catalog",
+  "09-fr-ltr-latin-accents",
+  "10-en-skill-groups",
+  "11-ar-skill-groups",
+  "zz-extreme",
+  "zz-longtoken"
+ ],
+ "looks": {
+  "band-1": {
+   "per_case": {
+    "01-ar-experienced": "5a7bb4cc37fbdbc77874c3345b034fa0efdc85314df356c43814b7223a543202",
+    "02-en-experienced": "c31e3ee09108b4a8bc26f7de6d7743353fa48baed8161bea4735d124905aca79",
+    "03-ar-arabic-indic-digits": "c07b694fc810297abad9269f8fc29088ced40f2789c63847e2493c1c5cdc42af",
+    "04-ar-service-worker": "21cdd60f58c5aa1ea45fd54dd65799ab2b6c5f991fade76647d8ae6e349bdab8",
+    "05-ar-minimal": "1874d30a8c53c5ac0d6aa682f098053568dff9ff9a47a1b087869a441434efdb",
+    "06-ar-multi-page": "01b1d8b33e9ae003ff351dff7120cb156ec12d9158f29b0241c41ea70cd92358",
+    "07-en-translation-gap": "322b36bc7ae4110b76b74cd76c775cc08e97648b2e93ea4077376405497c066d",
+    "08-fa-no-catalog": "a07afbec05431268b088147a5486b6f719da7fa9c409bf000201995b11b7cffb",
+    "09-fr-ltr-latin-accents": "108f85c81292ef0bc81cc6a16dcbf0b3e7c93a43b98964e14e3191a87a9fcb17",
+    "10-en-skill-groups": "4832f72075220551c35028f91b5853a7657eba7a4e75d1fd47bad8f45b5eaa91",
+    "11-ar-skill-groups": "7241a50ffa2ee57861fc4b018b2d73c56518c031939f4da5eed0521b69b8b2ca",
+    "zz-extreme": "2bea5e1379535b95718f0214c48cfe400e9773a4b2e41360abd7c8035676644e",
+    "zz-longtoken": "31f70a0d0dab10348bcd24a57d43770a2b229e63d8ee20b34b279e059bc61c40"
+   },
+   "look_digest": "8f5f69e710e20bc6f5dab1822f5baeae94c531ce94edc127e0c8822cc6653aa1",
+   "cases": 13
+  },
+  "bandcolour-1": {
+   "per_case": {
+    "01-ar-experienced": "656227446525488683f139522b854b91988e2fe50b962f5b7bd35d588400a661",
+    "02-en-experienced": "941604e9e3cfeb37fda7b5df98040d4967311dffeef61b87b9bec3a91d0293f4",
+    "03-ar-arabic-indic-digits": "4ef3378412895e643ec32be03db1dfa1a334980df0caeaf6a2997720d05116d6",
+    "04-ar-service-worker": "429bf90549f531a56f212db64318cc9073a67b298d290c6282e3e4696064c9a7",
+    "05-ar-minimal": "4369c2aaa80a84171f8e2f55f2c7cf51b932fd0c4d95118cbd997da6256a8194",
+    "06-ar-multi-page": "5278f5304ce7fec7f70d15f42224b99f4d3b0651fd70474099869542af1e565d",
+    "07-en-translation-gap": "d2e5f13b8619f9541cc9ff29b79560f5913e5aea978bc9540810acdfd466bc41",
+    "08-fa-no-catalog": "9be5b397fb37656d4212137b60018262670163d3a8b30f58104c3ccb5303d2d5",
+    "09-fr-ltr-latin-accents": "675322948454550c2485009e1969ca21b3edb30f43ab30ee05b2f524fa38bdb5",
+    "10-en-skill-groups": "d6ea49ebdb5bb1528a0e829925d796cc265f2d5cbd50a759f45a875e36b6d8ef",
+    "11-ar-skill-groups": "bebdc98d2641c4001e87747756ea508db64502678aee3fb42fdd40ab8cc6464a",
+    "zz-extreme": "3b105b305a2a6163e5b68e64463561be3392b92147a0da98a10c7889d13ceeaf",
+    "zz-longtoken": "cdccf5b9d187e8f3674cee8457677a4d7d0e5d58d50ff97f355474f9c379a733"
+   },
+   "look_digest": "1b26bde748e44bbbc04f5eeefb64a02e273de24c0321cc8396dd59a4303a5dc5",
+   "cases": 13
+  },
+  "boldheaders-1": {
+   "per_case": {
+    "01-ar-experienced": "ce080f659f8e3892ebbe51b7315a3d9b4b9258d5618d6f3126f5853ab7c100bf",
+    "02-en-experienced": "1606a1142f7897d0842295144f3a89c53c15cdcd967867126a911eb04095bbd1",
+    "03-ar-arabic-indic-digits": "cd7ce728c5f6cc3effdbc781e9e09b43c1014e5f15cafa67f73ef52d236a84c1",
+    "04-ar-service-worker": "b74e883fc3b554f8ae43e473d4b77e93330398f3eb379a7aca616f2a8a917047",
+    "05-ar-minimal": "effe0c7cd820c20715445857b6123ac8e16170406bdfd5666b9ec3d580c2a90d",
+    "06-ar-multi-page": "b744a865ae5fd8d97149e9f18faf2d8e8793edd82d916160dbdaa838b55fc667",
+    "07-en-translation-gap": "6ba3d430fe12285a228bfe28cc9032aed49fd2d450cd443c2a01b0cbf5800853",
+    "08-fa-no-catalog": "2c48fad2f2210c8928bbe4ff09d1965f7d68d3aba89fecc5b5d773eda24efee0",
+    "09-fr-ltr-latin-accents": "5e5d4dd30eaa74cd1fd7913d39f3869f0ef141a3adbbfdfe214cac309ac56695",
+    "10-en-skill-groups": "153d7a4b3a299e8e248a86b867f9e4fc6926db7eec109f4a255965971592fd7f",
+    "11-ar-skill-groups": "cf9994ed7c4085d8079a64cf4a1602be6c66e6e8cce163804b520d54fef4c9b3",
+    "zz-extreme": "335ead382028bb2ccbeb8077411545d3308222f9a74e4c9ce7884bd5ce58a93e",
+    "zz-longtoken": "23c68a904e7c07a6d3f45438e036b3113f3496cc7ce1b937d5bd25ab96b0c37c"
+   },
+   "look_digest": "b431bb91aeb6f1dc6b375e96fdfe852ecabe8e9d61d525d8aee20dd091974f40",
+   "cases": 13
+  },
+  "cards-1": {
+   "per_case": {
+    "01-ar-experienced": "55b6488ccf2d8b235f841b383eafa6b87122fc08793990c9886f13695091e513",
+    "02-en-experienced": "350bdbe53d04b555f81ed60bce90e95188a7dffb7024a914b2e11e464e2be20b",
+    "03-ar-arabic-indic-digits": "13caec33f24b2c14d38e7488a5ed65de31398454394ed5b530f0d6a5e5483785",
+    "04-ar-service-worker": "34b080da5dfdafa1eb347aa2f26eff44a67ec71a28f69108986d84f68876069c",
+    "05-ar-minimal": "be1051cf0e68d5734dd626e49c34415a6399ed923ec9cdb9022d9d8743581c5e",
+    "06-ar-multi-page": "07d33074a3bdf8b6ea877fd6d3bffe67c68ef9ec3970f8ebc2717437476d514a",
+    "07-en-translation-gap": "8d1a32f482107bc532260ed880c9ceb882245c5103918ccfbb230600c6d11493",
+    "08-fa-no-catalog": "52953305fdfd264816978b341463ccf319c39d08e0a6a813d2ceba772d768b3d",
+    "09-fr-ltr-latin-accents": "570e941c43698aa6c058d488702c2eeb594e638219c5ad7a75ae36d62bb56b87",
+    "10-en-skill-groups": "df16c73c5d034336456e4c1bfd260f13d068cfbda168e732df30cb8120e6e44d",
+    "11-ar-skill-groups": "e92fb3f575cb04e2fd6c3fcf550c8def7ff2644a4d98543789de8e66f9178def",
+    "zz-extreme": "53b212c1e87e92b2d5690d11e6d21e3046c4e7e32b1b2c4dc22b096af290915b",
+    "zz-longtoken": "b85b4f693459baca0c1b0a6e3acdf2e6b98917158fcfd3a8a35e0fdaacef0d4e"
+   },
+   "look_digest": "77fcf0d0e7c1cd13da214849c16b2704aa32452e5a5c9a30c8d49720bb6f9105",
+   "cases": 13
+  },
+  "classic-1": {
+   "per_case": {
+    "01-ar-experienced": "1d435407ae4913b725dd6028ddec0426f6501e82649e716eba8f81a543f381ff",
+    "02-en-experienced": "18478e5536bc4aa1a04febd8de939b36943ef89dac14ff1d52209c5dff6b14c3",
+    "03-ar-arabic-indic-digits": "3eb6a58df9340463fd8c1348acc013a61d279895a91da78f40795a6355d53332",
+    "04-ar-service-worker": "835e0f9cd37ce960f13a8f70729f1dcfbf486e4760d447c39298d32d73e6ff76",
+    "05-ar-minimal": "b1779d924372184e49edea92dc0e3793a0174d64ba02c6f1369d87a8de937da1",
+    "06-ar-multi-page": "d9b12c14e6a8568d252bbcf9c26f117c995c213e599f12efa8974adba3f81595",
+    "07-en-translation-gap": "823e9b5e225a80515e323dd4a2001b8f22cffa882f6a74a6f3f67d87fd59ac94",
+    "08-fa-no-catalog": "71bc0a424221c03befc6a7ab5dda22c420a6273b3363fc3d7031c376e699d9bd",
+    "09-fr-ltr-latin-accents": "3d61dbf705ac4c5d64b8fc55e29a6cdba523a5680f22fcedac068a536e9617d0",
+    "10-en-skill-groups": "ea75bafd0f139da73bedddb4734a68ccab6658a978e257aa3838662308b640ee",
+    "11-ar-skill-groups": "4c611c20c925704bd082f1308fab2bf0ec1586f0226b733a0e01ace85b6c8f95",
+    "zz-extreme": "e538c8b9078b1b21195fed2e24145d4692cf4cc7a83a7e50f40dc2ad117d1a1f",
+    "zz-longtoken": "0d28b9acc718e87827309b97ed2f17ead08596f5dd07970ceee58218ee3f996a"
+   },
+   "look_digest": "7999d777d06a1ac89942e3b4fb351b156ec536160d427909cf3fe23fe1f24619",
+   "cases": 13
+  },
+  "clean-1": {
+   "per_case": {
+    "01-ar-experienced": "a4da6457b1e5d5bc37780e38be5d6729ff229d9b9b2d9e6c35a0f78898968c4e",
+    "02-en-experienced": "79184203b1da98dbc609d813799b63d62243ed7f16574f96453773a24d187b7e",
+    "03-ar-arabic-indic-digits": "403748e108382c0538745270afe4fa62782ec530231654b612c6ed6208dab94d",
+    "04-ar-service-worker": "1d8befdb2327ca10a408e4d8ff760f09d0207db9de5c09b6705d9ea4c3840f86",
+    "05-ar-minimal": "9ce917f2aa2824d30ce04945f97d8a9d16a1c6f122ba0089107306c13fca7a1b",
+    "06-ar-multi-page": "10a093cabd4b5c1aa6a4e62f08dcecb262509e5ab194a0f77fbaf0ee00720d21",
+    "07-en-translation-gap": "cafad9aad8e3da1bcb6e6c19e5adaed1a9450e55068e02413a0e4f7eb37fdd6c",
+    "08-fa-no-catalog": "1335c8e842e6e9c2879ef4feac5d65d1c4715d9ac7bda2b02dc4aad43fd42428",
+    "09-fr-ltr-latin-accents": "672a4e376216b4ad15aab4294cf97ddc0fb4ceb6616fbbbe6054e0a11ff12406",
+    "10-en-skill-groups": "001f2189dcb4aa457f44f6e7fc1618c28d74aec0758d72226db0d204d64f76d6",
+    "11-ar-skill-groups": "a86be6529d4b40f4f5cc4149deecdf5de222d4c045a3e01867ceb249f2d03fdf",
+    "zz-extreme": "038f226823112ba9b71b2fa973d113382cc681c238be098ba49ddde8463a01d2",
+    "zz-longtoken": "c0a7d5d95b9e40e4307694da9092227d40a56a10a661b94c534e1e82d2ec8902"
+   },
+   "look_digest": "4568b4e78c54f2c1d2c136ee58bf2013a7f867a6468d13d54ee24139242c36ef",
+   "cases": 13
+  },
+  "compact-1": {
+   "per_case": {
+    "01-ar-experienced": "de2660d0eaa53d62c84437e329c5b137a796813986771cdd2f2334ab091b79a5",
+    "02-en-experienced": "2e0f0b6dcf43b1c2e0d663cda5b7aaf80442294b511cf0ea6eee10a2e8108b3e",
+    "03-ar-arabic-indic-digits": "e2f304ed9568436e7432f89540ed22e059e47e7a7a29e50a998d11d6195d5ff3",
+    "04-ar-service-worker": "8a829eaeedd5c56e9579432eb6a77f0b569d1d1f37df2cf951134bf492b3e2dc",
+    "05-ar-minimal": "b28f224fd6fe15353e7bb54cdb70927975f05d74b800b1c1f8d5b8068f2caeda",
+    "06-ar-multi-page": "30590290a5be1896980fd9b851b83485a685bce4573a465277472e5842534251",
+    "07-en-translation-gap": "2c2d94d86d533d0fd1a583fc9a07e5673ce05efb6e6bced41d195d4435a95d76",
+    "08-fa-no-catalog": "40a19412bcb87d2c438e1a582d4fcef820f265cd816f264252f773c7253f267c",
+    "09-fr-ltr-latin-accents": "c518cdff19e9d6328f4cc40f23360d632899a3c13122e31714b482f4bd5ce045",
+    "10-en-skill-groups": "ea589a66c9e9a35ee6c9f5b79f0b7f114d47de72a2abcb262b4dd7103f4cd04e",
+    "11-ar-skill-groups": "9d1360bfe4c93e2385d2489338c35bf25639e07b2614cd21732a1977c412220f",
+    "zz-extreme": "81e37b194b4810a05911666183440e89b928f10cb2bc88716541ba1f6c9f8a1d",
+    "zz-longtoken": "94c301b781655eb0f3068663dbc6c5cbca84acee54f426c07ec9b2f25ccf3d7f"
+   },
+   "look_digest": "d53d279d6de62dd84417db293631150d8f2bc9a532cbe2e83c3b23e488ee9a9e",
+   "cases": 13
+  },
+  "creative-1": {
+   "per_case": {
+    "01-ar-experienced": "ad523e8e40ed8d9456098e065383528b3a73ff49905763c1e06c1b0ebe976b8c",
+    "02-en-experienced": "d5c6876f779c91ae4202d540cfbb56b048d18ec1444ec028d522fb08293e2f3e",
+    "03-ar-arabic-indic-digits": "74ea6f06e38670a2460264db52f490751624f7556783c4deac6d44a1d9fe247a",
+    "04-ar-service-worker": "6ab82bb676a57a7bc34f5c04d4dbb91c54bab8d520032feb8b11abf4c6add93e",
+    "05-ar-minimal": "5d4065105adc039b1ee28b9df3371bb434d414dddeff1667cc200eb84983b8b3",
+    "06-ar-multi-page": "c72546360b85a92fd798ebd0fff4f28283e7dce403a7412d180f549df7d025dd",
+    "07-en-translation-gap": "0281bfccbb4773e54c2aad0a82157e5efd5d8a167eba1bc4bf9b86699d232ce3",
+    "08-fa-no-catalog": "075d8867eebca1e5755383289a6f05ba25c29e9e9fdd63971ac006d9c7bf9403",
+    "09-fr-ltr-latin-accents": "5d85d9a57a9d91633011d752cd126226b6702d931bdb1f6c9177f2d24ef74c52",
+    "10-en-skill-groups": "4feece5a72073407c5db125f194f51bd1be2b43205803e410fa22cba27955d6b",
+    "11-ar-skill-groups": "c4703a9fde4efc2ffbd09f0cceea82a3315491f195375d0c90f90531ef054761",
+    "zz-extreme": "a7f99d1b9ca6207410a8c89f47da824a1f28305169e9c5eff515f40564687447",
+    "zz-longtoken": "82d71f5bed0287f6d600a382cb721bb7a224803e529500850484ac0e9705e6a6"
+   },
+   "look_digest": "870cf0c78af536241b5b7b5e83d65951d4008c6c9fc320e5bc6bae8340c1a94c",
+   "cases": 13
+  },
+  "executive-1": {
+   "per_case": {
+    "01-ar-experienced": "10ac15a9bff9609eb4a296ef1bd14afaa705056d02b7eba4cb24379394f0c9f1",
+    "02-en-experienced": "5dd0a6536c95fff83b5207a10d96980188cc02be04536fad3a4fd5a56bf18d95",
+    "03-ar-arabic-indic-digits": "3a68a420cd99b5ea5c0c147bf263ca00d72ab01563dd505e1a502728e41db4da",
+    "04-ar-service-worker": "44b9df2ad59ebace43192fffae1ac6f0ec46fb307edc13bdd40bed9f648572c7",
+    "05-ar-minimal": "9c8e69bd717d2b1dba8386131cdf6161f03b6a3abd3e982fdfa960ce19725888",
+    "06-ar-multi-page": "f18054f0230c995f671bba05412a6d4a8f62e4c7ddd6d512967f0cbd433a5c9b",
+    "07-en-translation-gap": "ae32d92c34e6c06edde9f7c18cce30e26a449c80b5acc93507aa1f181daea7f9",
+    "08-fa-no-catalog": "a1e89a90f4021da9eb1b55d0f7dd8defaef59a6108d7a5746cef03917b34f769",
+    "09-fr-ltr-latin-accents": "f97f54a12ce48a4fe0c54800a7f07aaa745acd93e410ff09b67dc7af5dd189ab",
+    "10-en-skill-groups": "fe49dbb5853806eac6bd59d3d1a4b675cdb8b608b195fe8563eea6cbf93acfb1",
+    "11-ar-skill-groups": "a9ec65f8362e50e96ef284e9af6ec168313c755bcb2d78a09a2dfa9a617242fd",
+    "zz-extreme": "adbae0cc471002b715f51db61ef6d0839acb7e0e1e79ca51d5f49243d255eff2",
+    "zz-longtoken": "dcc9ab2923937eccd27f099494ca9aabdf6d3c43eade95130db2bfa9116542bd"
+   },
+   "look_digest": "fb9d4ee753b88a0c4917ec71df5f4556d85f649de0045f001c53e258989c5c95",
+   "cases": 13
+  },
+  "framed-1": {
+   "per_case": {
+    "01-ar-experienced": "cb034a6c8d8d17c7552ff56d92f43f3619a0eb47bde04c68e11b796e6a8956fb",
+    "02-en-experienced": "f81acbd7f74289568d6d4159a672fc8ffead65638a96c86fe8c8d5d9ddf2c036",
+    "03-ar-arabic-indic-digits": "e5b7553607d1ee88a80f4b16b2bbdea44c1c95e851991accc6295099aec2f070",
+    "04-ar-service-worker": "f3bb215cefb63b0f0e200b30bedb618ad4538f181b88ac445fc2e27d18dc7a82",
+    "05-ar-minimal": "a28e89220f6a7ea5feebff14877bddb9819f4abb2e0cf02ba5ccceecc1bda75b",
+    "06-ar-multi-page": "e2fd8e2456647a8e76213c1f0670d66a71a1418e878f72d83989313c6981c118",
+    "07-en-translation-gap": "ef5603cff2a42fbcfe33ec2ca028a06123a438fed9d95ae57fdd59da8e3db60d",
+    "08-fa-no-catalog": "4c5ec8756aa7fed5e1d6dfd01a63b985a2b8b8168966feda57a5e01cc8e81599",
+    "09-fr-ltr-latin-accents": "ffd90db10022cec03a5ed3d52b2ebfd82affd6bee3382789625dca3b7dd3ed45",
+    "10-en-skill-groups": "308be7db32ce11f0d2f9729917deb9df05e0e045152daaba3b50d9ea2d99f3fc",
+    "11-ar-skill-groups": "6aa7ff6f16a03b82f45267ab96e15198bde30f65fd070101c9e9eb21e39178b8",
+    "zz-extreme": "efd57d80b05825d959f022cbe387d40e4f5c39fa7782de6c2d05cdf8581ae64b",
+    "zz-longtoken": "ec8ea4725ed82f09756125f15c5be92e7b42d6dbe44606bd245294b06496a6bc"
+   },
+   "look_digest": "a2664c0e76249511ed1e1208053d350437e29d7884ab3db273174ff41b2f56fc",
+   "cases": 13
+  },
+  "magazine-1": {
+   "per_case": {
+    "01-ar-experienced": "687e52aa345df36051057aab1340628478a492923d20647b218823fc90e365b8",
+    "02-en-experienced": "13c7ab7bd7599fffcf5fd74bf18aad37b9fbe88f612d5c9e4c2a9b7bff4f06a0",
+    "03-ar-arabic-indic-digits": "f9c157acfce53e100c0d21eede5c0e1c2dc6cccac08bc8456843c839ac5b04cc",
+    "04-ar-service-worker": "1705e1db1ba23200cbb59469007aa9f872d3f4a5b3cee0e8994162ebd9a51bc6",
+    "05-ar-minimal": "4fe56d913152ca2d1ea300b1620ec82d96db9ebfbdf71db90ff0e90158330848",
+    "06-ar-multi-page": "272e888f378c02b67f2c249abfb8de5953bc3a8d017f619cad2735e3acbb7b3d",
+    "07-en-translation-gap": "f79f05a78e43779fa8633863575ac057683f9d12389b10767593e782d08bd8a2",
+    "08-fa-no-catalog": "2a627858ab0b69967690532534e5aeedf1c720039690464ebfb815250028cc6b",
+    "09-fr-ltr-latin-accents": "36f067c616cfc77f7456839f49457926d6c3fd3baf416c2363428bab50b3806c",
+    "10-en-skill-groups": "1ef441e47e90283428ebaf011b5f6ed38841b87fb93e03a69e51d82b26b48d63",
+    "11-ar-skill-groups": "beb8a9a3d127a8fb3e3086e8b0faca6a1738f9b13f7a09686284c78a8a872254",
+    "zz-extreme": "366a8450fc82677cc2fdfbc93be3e445ec9ee9e851450fe48d8d23f936aef650",
+    "zz-longtoken": "e71c9745a55bb101ac3706f17e14f6da04a62171e7fb51b08d2ca4fc9c33e057"
+   },
+   "look_digest": "2e696f074f20119c502496b89c4f822ecf061ed6591072100faa8a8173ba8437",
+   "cases": 13
+  },
+  "marker-1": {
+   "per_case": {
+    "01-ar-experienced": "be0bb63bf6f482fcb284b6f2dae24d9a559d9ec62d29a0aecfe3c8dd5c6b52a5",
+    "02-en-experienced": "4e75db87f3fd1ceaa4d4d98a19cb6ac2fd5aab07cf99b146297364ce1782f38a",
+    "03-ar-arabic-indic-digits": "3575f29d938b02680e5c21fa975cf58f6d98fbc8860b7ad8087682d4a304b25d",
+    "04-ar-service-worker": "103b61c4e98b50fe42890108a6cf307a365f3195afdc2b7320f9cc42e63a5151",
+    "05-ar-minimal": "ad1a1663dd967a7e485487eae99ad36c8f24e9e56feea8d9d240351df7b1a066",
+    "06-ar-multi-page": "79c925dbf6dec2b37503edc96dab5fdba5d896143e95c1dc386c5be7215d1231",
+    "07-en-translation-gap": "fd468b9785176605109c7c47201f28c78fbbb30524356e2ae91901cad79fa2ab",
+    "08-fa-no-catalog": "bfbd0bb85140291e67abe701477fde75da5d711a82b97bbfc9108937dfcb1297",
+    "09-fr-ltr-latin-accents": "01c82f5795b0675cd1aedcdc4e44a07c921f8d089d72097b627a2127ce993386",
+    "10-en-skill-groups": "0f8f96daecb434755dd987629e386034987841e8a1d614cc4ccfe9626f94f1c8",
+    "11-ar-skill-groups": "fd4910e4cb9b7d099eda9a56b9a1f684e19d2af797dbac8db0e96b76ee943499",
+    "zz-extreme": "76efc40caa3f8a7514120198203c49d928098dab24940d661e47b2075c3dbdee",
+    "zz-longtoken": "ea13d39b86fac5f6ba9e4c2529da02c112a54cce7e2adef0f7b5e745e08319f9"
+   },
+   "look_digest": "bab0a06368c2196c236957af03db61005231718ce0bb7d1f2cabfd7276747e6c",
+   "cases": 13
+  },
+  "minimal-1": {
+   "per_case": {
+    "01-ar-experienced": "22cd8bdfca47835a73f55b70dc88c409bbb70a67b5bf550bee64d2ae3b34b0aa",
+    "02-en-experienced": "acf869f15b5897bb1dff655c75dd4584ae02f2c418f352e54af250b9f394d2ee",
+    "03-ar-arabic-indic-digits": "c517113a70e572fdc42ceeed3d5717e433c14247f1cc45be7c30d57cd14455fa",
+    "04-ar-service-worker": "4682fe07c749db246bf5adca66ef404d72228f192110bb2fa4f4bb4c39b5c965",
+    "05-ar-minimal": "f475382a850e751ce6adff7ae46db2fbd97b88921b5548b23ff30f1974aae4b4",
+    "06-ar-multi-page": "572e300dcb6ae3ad582b6517a209ac2790615327bbbb4294cd83195ea7badde7",
+    "07-en-translation-gap": "ca07ff87c3f505ab4c6f5b758cf3472a8c4ec8df2e2d4ed2a8ace90622cf8064",
+    "08-fa-no-catalog": "2bebc4d9e5fdb1b439de55a46a5e30c9b7ff06fb17cacf8f6bafa0712e3329af",
+    "09-fr-ltr-latin-accents": "49ba604bf062ada1816649711eef9e795fd3a2b67f97d83fa3d2317b34ad2b7a",
+    "10-en-skill-groups": "3f3041ab9aa04c7cecfe82b2abf39263ab75eff50aae19f4bc11a23c737272e1",
+    "11-ar-skill-groups": "8ed2c9be0b7fc40ca2042df2bf2321dc6066569af37769e77a24204264d6458c",
+    "zz-extreme": "cf055d3870a46ecf666dea7193a6438353b761e826ef4ad62801af922f542d3b",
+    "zz-longtoken": "0662ae097864a95752a75edf8c6326a27fe3e97ae33f669525aee8c29c7aca0b"
+   },
+   "look_digest": "0d24710fe1f5fdaa083e9c8f280871e3c986189b889437034f3315714639c1b7",
+   "cases": 13
+  },
+  "organised-1": {
+   "per_case": {
+    "01-ar-experienced": "8ff6de176ee5a5808cd0973f3544bf2d5bcb7caa7256ecd103d1a8b9f7f5f097",
+    "02-en-experienced": "4b3636f3f8ec84d0e43c532fd94845c50fafcf0e004cf5124e813d9bca15c8b4",
+    "03-ar-arabic-indic-digits": "b5fab624977376c6bef19b61137a58d971399c67ffc35f095277fd58a9b2d6d7",
+    "04-ar-service-worker": "111e5411aa3c6252cd8c27df6ee7130be1960b9ea6d9cb1a2cc114936dbc96bf",
+    "05-ar-minimal": "9bea21f4c5dd1536e2b5a888bad9279e8ff046992246249145dea743226a5709",
+    "06-ar-multi-page": "3088ed5ab149d30c62595a4e2f1b6aa4e7801a703dfd3f1d124c055c836ec649",
+    "07-en-translation-gap": "8fa13437294d391ea1856da8496b225a660ef595603c9dea67b1c700382da530",
+    "08-fa-no-catalog": "ae84997dedce9948d7c7cae8940596b11e599bc192826c8bad6193f9761e6c53",
+    "09-fr-ltr-latin-accents": "60937f7fb6c45f3f5c717f07481552b1c6268738578a40497f5996c08a686221",
+    "10-en-skill-groups": "3c05554e5f2a25709653286de5171a7881d50c2acb8aac06ea361c43dc9c6fa6",
+    "11-ar-skill-groups": "fd75c5bb098835864bd983376704b973af64195b7e0ebb6cc80e099945806c7e",
+    "zz-extreme": "11671ebe7268de43f798dea7dd887c396ef5a94d00961f7911a228edd607e7a5",
+    "zz-longtoken": "6c1ca25037a31d611ff6c9001a0bb1fb063bca3afd803b1319dc2e9daa4c4874"
+   },
+   "look_digest": "d8beb34d68d13e5ea1f94f6515e0b85e6adf829619c372251316074c00c8deb5",
+   "cases": 13
+  },
+  "sidebar-1": {
+   "per_case": {
+    "01-ar-experienced": "ea349b1627de355a4c494c650304123ced85392c014df72a8566bd5bc42cfb83",
+    "02-en-experienced": "7684d0ee6e0c1e5cda14ffbb3fdb9e3d1c4a59dbcac136fbb8eca6592f97d479",
+    "03-ar-arabic-indic-digits": "7152cab1d32d992dfaf352242a1ce920a22fa3aff474dc28b4a32b729f1a1a37",
+    "04-ar-service-worker": "13446bedbecd2a3153d6d078cedec444c6a079135ffccda2e829ce03f1f79adb",
+    "05-ar-minimal": "4ab1df6035d5155e2d0358c215b8547e6bdea8cacb734863542923383ad20dd1",
+    "06-ar-multi-page": "8aa35d940a16d5e1e76e152f2749e2e473e7a38754d6aededbc1b8a07f97e831",
+    "07-en-translation-gap": "02942fdecc4b99da554e6ff23dcb33df861abfb96e2b210a990b8c245ba81114",
+    "08-fa-no-catalog": "88fda0f7be028b9e60bc997717f9a1f11614d574a68f0b3a6be615ae43f4dc1b",
+    "09-fr-ltr-latin-accents": "49f74cc8dd85bcd145b6889b62bf73a601cdf9316d3f271ee165e97240c6065f",
+    "10-en-skill-groups": "685657f4d784b303535516248a123d40d547ad637ed6d07b7670303487860b6d",
+    "11-ar-skill-groups": "62369694f3cdd2e46de32cdc15024d368d406a510dcbd9518bdde9b6f82248db",
+    "zz-extreme": "e799aa0d158eeba1c015dcb8fd0aabe9d8d00e69f1348ec37ecd333748918b65",
+    "zz-longtoken": "94c16cf19304c4fa986d06b6cf5163c7a48e5ecf2e002bbce26c924d9c6d29cd"
+   },
+   "look_digest": "6d41e9219038b393be2395121774497039acd59ded18d357af3eda5227e10438",
+   "cases": 13
+  },
+  "sidebarcolour-1": {
+   "per_case": {
+    "01-ar-experienced": "13219af86d83c9023221ab996b35d94a92bd6baad0ac3e368a866763c3343f52",
+    "02-en-experienced": "5dec0162a47d1c47b8774f588ff975d27b3e7f5fc173e26f9ca399d52557c471",
+    "03-ar-arabic-indic-digits": "25c68d91b5e4c592b3120e0adc2775a9ee5b0e4353f9d0a9b74637c3bfdd1b7c",
+    "04-ar-service-worker": "908c0b9f109387438463c5639695f0da2c5073abf66157dbdb593666d9e6c9db",
+    "05-ar-minimal": "9b0a9685cdb0b7e0db01cfb9ae62c5a0e9106946488529b57bd9e61202274c28",
+    "06-ar-multi-page": "46c5156771799e166abbc33a0d2736cd83deabe0fcb6cee71cf2d9145c39042a",
+    "07-en-translation-gap": "0841dbb2fcf17d7f436832a1b177ebaf759fa2573d3b76849d1405fcc2c5f144",
+    "08-fa-no-catalog": "e788b72cb8f5b698453cf9faa3db7dac7dcbf5fa5a180e1076b3c30a793c6396",
+    "09-fr-ltr-latin-accents": "e80d9515d3b79c63aac264f62dc6e99eb0d133e3dde0230b99fa6aae30a9199c",
+    "10-en-skill-groups": "149d0d76defec79725aa9ea0bf7493d33c94a1769d20b194da07cba57959eb18",
+    "11-ar-skill-groups": "b66646eb7fb5ad135e09fb8c0748b4267a2c55ad8068f15a71caf50293d9f44c",
+    "zz-extreme": "8976a442f8fc13fb7e5915c52e0723844f3131e5d5fc6d7c4669a6a656632213",
+    "zz-longtoken": "a7d0c8b37f797380344d7a24f13fc85490d9f27c3dccb671b6c6550b043d09a0"
+   },
+   "look_digest": "6e7dc0406786d7ffbe83a8c1bdc52ca01a98292c427f10a5416a31c6667642f0",
+   "cases": 13
+  },
+  "tabular-1": {
+   "per_case": {
+    "01-ar-experienced": "2a3a94dfd5e5a262900f211018c81ed6866119b2e3bbe929034ef4c4bad9de97",
+    "02-en-experienced": "b20780939e1b699553494db3c57800ff55455a07a1dea6416bd75656a95bf42e",
+    "03-ar-arabic-indic-digits": "4c87a1095454cb5db0236502c5cef45331d211bec0f08b6c502ff5b29d23aa19",
+    "04-ar-service-worker": "373cc41718e1cc57b2c21933c1ac88be028b788fdd8c4044ef90dbb09e193d51",
+    "05-ar-minimal": "1089ae8e53a9b92e36380e1bfdbe4aad281bfd8870fd4781177cd60f748e9965",
+    "06-ar-multi-page": "7058b494a8db31a5a970e21039a46e92c8de0c5fb42aea6bcb19249533cff51f",
+    "07-en-translation-gap": "740a227ecd5558bfcdc36bfbba540af0add7ea666f54477ed8521083861ab6a1",
+    "08-fa-no-catalog": "aa5e38897ca121e176e536229547a3e153be37e119296da7eaa360f4cbf61b2e",
+    "09-fr-ltr-latin-accents": "a51ffb1721b203fb50228bd080d1a7cf7f6cfc935d4aa41cc109b165cdc00cf5",
+    "10-en-skill-groups": "d2af4659d7227dda11a0ce4b1992fed5f9c3ef8e33ccd73f06c52b407eb2749c",
+    "11-ar-skill-groups": "0f212bd2d6bac144ab98e9d1aea770da574388c7a7be813b050e50f298bb8db6",
+    "zz-extreme": "352c319d76829369a41b732915f62be6e42ceec0db30adadf0d1f9c0704c6d6e",
+    "zz-longtoken": "a5b04edef6395b5bb284146903cd55a9ae6ea29fc54e4a591abcd6c11be9d92e"
+   },
+   "look_digest": "e24a8de3a8c14a8861524c38c21a334b948e3dbffd65a8c962c626c5d6bbeed2",
+   "cases": 13
+  },
+  "timeline-1": {
+   "per_case": {
+    "01-ar-experienced": "841173f98e3522952f08027519ee9299374d13cbd60066462c6e9bf6b46d2b0c",
+    "02-en-experienced": "f5cf812d8d023544c8968ce585702cf441e5d521c18a5ccb6a10759c810b5baf",
+    "03-ar-arabic-indic-digits": "b55227caaa5d1a72d129cdfaac498910277449a99187f3f559da6ed4dc82cf7a",
+    "04-ar-service-worker": "32c7db58456bf352dcc2459075ab89cc3f174b37b5929ebdea39f3d92c082c4d",
+    "05-ar-minimal": "6ebe28d04ec081d16170c156dd288703fa24a9ee0bf0227a12c7a4e65b2d81fb",
+    "06-ar-multi-page": "8d84b7409e2e178fc62e22588afd38222e45e3999c1b5fe11dd61ecc70252b36",
+    "07-en-translation-gap": "b61d4da1005f09191ec8fd98e39112c105d0b450a6ea23579a56c564da2fe857",
+    "08-fa-no-catalog": "1cb35e2816ff71de6498368dbeed8c7815168f9b7665c6afaacfba4bef2b8821",
+    "09-fr-ltr-latin-accents": "abcb6cd75254c1685a442d4b5b0ed50657041c2654c3c2a35de10cf262b04665",
+    "10-en-skill-groups": "eea8fbf29eb78e35b82ee71e05df2ea3f2e3feb6611770c143a0a8f7a8c329b8",
+    "11-ar-skill-groups": "66533098a9fb230ef1578d919aabb0d966453f5354603d71a6fd6ddd43c552fb",
+    "zz-extreme": "7d48371c9d5a83a9ce76bed5655ee7f3216c080adb7bb265d5539ff5dfcce293",
+    "zz-longtoken": "42780ca573828b4717bb5c79d5c543f4bd566d28fcb853e5cd893262c9320f26"
+   },
+   "look_digest": "fa366fba83ef8a03df22dc1a274b9b142934560f08f969cf9d2ab2adc8620fb4",
+   "cases": 13
+  },
+  "twotone-1": {
+   "per_case": {
+    "01-ar-experienced": "aa2c7578a20987ccd5520425a77568bac1a571c5998ebb0aa3a53f540a9aaccd",
+    "02-en-experienced": "b758f3f8db818976f880a0a652161906a29fb50ff999d9d99f858592ff582010",
+    "03-ar-arabic-indic-digits": "e912cbbaf2dc02189df5369bd495f3e19de3f78fef1561c8ff56a98f6220920c",
+    "04-ar-service-worker": "448f4af44c95b8391a6d2daf97d8c01a916152abcbec08ac6465be9a315c8c91",
+    "05-ar-minimal": "40f0665b6da8a13bbb2d4a78dba35108c17cca6461bef7846f2e0648f64f3bb1",
+    "06-ar-multi-page": "4beaefbd9e559f096104b426b3d938b68173f7e03bf430298be77c7bfda5a9bd",
+    "07-en-translation-gap": "b944164f2496c4fa5ea9364bd06f8be4f4e24c6699a6461f1ac107252bce78cf",
+    "08-fa-no-catalog": "9e27ecdfaaead028ee95a2413c89bf33893164f555804f7c7d96d8af5fdaa7d4",
+    "09-fr-ltr-latin-accents": "47ee19b7521a2b2b1f32b8a05e6b1e7bab1bf420414ecfa5ce09cd2d687e57cd",
+    "10-en-skill-groups": "4f3d3fa9e9e735ff7359c846c956ac56913e7a21ae8f33ca05f4b272c7bf8f6c",
+    "11-ar-skill-groups": "f3f000b0b04a56c23c480db18d22785ecfd8638cd9283b06d556bc7ef4e4ba9e",
+    "zz-extreme": "5dd9ff3394321c6133ef5dbfc8387a5315c954bafe2f11bfb2038f9a7d84700a",
+    "zz-longtoken": "b31bddc54d9872bdd580788cc40731d55a48da71cdac70353f5761be6a851121"
+   },
+   "look_digest": "be13c3d5410dba5a9aead8b70e61db9edf4271e28f689ba215b756aa0aeb7e52",
+   "cases": 13
+  }
+ }
+}

@@ -1,0 +1,21 @@
+{
+ "schemaVersion": 1,
+ "cvId": "cv1",
+ "findings": [],
+ "completeness": {
+  "percent": 100,
+  "missing": []
+ },
+ "keywordGap": {
+  "jobHash": "e713d2fe63012dff",
+  "present": [
+   "crm",
+   "key account",
+   "negotiation",
+   "sql"
+  ],
+  "missing": [
+   "key account management"
+  ]
+ }
+}

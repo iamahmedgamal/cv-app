@@ -1,0 +1,34 @@
+{
+ "schemaVersion": 1,
+ "cvId": "cv1",
+ "findings": [
+  {
+   "id": "SECTION_EMPTY:cvs[0].sections.summary:default",
+   "code": "SECTION_EMPTY",
+   "severity": "suggest",
+   "path": "cvs[0].sections.summary",
+   "messageKey": "check.section_empty",
+   "params": {
+    "section": "summary"
+   }
+  }
+ ],
+ "completeness": {
+  "percent": 90,
+  "missing": [
+   "profile.summary"
+  ]
+ },
+ "keywordGap": {
+  "jobHash": "e713d2fe63012dff",
+  "present": [
+   "key account",
+   "negotiation"
+  ],
+  "missing": [
+   "crm",
+   "key account management",
+   "sql"
+  ]
+ }
+}

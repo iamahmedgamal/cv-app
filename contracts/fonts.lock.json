@@ -1,0 +1,253 @@
+{
+ "schema": 2,
+ "pdf": {
+  "rule": "The document (PDF) uses ONLY these five static files, on web, Node and Android. The template families \"Noto Sans\" then \"Noto Naskh Arabic\" must resolve to them. An engine that cannot resolve a family must FAIL the render, never fall back (a silent fallback sets Latin text in Naskh). Inter, Cairo and Noto Sans Arabic are UI fonts and never enter a PDF.",
+  "fonts": [
+   {
+    "file": "NotoSans-Regular.ttf",
+    "family": "Noto Sans",
+    "weight": "400",
+    "version": "Version 2.004",
+    "licence": "OFL-1.1",
+    "sha256": "89c3c497f618fdaa0b2d1e98fef93582f28c71debd2c4a8cdf41f190ced2909d",
+    "bytes": 512672,
+    "source": "https://github.com/notofonts/latin-greek-cyrillic",
+    "sourceNote": "static TTF, unmodified, byte-identical to lane G assets/fonts (sha256 matches)",
+    "licenceFile": "fonts-pdf/OFL-Noto.txt"
+   },
+   {
+    "file": "NotoSans-Bold.ttf",
+    "family": "Noto Sans",
+    "weight": "700",
+    "version": "Version 2.004",
+    "licence": "OFL-1.1",
+    "sha256": "e83493c945848ecd4a9ad0f6d19164541a0d3e23a9c952304a00a46e00272ac5",
+    "bytes": 515752,
+    "source": "https://github.com/notofonts/latin-greek-cyrillic",
+    "sourceNote": "static TTF, unmodified, byte-identical to lane G assets/fonts (sha256 matches)",
+    "licenceFile": "fonts-pdf/OFL-Noto.txt"
+   },
+   {
+    "file": "NotoNaskhArabic-Regular.ttf",
+    "family": "Noto Naskh Arabic",
+    "weight": "400",
+    "version": "2.004",
+    "licence": "OFL-1.1",
+    "sha256": "8c67eaa2f0086872628fc3f7f760386f83c8be5c5e9a1ba3a38891237b2ac7cb",
+    "bytes": 175792,
+    "source": "https://github.com/notofonts/arabic",
+    "sourceNote": "static TTF, unmodified, byte-identical to lane G assets/fonts (sha256 matches)",
+    "licenceFile": "fonts-pdf/OFL-Noto.txt"
+   },
+   {
+    "file": "NotoNaskhArabic-Bold.ttf",
+    "family": "Noto Naskh Arabic",
+    "weight": "700",
+    "version": "2.004",
+    "licence": "OFL-1.1",
+    "sha256": "b5cbcb561b4b540ff11d7b6934577dbbbbb9e1d152d47f6f31f19176d58ff39c",
+    "bytes": 181192,
+    "source": "https://github.com/notofonts/arabic",
+    "sourceNote": "static TTF, unmodified, byte-identical to lane G assets/fonts (sha256 matches)",
+    "licenceFile": "fonts-pdf/OFL-Noto.txt"
+   },
+   {
+    "file": "NotoEmoji-Regular.ttf",
+    "family": "Noto Emoji",
+    "weight": "400",
+    "version": "Version 3.002 (static instance, wght=400)",
+    "licence": "OFL-1.1",
+    "licenceFile": "fonts-pdf/OFL-NotoEmoji.txt",
+    "sha256": "e98c8e797d581c3018179f7e376877008bda1cbfbae672f6dc2657341a280f1a",
+    "bytes": 886628,
+    "source": "https://github.com/google/fonts/tree/main/ofl/notoemoji",
+    "sourceNote": "static instance at wght=400 made with fontTools varLib.instancer from the variable file NotoEmoji[wght].ttf (sha256 de6c18832938afc99caf132b39d6a30a19bac7f2e812e28db2535b4608d27551, 1,982,596 bytes); monochrome outline glyphs; no other change. Covers 1,489 code points including regional indicators."
+   }
+  ]
+ },
+ "ui": {
+  "rule": "Screens only (lane G design system). Not used in PDFs. Source: design/assets/fonts/fonts.lock.json as delivered by lane G.",
+  "fonts": [
+   {
+    "file": "Cairo-Bold.ttf",
+    "family": "Cairo",
+    "static": true,
+    "licence": "OFL-1.1",
+    "licenceFile": "OFL-Cairo.txt",
+    "source": "https://github.com/google/fonts/tree/main/ofl/cairo (instanced static: slnt=0, wght from variable file via fontTools instancer)",
+    "sha256": "46dd54ba2b16d99178d6ce8fab97a9b7f843140e0caadb6a58f60223bcdefe0f",
+    "bytes": 164632
+   },
+   {
+    "file": "Cairo-Medium.ttf",
+    "family": "Cairo",
+    "static": true,
+    "licence": "OFL-1.1",
+    "licenceFile": "OFL-Cairo.txt",
+    "source": "https://github.com/google/fonts/tree/main/ofl/cairo (instanced static: slnt=0, wght from variable file via fontTools instancer)",
+    "sha256": "9a7a1df1819ad6e8c10cb18fb2469ec01febea7054f70161cac60fe5e8aeef8a",
+    "bytes": 164684
+   },
+   {
+    "file": "Cairo-Regular.ttf",
+    "family": "Cairo",
+    "static": true,
+    "licence": "OFL-1.1",
+    "licenceFile": "OFL-Cairo.txt",
+    "source": "https://github.com/google/fonts/tree/main/ofl/cairo (instanced static: slnt=0, wght from variable file via fontTools instancer)",
+    "sha256": "f4669b15cd92a4088af4b8e6761b9f938320d69177d95232d18c50b8c743b357",
+    "bytes": 164492
+   },
+   {
+    "file": "Cairo-SemiBold.ttf",
+    "family": "Cairo",
+    "static": true,
+    "licence": "OFL-1.1",
+    "licenceFile": "OFL-Cairo.txt",
+    "source": "https://github.com/google/fonts/tree/main/ofl/cairo (instanced static: slnt=0, wght from variable file via fontTools instancer)",
+    "sha256": "974594cee0349f306eca5e51f38903f335e4a2d2ed0e7ea782f6cf075fabaa23",
+    "bytes": 164720
+   },
+   {
+    "file": "Inter-Bold.ttf",
+    "family": "Inter",
+    "static": true,
+    "licence": "OFL-1.1",
+    "licenceFile": "OFL-Inter.txt",
+    "source": "https://github.com/google/fonts/tree/main/ofl/inter (instanced static: opsz=14, wght from variable file via fontTools instancer)",
+    "sha256": "0c0f46826e8330d2864be79509fdd31583480324e737c5ee6b83ac69dc8774fd",
+    "bytes": 343104
+   },
+   {
+    "file": "Inter-Medium.ttf",
+    "family": "Inter",
+    "static": true,
+    "licence": "OFL-1.1",
+    "licenceFile": "OFL-Inter.txt",
+    "source": "https://github.com/google/fonts/tree/main/ofl/inter (instanced static: opsz=14, wght from variable file via fontTools instancer)",
+    "sha256": "6109d3f69a07c1cbc0f990d88822c92f501c684fc76e907e5cd710350ff045db",
+    "bytes": 341984
+   },
+   {
+    "file": "Inter-Regular.ttf",
+    "family": "Inter",
+    "static": true,
+    "licence": "OFL-1.1",
+    "licenceFile": "OFL-Inter.txt",
+    "source": "https://github.com/google/fonts/tree/main/ofl/inter (instanced static: opsz=14, wght from variable file via fontTools instancer)",
+    "sha256": "6472898c830c259251d321722804d36f0dc50a05d1d29d8b2fe9f395ae4b1e91",
+    "bytes": 341396
+   },
+   {
+    "file": "Inter-SemiBold.ttf",
+    "family": "Inter",
+    "static": true,
+    "licence": "OFL-1.1",
+    "licenceFile": "OFL-Inter.txt",
+    "source": "https://github.com/google/fonts/tree/main/ofl/inter (instanced static: opsz=14, wght from variable file via fontTools instancer)",
+    "sha256": "82c006795b1762cde4739817c48b24862cf11e0418f59d52aebfb3be4282152f",
+    "bytes": 342660
+   },
+   {
+    "file": "NotoNaskhArabic-Bold.ttf",
+    "family": "NotoNaskhArabic",
+    "static": true,
+    "licence": "OFL-1.1",
+    "licenceFile": "OFL-Noto.txt",
+    "source": "https://github.com/notofonts/arabic (system static copy)",
+    "sha256": "b5cbcb561b4b540ff11d7b6934577dbbbbb9e1d152d47f6f31f19176d58ff39c",
+    "bytes": 181192
+   },
+   {
+    "file": "NotoNaskhArabic-Medium.ttf",
+    "family": "NotoNaskhArabic",
+    "static": true,
+    "licence": "OFL-1.1",
+    "licenceFile": "OFL-Noto.txt",
+    "source": "https://github.com/notofonts/arabic (system static copy)",
+    "sha256": "d96e0d5daf587447db6f51f6ea79c0eca34c2f5b7b06779d6c693feed6d9616c",
+    "bytes": 179732
+   },
+   {
+    "file": "NotoNaskhArabic-Regular.ttf",
+    "family": "NotoNaskhArabic",
+    "static": true,
+    "licence": "OFL-1.1",
+    "licenceFile": "OFL-Noto.txt",
+    "source": "https://github.com/notofonts/arabic (system static copy)",
+    "sha256": "8c67eaa2f0086872628fc3f7f760386f83c8be5c5e9a1ba3a38891237b2ac7cb",
+    "bytes": 175792
+   },
+   {
+    "file": "NotoNaskhArabic-SemiBold.ttf",
+    "family": "NotoNaskhArabic",
+    "static": true,
+    "licence": "OFL-1.1",
+    "licenceFile": "OFL-Noto.txt",
+    "source": "https://github.com/notofonts/arabic (system static copy)",
+    "sha256": "705edbf1f6d19d86513e770e16ac6c0a4ef43d45e2cf11247ca5095fb106bd59",
+    "bytes": 183204
+   },
+   {
+    "file": "NotoSans-Bold.ttf",
+    "family": "NotoSans",
+    "static": true,
+    "licence": "OFL-1.1",
+    "licenceFile": "OFL-Noto.txt",
+    "source": "https://github.com/notofonts/latin-greek-cyrillic (system static copy)",
+    "sha256": "e83493c945848ecd4a9ad0f6d19164541a0d3e23a9c952304a00a46e00272ac5",
+    "bytes": 515752
+   },
+   {
+    "file": "NotoSans-Regular.ttf",
+    "family": "NotoSans",
+    "static": true,
+    "licence": "OFL-1.1",
+    "licenceFile": "OFL-Noto.txt",
+    "source": "https://github.com/notofonts/latin-greek-cyrillic (system static copy)",
+    "sha256": "89c3c497f618fdaa0b2d1e98fef93582f28c71debd2c4a8cdf41f190ced2909d",
+    "bytes": 512672
+   },
+   {
+    "file": "NotoSansArabic-Bold.ttf",
+    "family": "NotoSansArabic",
+    "static": true,
+    "licence": "OFL-1.1",
+    "licenceFile": "OFL-Noto.txt",
+    "source": "https://github.com/notofonts/arabic (system static copy)",
+    "sha256": "ded6fc7359ca36d15d7aab9ef0c066e21ce48b26a069994d6602fa2cb9a1b952",
+    "bytes": 252940
+   },
+   {
+    "file": "NotoSansArabic-Medium.ttf",
+    "family": "NotoSansArabic",
+    "static": true,
+    "licence": "OFL-1.1",
+    "licenceFile": "OFL-Noto.txt",
+    "source": "https://github.com/notofonts/arabic (system static copy)",
+    "sha256": "435e1e78d69d2e77ec106325b8e4658917704395a1f55733ace639bb88c5a8b9",
+    "bytes": 250736
+   },
+   {
+    "file": "NotoSansArabic-Regular.ttf",
+    "family": "NotoSansArabic",
+    "static": true,
+    "licence": "OFL-1.1",
+    "licenceFile": "OFL-Noto.txt",
+    "source": "https://github.com/notofonts/arabic (system static copy)",
+    "sha256": "504d7407d86875acf7d04dfaa0fd7524d0b8797723bc4aa18022f29db25b0b6e",
+    "bytes": 244072
+   },
+   {
+    "file": "NotoSansArabic-SemiBold.ttf",
+    "family": "NotoSansArabic",
+    "static": true,
+    "licence": "OFL-1.1",
+    "licenceFile": "OFL-Noto.txt",
+    "source": "https://github.com/notofonts/arabic (system static copy)",
+    "sha256": "e421a0ce8dcf4a4792f8c0295d76a6406f0474729579b15971bbfc518fa1735a",
+    "bytes": 253216
+   }
+  ]
+ }
+}

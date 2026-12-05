@@ -1,0 +1,24 @@
+{
+ "schemaVersion": 1,
+ "cvId": "cv1",
+ "findings": [],
+ "completeness": {
+  "percent": 64,
+  "missing": [
+   "profile.personal.headline",
+   "profile.personal.phone",
+   "profile.personal.links"
+  ]
+ },
+ "keywordGap": {
+  "jobHash": "e713d2fe63012dff",
+  "present": [],
+  "missing": [
+   "crm",
+   "key account",
+   "key account management",
+   "negotiation",
+   "sql"
+  ]
+ }
+}

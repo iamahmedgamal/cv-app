@@ -1,0 +1,3 @@
+<resources>
+    <style name="Theme.Cv" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>

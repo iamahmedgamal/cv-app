@@ -1,0 +1,36 @@
+openapi: 3.0.3
+info: { title: CV AI worker, version: 1.0.0, description: "Optional AI. Local mock first (lane E). No real keys are created or stored; the Gemini key is a future environment secret on the worker, never in an app." }
+servers: [{ url: http://localhost:8787 }]
+paths:
+  /v1/ai/polish:
+    post:
+      summary: Polish text the user wrote (grammar, clarity). Never invents facts.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [locale, text], properties: { locale: {type: string}, text: {type: string, maxLength: 1500}, role: {type: string, maxLength: 80} } } } } }
+      responses: { "200": { $ref: '#/components/responses/AiResult' }, "429": { $ref: '#/components/responses/Quota' } }
+  /v1/ai/summary:
+    post:
+      summary: Draft a professional summary from CV facts the client sends.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [locale, facts], properties: { locale: {type: string}, facts: {type: object} } } } } }
+      responses: { "200": { $ref: '#/components/responses/AiResult' }, "429": { $ref: '#/components/responses/Quota' } }
+  /v1/ai/cover-letter:
+    post:
+      summary: Draft a cover letter from resolved CV and pasted job text.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [locale, cv, job], properties: { locale: {type: string}, cv: {type: object}, job: {type: string, maxLength: 6000}, tone: {enum: [formal, friendly, concise]} } } } } }
+      responses: { "200": { $ref: '#/components/responses/AiResult' }, "429": { $ref: '#/components/responses/Quota' } }
+  /v1/ai/structure-import:
+    post:
+      summary: Turn raw extracted CV text into import-result JSON.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [text], properties: { text: {type: string, maxLength: 20000}, hintLocale: {type: string} } } } } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: 'import-result.schema.json' } } } }, "429": { $ref: '#/components/responses/Quota' } }
+  /v1/ai/translate-draft:
+    post:
+      summary: Optional draft of one line in another locale. Client must show it for accept or edit; never auto-applied. Response includes numbers/dates/names found in the source so the client can verify they all survive.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [from, to, text], properties: { from: {type: string}, to: {type: string}, text: {type: string, maxLength: 600} } } } } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: object, required: [text, preserved], properties: { text: {type: string}, preserved: {type: object, properties: { numbers: {type: array, items: {type: string}}, names: {type: array, items: {type: string}} } } } } } } }, "429": { $ref: '#/components/responses/Quota' } }
+  /v1/quota:
+    get: { summary: Remaining AI actions for this install today, responses: { "200": { description: ok, content: { application/json: { schema: { type: object, properties: { remaining: {type: integer}, resetAt: {type: string} } } } } } } }
+components:
+  responses:
+    AiResult: { description: ok, content: { application/json: { schema: { type: object, required: [text], properties: { text: {type: string}, provider: {type: string} } } } } }
+    Quota: { description: quota or provider exhausted, headers: { Retry-After: { schema: { type: integer } } }, content: { application/json: { schema: { type: object, properties: { code: { enum: [DEVICE_CAP, SERVER_CAP, PROVIDERS_DOWN] }, message: {type: string} } } } } }
+x-rules: [ "Per-install daily cap default 3 (config), hard server cap, fallback order configurable, no CV text stored or logged, request bodies size-limited, every feature works with the worker offline." ]

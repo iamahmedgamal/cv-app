@@ -1,0 +1,46 @@
+{
+ "schemaVersion": 1,
+ "profile": {
+  "personal": {
+   "fullName": {
+    "fa": "سارا احمدی"
+   },
+   "email": "sara@example.com",
+   "phone": "+98 912 345 6789"
+  },
+  "summary": {
+   "fa": "توسعه‌دهنده نرم‌افزار با ۳ سال تجربه"
+  },
+  "skills": [
+   {
+    "id": "s1",
+    "name": {
+     "und": "Python"
+    }
+   }
+  ]
+ },
+ "cvs": [
+  {
+   "id": "cv1",
+   "name": "fa",
+   "locale": "fa",
+   "templateId": "clean-1",
+   "preset": "custom",
+   "sections": [
+    {
+     "id": "summary",
+     "kind": "summary",
+     "visible": true,
+     "order": 0
+    },
+    {
+     "id": "skills",
+     "kind": "skills",
+     "visible": true,
+     "order": 1
+    }
+   ]
+  }
+ ]
+}

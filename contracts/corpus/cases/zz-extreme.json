@@ -1,0 +1,228 @@
+{
+ "schemaVersion": 1,
+ "profile": {
+  "personal": {
+   "fullName": {
+    "ar": "أحمد جمال",
+    "en": "Ahmed Gamal"
+   },
+   "headline": {
+    "ar": "مدير حساب Key Account Manager",
+    "en": "Key Account Manager"
+   },
+   "email": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.example.com",
+   "phone": "+20 100 123 4567",
+   "city": {
+    "ar": "القاهرة",
+    "en": "Cairo"
+   },
+   "country": {
+    "ar": "مصر",
+    "en": "Egypt"
+   },
+   "links": [
+    {
+     "id": "li",
+     "url": "linkedin.com/in/ahmed-gamal-senior-key-account-manager-enterprise-sales-egypt-2026"
+    }
+   ],
+   "photo": "blob:photo-1",
+   "birthDate": "1996-12-21",
+   "nationality": {
+    "ar": "مصري",
+    "en": "Egyptian"
+   },
+   "maritalStatus": "single",
+   "militaryStatus": "postponed",
+   "drivingLicense": {
+    "ar": "رخصة خاصة",
+    "en": "Private licence"
+   }
+  },
+  "summary": {
+   "ar": "مدير حساب بخبرة ٥ سنوات في إدارة العملاء لدى Orange Egypt وVodafone، حققت زيادة 25% في الإيرادات باستخدام C++ و SQL و CRM.",
+   "en": "Account manager with 5 years managing clients at Orange Egypt and Vodafone, grew revenue by 25% using C++, SQL and CRM."
+  },
+  "experience": [
+   {
+    "id": "e1",
+    "title": {
+     "ar": "مدير حساب",
+     "en": "Key Account Manager"
+    },
+    "company": {
+     "und": "Orange Egypt"
+    },
+    "location": {
+     "ar": "القاهرة",
+     "en": "Cairo"
+    },
+    "start": "2022-01",
+    "end": "2024-06",
+    "bullets": [
+     {
+      "id": "b1",
+      "text": {
+       "ar": "إدارة 40 حسابًا رئيسيًا بقيمة 3.5 مليون جنيه",
+       "en": "Managed 40 key accounts worth EGP 3.5M"
+      }
+     },
+     {
+      "id": "b2",
+      "text": {
+       "ar": "خفض معدل فقدان العملاء بنسبة 12% خلال C# و .NET",
+       "en": "Cut churn by 12%"
+      }
+     }
+    ]
+   },
+   {
+    "id": "e2",
+    "title": {
+     "ar": "مندوب مبيعات",
+     "en": "Sales Representative"
+    },
+    "company": {
+     "und": "Vodafone Egypt"
+    },
+    "start": "2019-03",
+    "end": "2021-12",
+    "bullets": [
+     {
+      "id": "b1",
+      "text": {
+       "ar": "تجاوز هدف المبيعات الشهري بنسبة 130%",
+       "en": "Exceeded the monthly sales target by 30%"
+      }
+     }
+    ]
+   }
+  ],
+  "education": [
+   {
+    "id": "d1",
+    "degree": {
+     "ar": "بكالوريوس تجارة",
+     "en": "Bachelor of Commerce"
+    },
+    "field": {
+     "ar": "إدارة أعمال",
+     "en": "Business Administration"
+    },
+    "school": {
+     "ar": "جامعة القاهرة",
+     "en": "Cairo University"
+    },
+    "start": "2014-09",
+    "end": "2018-06",
+    "grade": {
+     "ar": "جيد جدًا",
+     "en": "Very Good"
+    }
+   }
+  ],
+  "skills": [
+   {
+    "id": "s1",
+    "name": {
+     "und": "Excel"
+    }
+   },
+   {
+    "id": "s2",
+    "name": {
+     "ar": "التفاوض",
+     "en": "Negotiation"
+    }
+   },
+   {
+    "id": "s3",
+    "name": {
+     "und": "C++"
+    }
+   }
+  ],
+  "languages": [
+   {
+    "id": "l1",
+    "name": {
+     "ar": "العربية",
+     "en": "Arabic"
+    },
+    "level": "native"
+   },
+   {
+    "id": "l2",
+    "name": {
+     "ar": "الإنجليزية",
+     "en": "English"
+    },
+    "level": "fluent",
+    "cefr": "C1"
+   }
+  ],
+  "courses": [
+   {
+    "id": "c1",
+    "name": {
+     "ar": "أساسيات التفاوض",
+     "en": "Negotiation Basics"
+    },
+    "provider": {
+     "und": "Coursera"
+    },
+    "date": "2023-05"
+   }
+  ]
+ },
+ "cvs": [
+  {
+   "id": "cv1",
+   "name": "English",
+   "locale": "en",
+   "templateId": "clean-1",
+   "preset": "international",
+   "sections": [
+    {
+     "id": "summary",
+     "kind": "summary",
+     "visible": true,
+     "order": 0
+    },
+    {
+     "id": "experience",
+     "kind": "experience",
+     "visible": true,
+     "order": 1
+    },
+    {
+     "id": "education",
+     "kind": "education",
+     "visible": true,
+     "order": 2
+    },
+    {
+     "id": "skills",
+     "kind": "skills",
+     "visible": true,
+     "order": 3
+    },
+    {
+     "id": "languages",
+     "kind": "languages",
+     "visible": true,
+     "order": 4
+    },
+    {
+     "id": "courses",
+     "kind": "courses",
+     "visible": true,
+     "order": 5
+    }
+   ],
+   "style": {
+    "dateFormat": "MMM YYYY"
+   }
+  }
+ ]
+}

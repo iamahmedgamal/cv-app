@@ -1,0 +1,563 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "resolved-cv.schema.json",
+ "title": "Resolved CV (renderer input)",
+ "contractVersion": "1.0.0",
+ "type": "object",
+ "required": [
+  "schemaVersion",
+  "locale",
+  "dir",
+  "page",
+  "style",
+  "templateId",
+  "header",
+  "sections",
+  "warnings"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "schemaVersion": {
+   "const": 1
+  },
+  "locale": {
+   "type": "string"
+  },
+  "dir": {
+   "enum": [
+    "rtl",
+    "ltr"
+   ]
+  },
+  "page": {
+   "enum": [
+    "A4",
+    "Letter"
+   ]
+  },
+  "templateId": {
+   "type": "string"
+  },
+  "footer": {
+   "type": "object",
+   "required": [
+    "page",
+    "of",
+    "digitChars"
+   ],
+   "properties": {
+    "page": {
+     "type": "string"
+    },
+    "of": {
+     "type": "string"
+    },
+    "digitChars": {
+     "type": "string",
+     "minLength": 10,
+     "maxLength": 10
+    }
+   },
+   "additionalProperties": false
+  },
+  "style": {
+   "type": "object"
+  },
+  "header": {
+   "type": "object",
+   "required": [
+    "name",
+    "contacts"
+   ],
+   "properties": {
+    "name": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/Run"
+     }
+    },
+    "headline": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/Run"
+     }
+    },
+    "photo": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "contacts": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "runs"
+      ],
+      "properties": {
+       "runs": {
+        "type": "array",
+        "items": {
+         "$ref": "#/$defs/Run"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "sections": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "kind",
+     "title",
+     "items"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "kind": {
+      "type": "string"
+     },
+     "title": {
+      "$ref": "#/$defs/Run"
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "id",
+        "lines"
+       ],
+       "properties": {
+        "id": {
+         "type": "string"
+        },
+        "lines": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "required": [
+           "role",
+           "runs"
+          ],
+          "properties": {
+           "role": {
+            "enum": [
+             "title",
+             "subtitle",
+             "date",
+             "body",
+             "bullet",
+             "tag",
+             "meta"
+            ]
+           },
+           "runs": {
+            "type": "array",
+            "items": {
+             "$ref": "#/$defs/Run"
+            }
+           },
+           "group": {
+            "type": "array",
+            "items": {
+             "$ref": "#/$defs/Run"
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "warnings": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "code",
+     "path"
+    ],
+    "properties": {
+     "code": {
+      "enum": [
+       "missing_text",
+       "min_content",
+       "unknown_locale",
+       "empty_section_dropped",
+       "missing_catalog"
+      ]
+     },
+     "path": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "render": {
+   "$ref": "#/$defs/Render"
+  }
+ },
+ "$defs": {
+  "Run": {
+   "type": "object",
+   "required": [
+    "text",
+    "dir",
+    "kind"
+   ],
+   "properties": {
+    "text": {
+     "type": "string"
+    },
+    "dir": {
+     "enum": [
+      "rtl",
+      "ltr"
+     ]
+    },
+    "kind": {
+     "enum": [
+      "text",
+      "name",
+      "email",
+      "phone",
+      "url",
+      "date",
+      "number",
+      "latin-term",
+      "label"
+     ]
+    },
+    "isolate": {
+     "type": "boolean",
+     "description": "Renderer must wrap this run in Unicode isolates (FSI..PDI) or an equivalent isolated run when its dir differs from the line dir. Resolver sets true for email, phone, url, date, number and latin-term."
+    }
+   }
+  },
+  "Render": {
+   "type": "object",
+   "description": "Render-parameter snapshot (STYLE-SURFACE-SPEC 6a): every value the document renders with, stored as literal values with units. Carried as `render` on a CvView and, unchanged, as top-level `render` of the engine input. Forward compatible: unknown keys at any level are allowed and preserved (a newer build field survives an older build save); completeness is enforced by required. Additive: absent on documents written before it existed. When present the engine renders from it and refuses a partial block; it never fills a missing value with a default.",
+   "required": [
+    "schema",
+    "fitLevel",
+    "templateId",
+    "templateHash",
+    "page",
+    "size",
+    "margins",
+    "rail",
+    "accent",
+    "inputs"
+   ],
+   "properties": {
+    "schema": {
+     "const": 1
+    },
+    "fitLevel": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 3
+    },
+    "templateId": {
+     "type": "string"
+    },
+    "templateHash": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{12}([0-9a-f]{52})?$"
+    },
+    "page": {
+     "type": "object",
+     "required": [
+      "width",
+      "height"
+     ],
+     "properties": {
+      "width": {
+       "type": "string",
+       "pattern": "^[0-9]+(\\.[0-9]+)?(mm)$"
+      },
+      "height": {
+       "type": "string",
+       "pattern": "^[0-9]+(\\.[0-9]+)?(mm)$"
+      }
+     }
+    },
+    "size": {
+     "type": "object",
+     "required": [
+      "name",
+      "role",
+      "contact",
+      "sec",
+      "track",
+      "body",
+      "lead",
+      "secgap",
+      "entrygap",
+      "bulletgap"
+     ],
+     "properties": {
+      "name": {
+       "type": "object",
+       "required": [
+        "ltr",
+        "rtl"
+       ],
+       "properties": {
+        "ltr": {
+         "type": "string",
+         "pattern": "^[0-9]+(\\.[0-9]+)?(pt|em)$"
+        },
+        "rtl": {
+         "type": "string",
+         "pattern": "^[0-9]+(\\.[0-9]+)?(pt|em)$"
+        }
+       }
+      },
+      "role": {
+       "type": "object",
+       "required": [
+        "ltr",
+        "rtl"
+       ],
+       "properties": {
+        "ltr": {
+         "type": "string",
+         "pattern": "^[0-9]+(\\.[0-9]+)?(pt|em)$"
+        },
+        "rtl": {
+         "type": "string",
+         "pattern": "^[0-9]+(\\.[0-9]+)?(pt|em)$"
+        }
+       }
+      },
+      "contact": {
+       "type": "string",
+       "pattern": "^[0-9]+(\\.[0-9]+)?(pt|em)$"
+      },
+      "sec": {
+       "type": "object",
+       "required": [
+        "ltr",
+        "rtl"
+       ],
+       "properties": {
+        "ltr": {
+         "type": "string",
+         "pattern": "^[0-9]+(\\.[0-9]+)?(pt|em)$"
+        },
+        "rtl": {
+         "type": "string",
+         "pattern": "^[0-9]+(\\.[0-9]+)?(pt|em)$"
+        }
+       }
+      },
+      "track": {
+       "type": "string",
+       "pattern": "^[0-9]+(\\.[0-9]+)?(pt|em)$"
+      },
+      "body": {
+       "type": "string",
+       "pattern": "^[0-9]+(\\.[0-9]+)?(pt|em)$"
+      },
+      "lead": {
+       "type": "object",
+       "required": [
+        "ltr",
+        "rtl"
+       ],
+       "properties": {
+        "ltr": {
+         "type": "string",
+         "pattern": "^[0-9]+(\\.[0-9]+)?(pt|em)$"
+        },
+        "rtl": {
+         "type": "string",
+         "pattern": "^[0-9]+(\\.[0-9]+)?(pt|em)$"
+        }
+       }
+      },
+      "secgap": {
+       "type": "string",
+       "pattern": "^[0-9]+(\\.[0-9]+)?(pt|em)$"
+      },
+      "entrygap": {
+       "type": "string",
+       "pattern": "^[0-9]+(\\.[0-9]+)?(pt|em)$"
+      },
+      "bulletgap": {
+       "type": "string",
+       "pattern": "^[0-9]+(\\.[0-9]+)?(pt|em)$"
+      }
+     }
+    },
+    "margins": {
+     "type": "object",
+     "required": [
+      "top",
+      "bottom",
+      "start",
+      "end"
+     ],
+     "properties": {
+      "top": {
+       "type": "string",
+       "pattern": "^[0-9]+(\\.[0-9]+)?(mm)$"
+      },
+      "bottom": {
+       "type": "string",
+       "pattern": "^[0-9]+(\\.[0-9]+)?(mm)$"
+      },
+      "start": {
+       "type": "string",
+       "pattern": "^[0-9]+(\\.[0-9]+)?(mm)$"
+      },
+      "end": {
+       "type": "string",
+       "pattern": "^[0-9]+(\\.[0-9]+)?(mm)$"
+      }
+     }
+    },
+    "rail": {
+     "oneOf": [
+      {
+       "type": "object",
+       "required": [
+        "dropped"
+       ],
+       "properties": {
+        "dropped": {
+         "const": true
+        }
+       }
+      },
+      {
+       "type": "object",
+       "required": [
+        "dropped",
+        "width",
+        "gap",
+        "pad",
+        "textWidth",
+        "body",
+        "contact"
+       ],
+       "properties": {
+        "dropped": {
+         "const": false
+        },
+        "width": {
+         "type": "string",
+         "pattern": "^[0-9]+(\\.[0-9]+)?(mm)$"
+        },
+        "gap": {
+         "type": "string",
+         "pattern": "^[0-9]+(\\.[0-9]+)?(mm)$"
+        },
+        "pad": {
+         "type": "string",
+         "pattern": "^[0-9]+(\\.[0-9]+)?(mm)$"
+        },
+        "textWidth": {
+         "type": "string",
+         "pattern": "^[0-9]+(\\.[0-9]+)?(mm)$"
+        },
+        "body": {
+         "type": "string",
+         "pattern": "^[0-9]+(\\.[0-9]+)?(pt|em)$"
+        },
+        "contact": {
+         "type": "string",
+         "pattern": "^[0-9]+(\\.[0-9]+)?(pt|em)$"
+        }
+       }
+      }
+     ]
+    },
+    "accent": {
+     "type": "string",
+     "pattern": "^#[0-9A-Fa-f]{6}$"
+    },
+    "inputs": {
+     "type": "object",
+     "required": [
+      "footer",
+      "dir",
+      "fontSizeScale"
+     ],
+     "properties": {
+      "footer": {
+       "type": "boolean"
+      },
+      "dir": {
+       "enum": [
+        "ltr",
+        "rtl"
+       ]
+      },
+      "fontSizeScale": {
+       "type": "number",
+       "exclusiveMinimum": 0
+      }
+     }
+    },
+    "band": {
+     "type": "object",
+     "required": [
+      "reversed",
+      "fill",
+      "padding",
+      "outset",
+      "insetTop",
+      "insetBottom",
+      "marginFloor",
+      "sectionGapMul"
+     ],
+     "properties": {
+      "reversed": {
+       "type": "boolean"
+      },
+      "fill": {
+       "type": "string",
+       "pattern": "^#[0-9A-Fa-f]{6}$"
+      },
+      "padding": {
+       "type": "string",
+       "pattern": "^[0-9]+(\\.[0-9]+)?(pt|em)$"
+      },
+      "outset": {
+       "type": "string",
+       "pattern": "^[0-9]+(\\.[0-9]+)?(pt|em)$"
+      },
+      "insetTop": {
+       "type": "string",
+       "pattern": "^[0-9]+(\\.[0-9]+)?(pt|em)$"
+      },
+      "insetBottom": {
+       "type": "string",
+       "pattern": "^[0-9]+(\\.[0-9]+)?(pt|em)$"
+      },
+      "marginFloor": {
+       "type": "string",
+       "pattern": "^[0-9]+(\\.[0-9]+)?(mm)$"
+      },
+      "sectionGapMul": {
+       "type": "number"
+      }
+     }
+    }
+   }
+  }
+ }
+}

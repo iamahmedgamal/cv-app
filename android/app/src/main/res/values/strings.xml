@@ -1,0 +1,4 @@
+<resources>
+    <!-- Launcher label only. All in-app text comes from the catalogs (ui.*). -->
+    <string name="app_name">CV</string>
+</resources>

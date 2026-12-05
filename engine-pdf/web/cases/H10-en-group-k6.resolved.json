@@ -1,0 +1,1051 @@
+{
+ "schemaVersion": 1,
+ "locale": "en",
+ "dir": "ltr",
+ "page": "A4",
+ "templateId": "clean-1",
+ "style": {
+  "margins": "normal",
+  "dateFormat": "MMM YYYY",
+  "digits": "latin",
+  "photoShape": "round",
+  "fontSizeScale": 1,
+  "accent": "#141414"
+ },
+ "header": {
+  "name": [
+   {
+    "text": "Ahmed Gamal",
+    "dir": "ltr",
+    "kind": "name"
+   }
+  ],
+  "contacts": [
+   {
+    "runs": [
+     {
+      "text": "test.user@example.com",
+      "dir": "ltr",
+      "kind": "email",
+      "isolate": true
+     }
+    ]
+   },
+   {
+    "runs": [
+     {
+      "text": "+20 100 123 4567",
+      "dir": "ltr",
+      "kind": "phone",
+      "isolate": true
+     }
+    ]
+   },
+   {
+    "runs": [
+     {
+      "text": "Cairo, Egypt",
+      "dir": "ltr",
+      "kind": "text"
+     }
+    ]
+   },
+   {
+    "runs": [
+     {
+      "text": "linkedin.com/in/test-user",
+      "dir": "ltr",
+      "kind": "url",
+      "isolate": true
+     }
+    ]
+   }
+  ],
+  "photo": null,
+  "headline": [
+   {
+    "text": "Key Account Manager",
+    "dir": "ltr",
+    "kind": "text"
+   }
+  ]
+ },
+ "sections": [
+  {
+   "id": "summary",
+   "kind": "summary",
+   "title": {
+    "text": "Summary",
+    "dir": "ltr",
+    "kind": "label"
+   },
+   "items": [
+    {
+     "id": "summary",
+     "lines": [
+      {
+       "role": "body",
+       "runs": [
+        {
+         "text": "Account manager with 5 years managing clients at Orange Egypt and Vodafone, grew revenue by 25% using C++, SQL and CRM.",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "experience",
+   "kind": "experience",
+   "title": {
+    "text": "Experience",
+    "dir": "ltr",
+    "kind": "label"
+   },
+   "items": [
+    {
+     "id": "e1",
+     "lines": [
+      {
+       "role": "title",
+       "runs": [
+        {
+         "text": "Account Manager 1",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "subtitle",
+       "runs": [
+        {
+         "text": "Group Employer 0 | Cairo",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "date",
+       "runs": [
+        {
+         "text": "Jan 2000 – Dec 2000",
+         "dir": "ltr",
+         "kind": "date",
+         "isolate": true
+        }
+       ]
+      },
+      {
+       "role": "bullet",
+       "runs": [
+        {
+         "text": "Delivered strong results on project 0 0 with a team of 8, grew sales 15% using SQL and CRM",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "bullet",
+       "runs": [
+        {
+         "text": "Delivered strong results on project 0 1 with a team of 8, grew sales 15% using SQL and CRM",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "bullet",
+       "runs": [
+        {
+         "text": "Delivered strong results on project 0 2 with a team of 8, grew sales 15% using SQL and CRM",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "bullet",
+       "runs": [
+        {
+         "text": "Delivered strong results on project 0 3 with a team of 8, grew sales 15% using SQL and CRM",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "bullet",
+       "runs": [
+        {
+         "text": "Delivered strong results on project 0 4 with a team of 8, grew sales 15% using SQL and CRM",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "bullet",
+       "runs": [
+        {
+         "text": "Delivered strong results on project 0 5 with a team of 8, grew sales 15% using SQL and CRM",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "e2",
+     "lines": [
+      {
+       "role": "title",
+       "runs": [
+        {
+         "text": "Account Manager 2",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "subtitle",
+       "runs": [
+        {
+         "text": "Group Employer 0 | Cairo",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "date",
+       "runs": [
+        {
+         "text": "Jan 2001 – Dec 2001",
+         "dir": "ltr",
+         "kind": "date",
+         "isolate": true
+        }
+       ]
+      },
+      {
+       "role": "bullet",
+       "runs": [
+        {
+         "text": "Delivered strong results on project 1 0 with a team of 8, grew sales 15% using SQL and CRM",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "bullet",
+       "runs": [
+        {
+         "text": "Delivered strong results on project 1 1 with a team of 8, grew sales 15% using SQL and CRM",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "e3",
+     "lines": [
+      {
+       "role": "title",
+       "runs": [
+        {
+         "text": "Account Manager 3",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "subtitle",
+       "runs": [
+        {
+         "text": "Group Employer 0 | Cairo",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "date",
+       "runs": [
+        {
+         "text": "Jan 2002 – Dec 2002",
+         "dir": "ltr",
+         "kind": "date",
+         "isolate": true
+        }
+       ]
+      },
+      {
+       "role": "bullet",
+       "runs": [
+        {
+         "text": "Delivered strong results on project 2 0 with a team of 8, grew sales 15% using SQL and CRM",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "bullet",
+       "runs": [
+        {
+         "text": "Delivered strong results on project 2 1 with a team of 8, grew sales 15% using SQL and CRM",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "e4",
+     "lines": [
+      {
+       "role": "title",
+       "runs": [
+        {
+         "text": "Account Manager 4",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "subtitle",
+       "runs": [
+        {
+         "text": "Group Employer 1 | Cairo",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "date",
+       "runs": [
+        {
+         "text": "Jan 2003 – Dec 2003",
+         "dir": "ltr",
+         "kind": "date",
+         "isolate": true
+        }
+       ]
+      },
+      {
+       "role": "bullet",
+       "runs": [
+        {
+         "text": "Delivered strong results on project 3 0 with a team of 8, grew sales 15% using SQL and CRM",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "bullet",
+       "runs": [
+        {
+         "text": "Delivered strong results on project 3 1 with a team of 8, grew sales 15% using SQL and CRM",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "e5",
+     "lines": [
+      {
+       "role": "title",
+       "runs": [
+        {
+         "text": "Account Manager 5",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "subtitle",
+       "runs": [
+        {
+         "text": "Group Employer 1 | Cairo",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "date",
+       "runs": [
+        {
+         "text": "Jan 2004 – Dec 2004",
+         "dir": "ltr",
+         "kind": "date",
+         "isolate": true
+        }
+       ]
+      },
+      {
+       "role": "bullet",
+       "runs": [
+        {
+         "text": "Delivered strong results on project 4 0 with a team of 8, grew sales 15% using SQL and CRM",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "bullet",
+       "runs": [
+        {
+         "text": "Delivered strong results on project 4 1 with a team of 8, grew sales 15% using SQL and CRM",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "e6",
+     "lines": [
+      {
+       "role": "title",
+       "runs": [
+        {
+         "text": "Account Manager 6",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "subtitle",
+       "runs": [
+        {
+         "text": "Group Employer 1 | Cairo",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "date",
+       "runs": [
+        {
+         "text": "Jan 2005 – Dec 2005",
+         "dir": "ltr",
+         "kind": "date",
+         "isolate": true
+        }
+       ]
+      },
+      {
+       "role": "bullet",
+       "runs": [
+        {
+         "text": "Delivered strong results on project 5 0 with a team of 8, grew sales 15% using SQL and CRM",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "bullet",
+       "runs": [
+        {
+         "text": "Delivered strong results on project 5 1 with a team of 8, grew sales 15% using SQL and CRM",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "e7",
+     "lines": [
+      {
+       "role": "title",
+       "runs": [
+        {
+         "text": "Account Manager 7",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "subtitle",
+       "runs": [
+        {
+         "text": "Group Employer 2 | Cairo",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "date",
+       "runs": [
+        {
+         "text": "Jan 2006 – Dec 2006",
+         "dir": "ltr",
+         "kind": "date",
+         "isolate": true
+        }
+       ]
+      },
+      {
+       "role": "bullet",
+       "runs": [
+        {
+         "text": "Delivered strong results on project 6 0 with a team of 8, grew sales 15% using SQL and CRM",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "bullet",
+       "runs": [
+        {
+         "text": "Delivered strong results on project 6 1 with a team of 8, grew sales 15% using SQL and CRM",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "e8",
+     "lines": [
+      {
+       "role": "title",
+       "runs": [
+        {
+         "text": "Account Manager 8",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "subtitle",
+       "runs": [
+        {
+         "text": "Group Employer 2 | Cairo",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "date",
+       "runs": [
+        {
+         "text": "Jan 2007 – Dec 2007",
+         "dir": "ltr",
+         "kind": "date",
+         "isolate": true
+        }
+       ]
+      },
+      {
+       "role": "bullet",
+       "runs": [
+        {
+         "text": "Delivered strong results on project 7 0 with a team of 8, grew sales 15% using SQL and CRM",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "bullet",
+       "runs": [
+        {
+         "text": "Delivered strong results on project 7 1 with a team of 8, grew sales 15% using SQL and CRM",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "e9",
+     "lines": [
+      {
+       "role": "title",
+       "runs": [
+        {
+         "text": "Account Manager 9",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "subtitle",
+       "runs": [
+        {
+         "text": "Group Employer 2 | Cairo",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "date",
+       "runs": [
+        {
+         "text": "Jan 2008 – Dec 2008",
+         "dir": "ltr",
+         "kind": "date",
+         "isolate": true
+        }
+       ]
+      },
+      {
+       "role": "bullet",
+       "runs": [
+        {
+         "text": "Delivered strong results on project 8 0 with a team of 8, grew sales 15% using SQL and CRM",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "bullet",
+       "runs": [
+        {
+         "text": "Delivered strong results on project 8 1 with a team of 8, grew sales 15% using SQL and CRM",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "e10",
+     "lines": [
+      {
+       "role": "title",
+       "runs": [
+        {
+         "text": "Account Manager 10",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "subtitle",
+       "runs": [
+        {
+         "text": "Group Employer 3 | Cairo",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "date",
+       "runs": [
+        {
+         "text": "Jan 2009 – Dec 2009",
+         "dir": "ltr",
+         "kind": "date",
+         "isolate": true
+        }
+       ]
+      },
+      {
+       "role": "bullet",
+       "runs": [
+        {
+         "text": "Delivered strong results on project 9 0 with a team of 8, grew sales 15% using SQL and CRM",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "bullet",
+       "runs": [
+        {
+         "text": "Delivered strong results on project 9 1 with a team of 8, grew sales 15% using SQL and CRM",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "e11",
+     "lines": [
+      {
+       "role": "title",
+       "runs": [
+        {
+         "text": "Account Manager 11",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "subtitle",
+       "runs": [
+        {
+         "text": "Group Employer 3 | Cairo",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "date",
+       "runs": [
+        {
+         "text": "Jan 2000 – Dec 2000",
+         "dir": "ltr",
+         "kind": "date",
+         "isolate": true
+        }
+       ]
+      },
+      {
+       "role": "bullet",
+       "runs": [
+        {
+         "text": "Delivered strong results on project 10 0 with a team of 8, grew sales 15% using SQL and CRM",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "bullet",
+       "runs": [
+        {
+         "text": "Delivered strong results on project 10 1 with a team of 8, grew sales 15% using SQL and CRM",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "e12",
+     "lines": [
+      {
+       "role": "title",
+       "runs": [
+        {
+         "text": "Account Manager 12",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "subtitle",
+       "runs": [
+        {
+         "text": "Group Employer 3 | Cairo",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "date",
+       "runs": [
+        {
+         "text": "Jan 2001 – Dec 2001",
+         "dir": "ltr",
+         "kind": "date",
+         "isolate": true
+        }
+       ]
+      },
+      {
+       "role": "bullet",
+       "runs": [
+        {
+         "text": "Delivered strong results on project 11 0 with a team of 8, grew sales 15% using SQL and CRM",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "bullet",
+       "runs": [
+        {
+         "text": "Delivered strong results on project 11 1 with a team of 8, grew sales 15% using SQL and CRM",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "education",
+   "kind": "education",
+   "title": {
+    "text": "Education",
+    "dir": "ltr",
+    "kind": "label"
+   },
+   "items": [
+    {
+     "id": "d1",
+     "lines": [
+      {
+       "role": "title",
+       "runs": [
+        {
+         "text": "Bachelor of Commerce | Business Administration",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "subtitle",
+       "runs": [
+        {
+         "text": "Cairo University",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "date",
+       "runs": [
+        {
+         "text": "Sep 2014 – Jun 2018",
+         "dir": "ltr",
+         "kind": "date",
+         "isolate": true
+        }
+       ]
+      },
+      {
+       "role": "body",
+       "runs": [
+        {
+         "text": "Very Good",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "skills",
+   "kind": "skills",
+   "title": {
+    "text": "Skills",
+    "dir": "ltr",
+    "kind": "label"
+   },
+   "items": [
+    {
+     "id": "s1",
+     "lines": [
+      {
+       "role": "tag",
+       "runs": [
+        {
+         "text": "Excel",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "s2",
+     "lines": [
+      {
+       "role": "tag",
+       "runs": [
+        {
+         "text": "Negotiation",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "s3",
+     "lines": [
+      {
+       "role": "tag",
+       "runs": [
+        {
+         "text": "C++",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "languages",
+   "kind": "languages",
+   "title": {
+    "text": "Languages",
+    "dir": "ltr",
+    "kind": "label"
+   },
+   "items": [
+    {
+     "id": "l1",
+     "lines": [
+      {
+       "role": "title",
+       "runs": [
+        {
+         "text": "Arabic",
+         "dir": "ltr",
+         "kind": "text"
+        },
+        {
+         "text": " – ",
+         "dir": "ltr",
+         "kind": "text"
+        },
+        {
+         "text": "Native",
+         "dir": "ltr",
+         "kind": "label"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "l2",
+     "lines": [
+      {
+       "role": "title",
+       "runs": [
+        {
+         "text": "English",
+         "dir": "ltr",
+         "kind": "text"
+        },
+        {
+         "text": " – ",
+         "dir": "ltr",
+         "kind": "text"
+        },
+        {
+         "text": "Fluent",
+         "dir": "ltr",
+         "kind": "label"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "courses",
+   "kind": "courses",
+   "title": {
+    "text": "Courses",
+    "dir": "ltr",
+    "kind": "label"
+   },
+   "items": [
+    {
+     "id": "c1",
+     "lines": [
+      {
+       "role": "title",
+       "runs": [
+        {
+         "text": "Negotiation Basics",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "subtitle",
+       "runs": [
+        {
+         "text": "Coursera",
+         "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "date",
+       "runs": [
+        {
+         "text": "May 2023",
+         "dir": "ltr",
+         "kind": "date",
+         "isolate": true
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "footer": {
+  "page": "Page",
+  "of": "of",
+  "digitChars": "0123456789"
+ },
+ "warnings": []
+}

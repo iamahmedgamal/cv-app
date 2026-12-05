@@ -1,0 +1,220 @@
+{
+ "schemaVersion": 1,
+ "cvId": "cv1",
+ "findings": [
+  {
+   "id": "REPEATED_WORD:cvs[0].experience.e1.bullets.b3:default",
+   "code": "REPEATED_WORD",
+   "severity": "suggest",
+   "path": "cvs[0].experience.e1.bullets.b3",
+   "messageKey": "check.repeated_word",
+   "params": {
+    "word": "تحقيق",
+    "n": 4
+   }
+  },
+  {
+   "id": "REPEATED_WORD:cvs[0].experience.e1.bullets.b4:default",
+   "code": "REPEATED_WORD",
+   "severity": "suggest",
+   "path": "cvs[0].experience.e1.bullets.b4",
+   "messageKey": "check.repeated_word",
+   "params": {
+    "word": "تحقيق",
+    "n": 4
+   }
+  },
+  {
+   "id": "REPEATED_WORD:cvs[0].experience.e2.bullets.b3:default",
+   "code": "REPEATED_WORD",
+   "severity": "suggest",
+   "path": "cvs[0].experience.e2.bullets.b3",
+   "messageKey": "check.repeated_word",
+   "params": {
+    "word": "تحقيق",
+    "n": 4
+   }
+  },
+  {
+   "id": "REPEATED_WORD:cvs[0].experience.e2.bullets.b4:default",
+   "code": "REPEATED_WORD",
+   "severity": "suggest",
+   "path": "cvs[0].experience.e2.bullets.b4",
+   "messageKey": "check.repeated_word",
+   "params": {
+    "word": "تحقيق",
+    "n": 4
+   }
+  },
+  {
+   "id": "REPEATED_WORD:cvs[0].experience.e3.bullets.b3:default",
+   "code": "REPEATED_WORD",
+   "severity": "suggest",
+   "path": "cvs[0].experience.e3.bullets.b3",
+   "messageKey": "check.repeated_word",
+   "params": {
+    "word": "تحقيق",
+    "n": 4
+   }
+  },
+  {
+   "id": "REPEATED_WORD:cvs[0].experience.e3.bullets.b4:default",
+   "code": "REPEATED_WORD",
+   "severity": "suggest",
+   "path": "cvs[0].experience.e3.bullets.b4",
+   "messageKey": "check.repeated_word",
+   "params": {
+    "word": "تحقيق",
+    "n": 4
+   }
+  },
+  {
+   "id": "REPEATED_WORD:cvs[0].experience.e4.bullets.b3:default",
+   "code": "REPEATED_WORD",
+   "severity": "suggest",
+   "path": "cvs[0].experience.e4.bullets.b3",
+   "messageKey": "check.repeated_word",
+   "params": {
+    "word": "تحقيق",
+    "n": 4
+   }
+  },
+  {
+   "id": "REPEATED_WORD:cvs[0].experience.e4.bullets.b4:default",
+   "code": "REPEATED_WORD",
+   "severity": "suggest",
+   "path": "cvs[0].experience.e4.bullets.b4",
+   "messageKey": "check.repeated_word",
+   "params": {
+    "word": "تحقيق",
+    "n": 4
+   }
+  },
+  {
+   "id": "REPEATED_WORD:cvs[0].experience.e5.bullets.b3:default",
+   "code": "REPEATED_WORD",
+   "severity": "suggest",
+   "path": "cvs[0].experience.e5.bullets.b3",
+   "messageKey": "check.repeated_word",
+   "params": {
+    "word": "تحقيق",
+    "n": 4
+   }
+  },
+  {
+   "id": "REPEATED_WORD:cvs[0].experience.e5.bullets.b4:default",
+   "code": "REPEATED_WORD",
+   "severity": "suggest",
+   "path": "cvs[0].experience.e5.bullets.b4",
+   "messageKey": "check.repeated_word",
+   "params": {
+    "word": "تحقيق",
+    "n": 4
+   }
+  },
+  {
+   "id": "REPEATED_WORD:cvs[0].experience.e6.bullets.b3:default",
+   "code": "REPEATED_WORD",
+   "severity": "suggest",
+   "path": "cvs[0].experience.e6.bullets.b3",
+   "messageKey": "check.repeated_word",
+   "params": {
+    "word": "تحقيق",
+    "n": 4
+   }
+  },
+  {
+   "id": "REPEATED_WORD:cvs[0].experience.e6.bullets.b4:default",
+   "code": "REPEATED_WORD",
+   "severity": "suggest",
+   "path": "cvs[0].experience.e6.bullets.b4",
+   "messageKey": "check.repeated_word",
+   "params": {
+    "word": "تحقيق",
+    "n": 4
+   }
+  },
+  {
+   "id": "REPEATED_WORD:cvs[0].experience.e7.bullets.b3:default",
+   "code": "REPEATED_WORD",
+   "severity": "suggest",
+   "path": "cvs[0].experience.e7.bullets.b3",
+   "messageKey": "check.repeated_word",
+   "params": {
+    "word": "تحقيق",
+    "n": 4
+   }
+  },
+  {
+   "id": "REPEATED_WORD:cvs[0].experience.e7.bullets.b4:default",
+   "code": "REPEATED_WORD",
+   "severity": "suggest",
+   "path": "cvs[0].experience.e7.bullets.b4",
+   "messageKey": "check.repeated_word",
+   "params": {
+    "word": "تحقيق",
+    "n": 4
+   }
+  },
+  {
+   "id": "REPEATED_WORD:cvs[0].experience.e8.bullets.b3:default",
+   "code": "REPEATED_WORD",
+   "severity": "suggest",
+   "path": "cvs[0].experience.e8.bullets.b3",
+   "messageKey": "check.repeated_word",
+   "params": {
+    "word": "تحقيق",
+    "n": 4
+   }
+  },
+  {
+   "id": "REPEATED_WORD:cvs[0].experience.e8.bullets.b4:default",
+   "code": "REPEATED_WORD",
+   "severity": "suggest",
+   "path": "cvs[0].experience.e8.bullets.b4",
+   "messageKey": "check.repeated_word",
+   "params": {
+    "word": "تحقيق",
+    "n": 4
+   }
+  },
+  {
+   "id": "REPEATED_WORD:cvs[0].experience.e9.bullets.b3:default",
+   "code": "REPEATED_WORD",
+   "severity": "suggest",
+   "path": "cvs[0].experience.e9.bullets.b3",
+   "messageKey": "check.repeated_word",
+   "params": {
+    "word": "تحقيق",
+    "n": 4
+   }
+  },
+  {
+   "id": "REPEATED_WORD:cvs[0].experience.e9.bullets.b4:default",
+   "code": "REPEATED_WORD",
+   "severity": "suggest",
+   "path": "cvs[0].experience.e9.bullets.b4",
+   "messageKey": "check.repeated_word",
+   "params": {
+    "word": "تحقيق",
+    "n": 4
+   }
+  }
+ ],
+ "completeness": {
+  "percent": 100,
+  "missing": []
+ },
+ "keywordGap": {
+  "jobHash": "e713d2fe63012dff",
+  "present": [
+   "crm",
+   "key account",
+   "negotiation",
+   "sql"
+  ],
+  "missing": [
+   "key account management"
+  ]
+ }
+}

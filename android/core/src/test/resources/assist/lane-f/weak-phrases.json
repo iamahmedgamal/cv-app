@@ -1,0 +1,630 @@
+[
+{
+"id": "weak-responsible-for",
+"en": "Responsible for",
+"ar": "مسؤول عن",
+"tags": [
+"weak-phrase"
+],
+"group": "lead",
+"source": "author-draft",
+"reviewed": false,
+"aliases": {
+"en": [
+"Was responsible for",
+"Responsible to"
+],
+"ar": [
+"مسؤولة عن",
+"كنت مسؤولاً عن",
+"كنت مسؤولة عن"
+]
+},
+"note": "Suggest: managed, led, supervised"
+},
+{
+"id": "weak-duties-included",
+"en": "Duties included",
+"ar": "شملت مهامي",
+"tags": [
+"weak-phrase"
+],
+"group": "operate",
+"source": "author-draft",
+"reviewed": false,
+"aliases": {
+"en": [
+"Duties include",
+"Tasks included",
+"Job duties included"
+],
+"ar": [
+"تضمنت مهامي",
+"مهامي تشمل"
+]
+},
+"note": "Suggest an action verb for each duty"
+},
+{
+"id": "weak-helped",
+"en": "Helped",
+"ar": "ساعدت",
+"tags": [
+"weak-phrase"
+],
+"group": "collaborate",
+"source": "author-draft",
+"reviewed": false,
+"aliases": {
+"en": [
+"Helped with",
+"Helped to"
+],
+"ar": [
+"قمت بمساعدة",
+"كنت أساعد"
+]
+},
+"note": "Suggest: supported, assisted, contributed"
+},
+{
+"id": "weak-helped-with",
+"en": "Assisted with",
+"ar": "ساعدت في",
+"tags": [
+"weak-phrase"
+],
+"group": "collaborate",
+"source": "author-draft",
+"reviewed": false,
+"aliases": {
+"en": [
+"Assisted in"
+],
+"ar": [
+"كنت أساعد في"
+]
+},
+"note": "Say what changed because of the help"
+},
+{
+"id": "weak-worked-on",
+"en": "Worked on",
+"ar": "عملت على",
+"tags": [
+"weak-phrase"
+],
+"group": "build",
+"source": "author-draft",
+"reviewed": false,
+"aliases": {
+"en": [
+"Was working on"
+],
+"ar": [
+"اشتغلت على",
+"اشتغلت في"
+]
+},
+"note": "Suggest: developed, built, delivered"
+},
+{
+"id": "weak-worked-with",
+"en": "Worked with",
+"ar": "عملت مع",
+"tags": [
+"weak-phrase"
+],
+"group": "collaborate",
+"source": "author-draft",
+"reviewed": false,
+"aliases": {
+"en": [
+"Worked alongside"
+],
+"ar": [
+"اشتغلت مع"
+]
+},
+"note": "Suggest: collaborated, partnered, coordinated"
+},
+{
+"id": "weak-involved-in",
+"en": "Involved in",
+"ar": "شاركت في",
+"tags": [
+"weak-phrase"
+],
+"group": "collaborate",
+"source": "author-draft",
+"reviewed": false,
+"aliases": {
+"en": [
+"Was involved in",
+"Took part in",
+"Participated in"
+],
+"ar": [
+"كنت ضمن فريق",
+"اشتركت في"
+]
+},
+"note": "Say your own part"
+},
+{
+"id": "weak-part-of-team",
+"en": "Part of a team that",
+"ar": "جزء من فريق",
+"tags": [
+"weak-phrase"
+],
+"group": "collaborate",
+"source": "author-draft",
+"reviewed": false,
+"aliases": {
+"en": [
+"Part of the team that",
+"Member of a team that"
+],
+"ar": [
+"عضو في فريق",
+"كنت عضواً في فريق"
+]
+},
+"note": "Say what you did in the team"
+},
+{
+"id": "weak-did",
+"en": "Did",
+"ar": "قمت بـ",
+"tags": [
+"weak-phrase"
+],
+"group": "operate",
+"source": "author-draft",
+"reviewed": false,
+"aliases": {
+"en": [
+"Did the"
+],
+"ar": [
+"عملت",
+"عملت بـ"
+]
+},
+"note": "Too vague: pick a specific verb"
+},
+{
+"id": "weak-in-charge-of",
+"en": "In charge of",
+"ar": "مكلف بـ",
+"tags": [
+"weak-phrase"
+],
+"group": "lead",
+"source": "author-draft",
+"reviewed": false,
+"aliases": {
+"en": [
+"Was in charge of",
+"Tasked with"
+],
+"ar": [
+"مكلفة بـ",
+"كنت مسؤولاً عن إدارة"
+]
+},
+"note": "Suggest: managed, led, supervised"
+},
+{
+"id": "weak-handled",
+"en": "Handled",
+"ar": "تعاملت مع",
+"tags": [
+"weak-phrase"
+],
+"group": "operate",
+"source": "author-draft",
+"reviewed": false,
+"aliases": {
+"en": [
+"Dealt with",
+"Took care of"
+],
+"ar": [
+"اهتممت بـ",
+"كنت أتعامل مع"
+]
+},
+"note": "Suggest: resolved, processed, managed"
+},
+{
+"id": "weak-tasked-with",
+"en": "Tasked with",
+"ar": "أوكلت إليّ مهمة",
+"tags": [
+"weak-phrase"
+],
+"group": "achieve",
+"source": "author-draft",
+"reviewed": false,
+"aliases": {
+"en": [
+"Assigned to",
+"Assigned with"
+],
+"ar": [
+"كُلفت بـ",
+"كلّفت بـ"
+]
+},
+"note": "Say the result, not the assignment"
+},
+{
+"id": "weak-assisted-in",
+"en": "Assisted in",
+"ar": "كنت أساعد في",
+"tags": [
+"weak-phrase"
+],
+"group": "collaborate",
+"source": "author-draft",
+"reviewed": false,
+"aliases": {
+"en": [
+"Assisting in"
+],
+"ar": [
+"أقوم بالمساعدة في"
+]
+},
+"note": "Suggest: supported, contributed"
+},
+{
+"id": "weak-exposure-to",
+"en": "Exposure to",
+"ar": "اطلعت على",
+"tags": [
+"weak-phrase"
+],
+"group": "learn",
+"source": "author-draft",
+"reviewed": false,
+"aliases": {
+"en": [
+"Exposed to",
+"Gained exposure to"
+],
+"ar": [
+"تعرضت لـ",
+"لدي خبرة بسيطة في"
+]
+},
+"note": "Suggest: learned, applied, used"
+},
+{
+"id": "weak-familiar-with",
+"en": "Familiar with",
+"ar": "على دراية بـ",
+"tags": [
+"weak-phrase"
+],
+"group": "learn",
+"source": "author-draft",
+"reviewed": false,
+"aliases": {
+"en": [
+"Familiar to"
+],
+"ar": [
+"لدي معرفة بـ",
+"ملم بـ"
+]
+},
+"note": "Name the skill level or the work done with it"
+},
+{
+"id": "weak-experience-in",
+"en": "Experience in",
+"ar": "خبرة في",
+"tags": [
+"weak-phrase"
+],
+"group": "achieve",
+"source": "author-draft",
+"reviewed": false,
+"aliases": {
+"en": [
+"Experience with",
+"Experienced in"
+],
+"ar": [
+"لدي خبرة في",
+"ذو خبرة في",
+"ذات خبرة في"
+]
+},
+"note": "Back it with what you did and for how long"
+},
+{
+"id": "weak-hard-working",
+"en": "Hard-working",
+"ar": "مجتهد",
+"tags": [
+"weak-phrase"
+],
+"group": "achieve",
+"source": "author-draft",
+"reviewed": false,
+"aliases": {
+"en": [
+"Hardworking",
+"Hard working"
+],
+"ar": [
+"مجتهدة",
+"مثابر",
+"نشيط"
+]
+},
+"note": "Show it with a result instead of claiming it"
+},
+{
+"id": "weak-team-player",
+"en": "Team player",
+"ar": "قادر على العمل ضمن فريق",
+"tags": [
+"weak-phrase"
+],
+"group": "collaborate",
+"source": "author-draft",
+"reviewed": false,
+"aliases": {
+"en": [
+"Good team player",
+"Strong team player"
+],
+"ar": [
+"أعمل بروح الفريق",
+"أجيد العمل الجماعي"
+]
+},
+"note": "Show a team result instead of claiming it"
+},
+{
+"id": "weak-responsible-person",
+"en": "Responsible person",
+"ar": "شخص مسؤول",
+"tags": [
+"weak-phrase"
+],
+"group": "achieve",
+"source": "author-draft",
+"reviewed": false,
+"aliases": {
+"en": [
+"Reliable person"
+],
+"ar": [
+"شخصية مسؤولة"
+]
+},
+"note": "Show it with a result"
+},
+{
+"id": "weak-etc",
+"en": "etc.",
+"ar": "إلخ",
+"tags": [
+"weak-phrase"
+],
+"group": "operate",
+"source": "author-draft",
+"reviewed": false,
+"aliases": {
+"en": [
+"and so on",
+"and more"
+],
+"ar": [
+"وغيرها",
+"وما إلى ذلك"
+]
+},
+"note": "List the actual items"
+},
+{
+"id": "weak-various-tasks",
+"en": "Various tasks",
+"ar": "مهام متنوعة",
+"tags": [
+"weak-phrase"
+],
+"group": "operate",
+"source": "author-draft",
+"reviewed": false,
+"aliases": {
+"en": [
+"Various duties",
+"Miscellaneous tasks",
+"Many tasks"
+],
+"ar": [
+"مهام مختلفة",
+"أعمال متنوعة",
+"أعمال مختلفة"
+]
+},
+"note": "Name the tasks"
+},
+{
+"id": "weak-attempted",
+"en": "Tried to",
+"ar": "حاولت",
+"tags": [
+"weak-phrase"
+],
+"group": "achieve",
+"source": "author-draft",
+"reviewed": false,
+"aliases": {
+"en": [
+"Attempted to",
+"Tried"
+],
+"ar": [
+"سعيت إلى"
+]
+},
+"note": "Say what you achieved, not what you tried"
+},
+{
+"id": "weak-participated-in-meetings",
+"en": "Attended meetings",
+"ar": "حضرت اجتماعات",
+"tags": [
+"weak-phrase"
+],
+"group": "communicate",
+"source": "author-draft",
+"reviewed": false,
+"aliases": {
+"en": [
+"Attended meetings",
+"Sat in meetings"
+],
+"ar": [
+"شاركت في اجتماعات"
+]
+},
+"note": "Suggest: presented, reported, coordinated"
+},
+{
+"id": "weak-answered-phones",
+"en": "Answered phones",
+"ar": "رددت على المكالمات",
+"tags": [
+"weak-phrase"
+],
+"group": "serve",
+"source": "author-draft",
+"reviewed": false,
+"aliases": {
+"en": [
+"Answered calls",
+"Picked up phone calls"
+],
+"ar": [
+"كنت أرد على التليفونات",
+"رديت على التليفونات"
+]
+},
+"note": "Add volume, for example calls per day; suggest: served, resolved"
+},
+{
+"id": "weak-used",
+"en": "Used",
+"ar": "استخدمت",
+"tags": [
+"weak-phrase"
+],
+"group": "operate",
+"source": "author-draft",
+"reviewed": false,
+"aliases": {
+"en": [
+"Utilized",
+"Made use of"
+],
+"ar": [
+"استعملت",
+"كنت أستخدم"
+]
+},
+"note": "Say what you made or achieved with it"
+},
+{
+"id": "weak-looked-after",
+"en": "Looked after",
+"ar": "اعتنيت بـ",
+"tags": [
+"weak-phrase"
+],
+"group": "care",
+"source": "author-draft",
+"reviewed": false,
+"aliases": {
+"en": [
+"Took care of"
+],
+"ar": [
+"رعيت",
+"كنت أهتم بـ"
+]
+},
+"note": "Suggest: supported, served"
+},
+{
+"id": "weak-duties-were",
+"en": "My duties were",
+"ar": "كانت مهامي",
+"tags": [
+"weak-phrase"
+],
+"group": "operate",
+"source": "author-draft",
+"reviewed": false,
+"aliases": {
+"en": [
+"My duties are",
+"My role was",
+"My role involved"
+],
+"ar": [
+"كان دوري",
+"دوري كان"
+]
+},
+"note": "Start with an action verb"
+},
+{
+"id": "weak-tried-to-improve",
+"en": "Tried to improve",
+"ar": "حاولت تحسين",
+"tags": [
+"weak-phrase"
+],
+"group": "improve",
+"source": "author-draft",
+"reviewed": false,
+"aliases": {
+"en": [
+"Worked to improve"
+],
+"ar": [
+"سعيت لتحسين"
+]
+},
+"note": "State the measured improvement"
+},
+{
+"id": "weak-responsible-ensuring",
+"en": "Responsible for ensuring",
+"ar": "مسؤول عن ضمان",
+"tags": [
+"weak-phrase"
+],
+"group": "comply",
+"source": "author-draft",
+"reviewed": false,
+"aliases": {
+"en": [
+"Responsible for ensuring"
+],
+"ar": [
+"مسؤول عن التأكد من"
+]
+},
+"note": "Suggest: verified, audited, ensured"
+}
+]

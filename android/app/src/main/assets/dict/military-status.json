@@ -1,0 +1,7 @@
+[
+{"id":"mil-completed","en":"Military service: completed","ar":"الخدمة العسكرية: أديت","tags":["military","sensitive"],"group":"military","source":"author-draft","reviewed":false,"note":"Catalog key military.completed. Sensitive personal field: hidden unless the preset or user turns it on.","aliases":{"en":["Exempted by completion","Completed military service"],"ar":["أديت الخدمة","تم أداء الخدمة العسكرية","معافى لأداء الخدمة"]}},
+{"id":"mil-postponed","en":"Military service: postponed","ar":"الخدمة العسكرية: مؤجل","tags":["military","sensitive"],"group":"military","source":"author-draft","reviewed":false,"note":"Catalog key military.postponed.","aliases":{"ar":["مؤجل التجنيد","تأجيل الخدمة"]}},
+{"id":"mil-exempt","en":"Military service: exempt","ar":"الخدمة العسكرية: معفى","tags":["military","sensitive"],"group":"military","source":"author-draft","reviewed":false,"note":"Catalog key military.exempt.","aliases":{"ar":["معفى من الخدمة","إعفاء"]}},
+{"id":"mil-serving","en":"Military service: currently serving","ar":"الخدمة العسكرية: أؤدي حاليًا","tags":["military","sensitive"],"group":"military","source":"author-draft","reviewed":false,"note":"Catalog key military.serving.","aliases":{"ar":["أؤدي الخدمة","تحت التجنيد"]}},
+{"id":"mil-not-applicable","en":"Military service: not applicable","ar":"الخدمة العسكرية: لا تنطبق","tags":["military","sensitive"],"group":"military","source":"author-draft","reviewed":false,"note":"Catalog key military.not_applicable. Use for women and non-Egyptian nationals.","aliases":{"ar":["لا تنطبق","غير مطلوب"]}}
+]

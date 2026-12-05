@@ -1,0 +1,1031 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "cv.schema.json",
+ "title": "CV document (profile + views)",
+ "contractVersion": "1.0.0",
+ "type": "object",
+ "required": [
+  "schemaVersion",
+  "profile",
+  "cvs"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "schemaVersion": {
+   "const": 1
+  },
+  "profile": {
+   "$ref": "#/$defs/Profile"
+  },
+  "cvs": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/CvView"
+   }
+  }
+ },
+ "$defs": {
+  "LText": {
+   "type": "object",
+   "description": "Localized text. Keys are BCP-47 language codes, plus 'und' for language-neutral values (names of tools, URLs). Never auto-filled by translation.",
+   "propertyNames": {
+    "pattern": "^(und|[a-z]{2,3}(-[A-Za-z0-9]+)*)$"
+   },
+   "additionalProperties": {
+    "type": "string"
+   }
+  },
+  "Id": {
+   "type": "string",
+   "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$"
+  },
+  "YearMonth": {
+   "type": "string",
+   "pattern": "^\\d{4}(-\\d{2})?$"
+  },
+  "Item": {
+   "type": "object",
+   "required": [
+    "id"
+   ],
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    }
+   }
+  },
+  "Link": {
+   "type": "object",
+   "required": [
+    "id",
+    "url"
+   ],
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "label": {
+     "$ref": "#/$defs/LText"
+    },
+    "url": {
+     "type": "string"
+    }
+   },
+   "additionalProperties": false
+  },
+  "Bullet": {
+   "type": "object",
+   "required": [
+    "id",
+    "text"
+   ],
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "text": {
+     "$ref": "#/$defs/LText"
+    }
+   },
+   "additionalProperties": false
+  },
+  "Experience": {
+   "type": "object",
+   "required": [
+    "id",
+    "title",
+    "company"
+   ],
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "title": {
+     "$ref": "#/$defs/LText"
+    },
+    "company": {
+     "$ref": "#/$defs/LText"
+    },
+    "location": {
+     "$ref": "#/$defs/LText"
+    },
+    "start": {
+     "$ref": "#/$defs/YearMonth"
+    },
+    "end": {
+     "oneOf": [
+      {
+       "$ref": "#/$defs/YearMonth"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "bullets": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/Bullet"
+     }
+    }
+   },
+   "additionalProperties": false
+  },
+  "Education": {
+   "type": "object",
+   "required": [
+    "id",
+    "school"
+   ],
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "degree": {
+     "$ref": "#/$defs/LText"
+    },
+    "field": {
+     "$ref": "#/$defs/LText"
+    },
+    "school": {
+     "$ref": "#/$defs/LText"
+    },
+    "location": {
+     "$ref": "#/$defs/LText"
+    },
+    "start": {
+     "$ref": "#/$defs/YearMonth"
+    },
+    "end": {
+     "oneOf": [
+      {
+       "$ref": "#/$defs/YearMonth"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "grade": {
+     "$ref": "#/$defs/LText"
+    },
+    "details": {
+     "$ref": "#/$defs/LText"
+    }
+   },
+   "additionalProperties": false
+  },
+  "Skill": {
+   "type": "object",
+   "required": [
+    "id",
+    "name"
+   ],
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "name": {
+     "$ref": "#/$defs/LText"
+    },
+    "level": {
+     "enum": [
+      "basic",
+      "intermediate",
+      "advanced",
+      "expert"
+     ]
+    },
+    "group": {
+     "$ref": "#/$defs/LText"
+    }
+   },
+   "additionalProperties": false
+  },
+  "Language": {
+   "type": "object",
+   "required": [
+    "id",
+    "name"
+   ],
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "name": {
+     "$ref": "#/$defs/LText"
+    },
+    "level": {
+     "enum": [
+      "native",
+      "fluent",
+      "advanced",
+      "intermediate",
+      "basic"
+     ]
+    },
+    "cefr": {
+     "enum": [
+      "A1",
+      "A2",
+      "B1",
+      "B2",
+      "C1",
+      "C2"
+     ]
+    }
+   },
+   "additionalProperties": false
+  },
+  "Certification": {
+   "type": "object",
+   "required": [
+    "id",
+    "name"
+   ],
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "name": {
+     "$ref": "#/$defs/LText"
+    },
+    "issuer": {
+     "$ref": "#/$defs/LText"
+    },
+    "date": {
+     "$ref": "#/$defs/YearMonth"
+    },
+    "url": {
+     "type": "string"
+    }
+   },
+   "additionalProperties": false
+  },
+  "Project": {
+   "type": "object",
+   "required": [
+    "id",
+    "name"
+   ],
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "name": {
+     "$ref": "#/$defs/LText"
+    },
+    "description": {
+     "$ref": "#/$defs/LText"
+    },
+    "url": {
+     "type": "string"
+    },
+    "start": {
+     "$ref": "#/$defs/YearMonth"
+    },
+    "end": {
+     "$ref": "#/$defs/YearMonth"
+    }
+   },
+   "additionalProperties": false
+  },
+  "Course": {
+   "type": "object",
+   "required": [
+    "id",
+    "name"
+   ],
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "name": {
+     "$ref": "#/$defs/LText"
+    },
+    "provider": {
+     "$ref": "#/$defs/LText"
+    },
+    "date": {
+     "$ref": "#/$defs/YearMonth"
+    }
+   },
+   "additionalProperties": false
+  },
+  "Award": {
+   "type": "object",
+   "required": [
+    "id",
+    "name"
+   ],
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "name": {
+     "$ref": "#/$defs/LText"
+    },
+    "issuer": {
+     "$ref": "#/$defs/LText"
+    },
+    "date": {
+     "$ref": "#/$defs/YearMonth"
+    },
+    "details": {
+     "$ref": "#/$defs/LText"
+    }
+   },
+   "additionalProperties": false
+  },
+  "Reference": {
+   "type": "object",
+   "required": [
+    "id",
+    "name"
+   ],
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "name": {
+     "$ref": "#/$defs/LText"
+    },
+    "role": {
+     "$ref": "#/$defs/LText"
+    },
+    "contact": {
+     "type": "string"
+    }
+   },
+   "additionalProperties": false
+  },
+  "CustomItem": {
+   "type": "object",
+   "required": [
+    "id"
+   ],
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "heading": {
+     "$ref": "#/$defs/LText"
+    },
+    "body": {
+     "$ref": "#/$defs/LText"
+    }
+   },
+   "additionalProperties": false
+  },
+  "Personal": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "fullName"
+   ],
+   "properties": {
+    "fullName": {
+     "$ref": "#/$defs/LText"
+    },
+    "headline": {
+     "$ref": "#/$defs/LText"
+    },
+    "email": {
+     "type": "string"
+    },
+    "phone": {
+     "type": "string"
+    },
+    "city": {
+     "$ref": "#/$defs/LText"
+    },
+    "country": {
+     "$ref": "#/$defs/LText"
+    },
+    "address": {
+     "$ref": "#/$defs/LText"
+    },
+    "links": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/Link"
+     }
+    },
+    "photo": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "description": "Opaque blob reference owned by the app, never a URL"
+    },
+    "birthDate": {
+     "type": "string",
+     "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "nationality": {
+     "$ref": "#/$defs/LText"
+    },
+    "maritalStatus": {
+     "enum": [
+      "single",
+      "married",
+      "divorced",
+      "widowed"
+     ]
+    },
+    "militaryStatus": {
+     "enum": [
+      "completed",
+      "postponed",
+      "exempt",
+      "serving",
+      "not_applicable"
+     ]
+    },
+    "drivingLicense": {
+     "$ref": "#/$defs/LText"
+    }
+   }
+  },
+  "Profile": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "personal"
+   ],
+   "properties": {
+    "personal": {
+     "$ref": "#/$defs/Personal"
+    },
+    "summary": {
+     "$ref": "#/$defs/LText"
+    },
+    "experience": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/Experience"
+     }
+    },
+    "education": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/Education"
+     }
+    },
+    "skills": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/Skill"
+     }
+    },
+    "languages": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/Language"
+     }
+    },
+    "certifications": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/Certification"
+     }
+    },
+    "projects": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/Project"
+     }
+    },
+    "courses": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/Course"
+     }
+    },
+    "awards": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/Award"
+     }
+    },
+    "references": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/Reference"
+     }
+    },
+    "custom": {
+     "type": "object",
+     "description": "Custom sections keyed by section id",
+     "additionalProperties": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/CustomItem"
+      }
+     }
+    }
+   }
+  },
+  "SectionView": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "kind",
+    "visible",
+    "order"
+   ],
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "kind": {
+     "enum": [
+      "summary",
+      "experience",
+      "education",
+      "skills",
+      "languages",
+      "certifications",
+      "projects",
+      "courses",
+      "awards",
+      "references",
+      "custom"
+     ]
+    },
+    "visible": {
+     "type": "boolean"
+    },
+    "order": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "titleOverride": {
+     "$ref": "#/$defs/LText"
+    },
+    "itemIds": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/Id"
+     },
+     "description": "Omit = all items, in profile order. Present = only these, in this order."
+    }
+   }
+  },
+  "FieldView": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "visible": {
+     "type": "boolean"
+    },
+    "display": {
+     "enum": [
+      "date",
+      "year",
+      "age",
+      "label",
+      "cefr",
+      "bars",
+      "text",
+      "hidden"
+     ]
+    }
+   }
+  },
+  "Style": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "fontScript": {
+     "type": "string"
+    },
+    "fontSizeScale": {
+     "type": "number",
+     "minimum": 0.85,
+     "maximum": 1.2
+    },
+    "accent": {
+     "type": "string",
+     "pattern": "^#[0-9A-Fa-f]{6}$"
+    },
+    "margins": {
+     "enum": [
+      "compact",
+      "normal",
+      "relaxed"
+     ]
+    },
+    "dateFormat": {
+     "enum": [
+      "MM/YYYY",
+      "MMM YYYY",
+      "YYYY"
+     ]
+    },
+    "digits": {
+     "enum": [
+      "latin",
+      "arabic-indic",
+      "eastern-arabic-indic"
+     ]
+    },
+    "photoShape": {
+     "enum": [
+      "square",
+      "round"
+     ]
+    }
+   }
+  },
+  "CvView": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "name",
+    "locale",
+    "templateId",
+    "sections"
+   ],
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "name": {
+     "type": "string"
+    },
+    "locale": {
+     "type": "string",
+     "description": "Content locale of this CV; must be in locales.json"
+    },
+    "templateId": {
+     "type": "string"
+    },
+    "preset": {
+     "enum": [
+      "fresh-graduate",
+      "experienced",
+      "service-worker",
+      "international",
+      "no-personal-data",
+      "custom"
+     ]
+    },
+    "page": {
+     "enum": [
+      "A4",
+      "Letter"
+     ]
+    },
+    "style": {
+     "$ref": "#/$defs/Style"
+    },
+    "sections": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/SectionView"
+     }
+    },
+    "fields": {
+     "type": "object",
+     "description": "Visibility and display by path. Paths: personal.<field>, <sectionKind>.<itemId>, <sectionKind>.<itemId>.<field>. Sensitive personal fields default hidden.",
+     "additionalProperties": {
+      "$ref": "#/$defs/FieldView"
+     }
+    },
+    "overrides": {
+     "type": "object",
+     "description": "Per-CV text replacing profile text at a path, so tailoring never edits the profile",
+     "additionalProperties": {
+      "$ref": "#/$defs/LText"
+     }
+    },
+    "translationOf": {
+     "type": "string"
+    },
+    "jobId": {
+     "type": "string"
+    },
+    "render": {
+     "$ref": "#/$defs/Render"
+    }
+   }
+  },
+  "Render": {
+   "type": "object",
+   "description": "Render-parameter snapshot (STYLE-SURFACE-SPEC 6a): every value the document renders with, stored as literal values with units. Carried as `render` on a CvView and, unchanged, as top-level `render` of the engine input. Forward compatible: unknown keys at any level are allowed and preserved (a newer build field survives an older build save); completeness is enforced by required. Additive: absent on documents written before it existed. When present the engine renders from it and refuses a partial block; it never fills a missing value with a default.",
+   "required": [
+    "schema",
+    "fitLevel",
+    "templateId",
+    "templateHash",
+    "page",
+    "size",
+    "margins",
+    "rail",
+    "accent",
+    "inputs"
+   ],
+   "properties": {
+    "schema": {
+     "const": 1
+    },
+    "fitLevel": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 3
+    },
+    "templateId": {
+     "type": "string"
+    },
+    "templateHash": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{12}([0-9a-f]{52})?$"
+    },
+    "page": {
+     "type": "object",
+     "required": [
+      "width",
+      "height"
+     ],
+     "properties": {
+      "width": {
+       "type": "string",
+       "pattern": "^[0-9]+(\\.[0-9]+)?(mm)$"
+      },
+      "height": {
+       "type": "string",
+       "pattern": "^[0-9]+(\\.[0-9]+)?(mm)$"
+      }
+     }
+    },
+    "size": {
+     "type": "object",
+     "required": [
+      "name",
+      "role",
+      "contact",
+      "sec",
+      "track",
+      "body",
+      "lead",
+      "secgap",
+      "entrygap",
+      "bulletgap"
+     ],
+     "properties": {
+      "name": {
+       "type": "object",
+       "required": [
+        "ltr",
+        "rtl"
+       ],
+       "properties": {
+        "ltr": {
+         "type": "string",
+         "pattern": "^[0-9]+(\\.[0-9]+)?(pt|em)$"
+        },
+        "rtl": {
+         "type": "string",
+         "pattern": "^[0-9]+(\\.[0-9]+)?(pt|em)$"
+        }
+       }
+      },
+      "role": {
+       "type": "object",
+       "required": [
+        "ltr",
+        "rtl"
+       ],
+       "properties": {
+        "ltr": {
+         "type": "string",
+         "pattern": "^[0-9]+(\\.[0-9]+)?(pt|em)$"
+        },
+        "rtl": {
+         "type": "string",
+         "pattern": "^[0-9]+(\\.[0-9]+)?(pt|em)$"
+        }
+       }
+      },
+      "contact": {
+       "type": "string",
+       "pattern": "^[0-9]+(\\.[0-9]+)?(pt|em)$"
+      },
+      "sec": {
+       "type": "object",
+       "required": [
+        "ltr",
+        "rtl"
+       ],
+       "properties": {
+        "ltr": {
+         "type": "string",
+         "pattern": "^[0-9]+(\\.[0-9]+)?(pt|em)$"
+        },
+        "rtl": {
+         "type": "string",
+         "pattern": "^[0-9]+(\\.[0-9]+)?(pt|em)$"
+        }
+       }
+      },
+      "track": {
+       "type": "string",
+       "pattern": "^[0-9]+(\\.[0-9]+)?(pt|em)$"
+      },
+      "body": {
+       "type": "string",
+       "pattern": "^[0-9]+(\\.[0-9]+)?(pt|em)$"
+      },
+      "lead": {
+       "type": "object",
+       "required": [
+        "ltr",
+        "rtl"
+       ],
+       "properties": {
+        "ltr": {
+         "type": "string",
+         "pattern": "^[0-9]+(\\.[0-9]+)?(pt|em)$"
+        },
+        "rtl": {
+         "type": "string",
+         "pattern": "^[0-9]+(\\.[0-9]+)?(pt|em)$"
+        }
+       }
+      },
+      "secgap": {
+       "type": "string",
+       "pattern": "^[0-9]+(\\.[0-9]+)?(pt|em)$"
+      },
+      "entrygap": {
+       "type": "string",
+       "pattern": "^[0-9]+(\\.[0-9]+)?(pt|em)$"
+      },
+      "bulletgap": {
+       "type": "string",
+       "pattern": "^[0-9]+(\\.[0-9]+)?(pt|em)$"
+      }
+     }
+    },
+    "margins": {
+     "type": "object",
+     "required": [
+      "top",
+      "bottom",
+      "start",
+      "end"
+     ],
+     "properties": {
+      "top": {
+       "type": "string",
+       "pattern": "^[0-9]+(\\.[0-9]+)?(mm)$"
+      },
+      "bottom": {
+       "type": "string",
+       "pattern": "^[0-9]+(\\.[0-9]+)?(mm)$"
+      },
+      "start": {
+       "type": "string",
+       "pattern": "^[0-9]+(\\.[0-9]+)?(mm)$"
+      },
+      "end": {
+       "type": "string",
+       "pattern": "^[0-9]+(\\.[0-9]+)?(mm)$"
+      }
+     }
+    },
+    "rail": {
+     "oneOf": [
+      {
+       "type": "object",
+       "required": [
+        "dropped"
+       ],
+       "properties": {
+        "dropped": {
+         "const": true
+        }
+       }
+      },
+      {
+       "type": "object",
+       "required": [
+        "dropped",
+        "width",
+        "gap",
+        "pad",
+        "textWidth",
+        "body",
+        "contact"
+       ],
+       "properties": {
+        "dropped": {
+         "const": false
+        },
+        "width": {
+         "type": "string",
+         "pattern": "^[0-9]+(\\.[0-9]+)?(mm)$"
+        },
+        "gap": {
+         "type": "string",
+         "pattern": "^[0-9]+(\\.[0-9]+)?(mm)$"
+        },
+        "pad": {
+         "type": "string",
+         "pattern": "^[0-9]+(\\.[0-9]+)?(mm)$"
+        },
+        "textWidth": {
+         "type": "string",
+         "pattern": "^[0-9]+(\\.[0-9]+)?(mm)$"
+        },
+        "body": {
+         "type": "string",
+         "pattern": "^[0-9]+(\\.[0-9]+)?(pt|em)$"
+        },
+        "contact": {
+         "type": "string",
+         "pattern": "^[0-9]+(\\.[0-9]+)?(pt|em)$"
+        }
+       }
+      }
+     ]
+    },
+    "accent": {
+     "type": "string",
+     "pattern": "^#[0-9A-Fa-f]{6}$"
+    },
+    "inputs": {
+     "type": "object",
+     "required": [
+      "footer",
+      "dir",
+      "fontSizeScale"
+     ],
+     "properties": {
+      "footer": {
+       "type": "boolean"
+      },
+      "dir": {
+       "enum": [
+        "ltr",
+        "rtl"
+       ]
+      },
+      "fontSizeScale": {
+       "type": "number",
+       "exclusiveMinimum": 0
+      }
+     }
+    },
+    "band": {
+     "type": "object",
+     "required": [
+      "reversed",
+      "fill",
+      "padding",
+      "outset",
+      "insetTop",
+      "insetBottom",
+      "marginFloor",
+      "sectionGapMul"
+     ],
+     "properties": {
+      "reversed": {
+       "type": "boolean"
+      },
+      "fill": {
+       "type": "string",
+       "pattern": "^#[0-9A-Fa-f]{6}$"
+      },
+      "padding": {
+       "type": "string",
+       "pattern": "^[0-9]+(\\.[0-9]+)?(pt|em)$"
+      },
+      "outset": {
+       "type": "string",
+       "pattern": "^[0-9]+(\\.[0-9]+)?(pt|em)$"
+      },
+      "insetTop": {
+       "type": "string",
+       "pattern": "^[0-9]+(\\.[0-9]+)?(pt|em)$"
+      },
+      "insetBottom": {
+       "type": "string",
+       "pattern": "^[0-9]+(\\.[0-9]+)?(pt|em)$"
+      },
+      "marginFloor": {
+       "type": "string",
+       "pattern": "^[0-9]+(\\.[0-9]+)?(mm)$"
+      },
+      "sectionGapMul": {
+       "type": "number"
+      }
+     }
+    }
+   }
+  }
+ }
+}

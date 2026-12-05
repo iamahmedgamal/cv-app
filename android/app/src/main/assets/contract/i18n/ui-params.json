@@ -1,0 +1,19 @@
+{
+ "note": "Values for ICU params that are numbers about the product, so no typed number sits in a string. Update here when re-measured.",
+ "ui.export.firstCost": {
+  "mb": {
+   "value": 12,
+   "basis": "gzip -9 bytes on the wire for the first export: the Typst WASM compiler (10,767,684 bytes gz) plus the five pdf fonts in fonts.lock.json (1,271,614 bytes gz) = 12,039,298 bytes = 12.0 MB (decimal, 10^6) = 11.5 MiB. Rounded to the nearest whole MB. Measured by lane C on the real v22 build, template 3b10c1a2b1ff.",
+   "counts": [
+    "typst web compiler wasm",
+    "NotoSans-Regular",
+    "NotoSans-Bold",
+    "NotoNaskhArabic-Regular",
+    "NotoNaskhArabic-Bold",
+    "NotoEmoji-Regular"
+   ],
+   "excludes": "app shell, template.typ, JS glue",
+   "recompute": "Re-measure and update whenever the WASM build or any file in fonts.lock.json pdf changes. Previous figure: 11 MB (four fonts, 11.46 MB)."
+  }
+ }
+}

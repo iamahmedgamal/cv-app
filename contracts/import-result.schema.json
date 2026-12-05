@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "import-result.schema.json",
+  "title": "Import result",
+  "contractVersion": "1.0.0",
+  "type": "object",
+  "required": [
+    "source",
+    "profile",
+    "fields"
+  ],
+  "properties": {
+    "source": {
+      "enum": [
+        "pdf",
+        "docx",
+        "text",
+        "linkedin-pdf",
+        "linkedin-csv",
+        "json-resume",
+        "cv-backup"
+      ]
+    },
+    "detectedLocale": {
+      "type": "string"
+    },
+    "profile": {
+      "$ref": "cv.schema.json#/$defs/Profile"
+    },
+    "fields": {
+      "type": "array",
+      "description": "One entry per extracted field path, for the review screen",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "confidence"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "sourceText": {
+            "type": "string"
+          },
+          "sourceSpan": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        }
+      }
+    },
+    "unmapped": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Source text the parser could not place; shown to the user, never dropped silently"
+    },
+    "summary": {
+      "type": "object",
+      "description": "Counts for the 'found 4 jobs, 2 degrees' message",
+      "additionalProperties": {
+        "type": "integer"
+      }
+    },
+    "skippedSections": {
+      "type": "array",
+      "description": "Whole source sections the importer does not map (JSON Resume: volunteer, publications, interests). Data only; the UI formats it with ui.import.skippedSection.",
+      "items": {
+        "type": "object",
+        "required": [
+          "section",
+          "count"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "section": {
+            "type": "string",
+            "enum": [
+              "volunteer",
+              "publications",
+              "interests"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    }
+  }
+}

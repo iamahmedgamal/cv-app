@@ -1,0 +1,13 @@
+[
+{"id":"lvl-native","en":"Native","ar":"اللغة الأم","tags":["language-level","level"],"group":"level","cefr":"C2","source":"author-draft","reviewed":false,"note":"Catalog key level.native. Maps to C2 for filter and sort; the CV shows the label, not the CEFR code.","aliases":{"ar":["لغة أم","إجادة تامة (لغة أم)"]}},
+{"id":"lvl-fluent","en":"Fluent","ar":"طلاقة","tags":["language-level","level"],"group":"level","cefr":"C1","source":"author-draft","reviewed":false,"note":"Catalog key level.fluent. Covers C1 and C2."},
+{"id":"lvl-advanced","en":"Advanced","ar":"متقدم","tags":["language-level","level"],"group":"level","cefr":"B2","source":"author-draft","reviewed":false,"note":"Catalog key level.advanced. Covers B2 and C1."},
+{"id":"lvl-intermediate","en":"Intermediate","ar":"متوسط","tags":["language-level","level"],"group":"level","cefr":"B1","source":"author-draft","reviewed":false,"note":"Catalog key level.intermediate. Covers A2, B1 and B2."},
+{"id":"lvl-basic","en":"Basic","ar":"مبتدئ","tags":["language-level","level"],"group":"level","cefr":"A1","source":"author-draft","reviewed":false,"note":"Catalog key level.basic. Covers A1 and A2."},
+{"id":"lvl-cefr-a1","en":"A1 (beginner)","ar":"A1 (مبتدئ)","tags":["language-level","cefr","latin-name"],"group":"cefr","cefr":"A1","source":"author-draft","reviewed":false,"note":"CEFR band entry for the optional cefr display mode. Shows the code only; the label is the catalog cefr.A1 string."},
+{"id":"lvl-cefr-a2","en":"A2 (elementary)","ar":"A2 (ما قبل المتوسط)","tags":["language-level","cefr","latin-name"],"group":"cefr","cefr":"A2","source":"author-draft","reviewed":false},
+{"id":"lvl-cefr-b1","en":"B1 (intermediate)","ar":"B1 (متوسط)","tags":["language-level","cefr","latin-name"],"group":"cefr","cefr":"B1","source":"author-draft","reviewed":false},
+{"id":"lvl-cefr-b2","en":"B2 (upper intermediate)","ar":"B2 (فوق المتوسط)","tags":["language-level","cefr","latin-name"],"group":"cefr","cefr":"B2","source":"author-draft","reviewed":false},
+{"id":"lvl-cefr-c1","en":"C1 (advanced)","ar":"C1 (متقدم)","tags":["language-level","cefr","latin-name"],"group":"cefr","cefr":"C1","source":"author-draft","reviewed":false},
+{"id":"lvl-cefr-c2","en":"C2 (proficient)","ar":"C2 (إتقان)","tags":["language-level","cefr","latin-name"],"group":"cefr","cefr":"C2","source":"author-draft","reviewed":false}
+]

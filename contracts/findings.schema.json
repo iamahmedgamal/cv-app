@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://local.cv/contracts/findings.schema.json",
+  "title": "Check findings (contracts v1.0.11, lane K)",
+  "description": "Output of the local CV checks. Every finding is localizable by key, points at a path in the CV document, and never contains CV text copied into a message. One explicit exception: params.word of REPEATED_WORD carries the repeated word from the user's own CV, shown back to the same user on the device, never sent anywhere. Extra optional params are machine ids or numbers only (reason, ask, section, phraseId, groupId, reviewed, min, percent); the UI may ignore them. Rules only, no AI. Findings are advice: the user can dismiss any of them and nothing is auto-fixed.",
+  "type": "object",
+  "required": ["schemaVersion", "cvId", "findings", "completeness"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "cvId": { "type": "string" },
+    "completeness": { "type": "object", "required": ["percent", "missing"], "properties": { "percent": { "type": "integer", "minimum": 0, "maximum": 100 }, "missing": { "type": "array", "items": { "type": "string", "description": "field path such as profile.personal.phone" } } } },
+    "keywordGap": { "type": "object", "properties": { "jobHash": { "type": "string" }, "present": { "type": "array", "items": { "type": "string" } }, "missing": { "type": "array", "items": { "type": "string" } } }, "description": "Optional. Only when the user pasted a job text. Plain list, no score. The job text is never stored." },
+    "findings": { "type": "array", "items": { "$ref": "#/$defs/Finding" } }
+  },
+  "$defs": {
+    "Finding": {
+      "type": "object", "required": ["id", "code", "severity", "path", "messageKey"],
+      "properties": {
+        "id": { "type": "string" },
+        "code": { "enum": ["WEAK_OPENING", "NO_METRIC", "TOO_LONG", "TOO_SHORT", "REPEATED_WORD", "FIRST_PERSON", "MISSING_CONTACT", "DATE_GAP", "DATE_ORDER", "SECTION_EMPTY", "PAGE_COUNT", "ATS_RISK", "MIXED_LANGUAGE", "UNREADABLE_TEXT_LAYER"] },
+        "severity": { "enum": ["info", "suggest", "warn"] },
+        "path": { "type": "string", "description": "CV document path of the line, e.g. cvs[0].experience.e1.bullets.b2" },
+        "span": { "type": "array", "items": { "type": "integer" }, "minItems": 2, "maxItems": 2, "description": "optional [start,end) character offsets in the text at path" },
+        "messageKey": { "type": "string", "description": "key in i18n/<locale>.json under check.*" },
+        "params": { "type": "object", "additionalProperties": { "type": ["string", "number", "boolean"] }, "description": "Allowed keys: n, max, min, percent, word (REPEATED_WORD only), reason, ask, section, phraseId, groupId, reviewed. Anything else is invalid." }
+      },
+      "additionalProperties": false
+    }
+  }
+}

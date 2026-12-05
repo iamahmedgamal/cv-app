@@ -1,0 +1,15 @@
+{ "note": "No hidden formula: percent = round(100 * earned / applicable). A rule is applicable unless its field or section is hidden in the CV view. earned = weight when satisfied. Weights sum to 100.",
+  "rules": [
+    {"path": "profile.personal.fullName", "kind": "personal", "field": "fullName", "weight": 10},
+    {"path": "profile.personal.headline", "kind": "personal", "field": "headline", "weight": 6},
+    {"path": "profile.personal.email", "kind": "personal", "field": "email", "weight": 8},
+    {"path": "profile.personal.phone", "kind": "personal", "field": "phone", "weight": 8},
+    {"path": "profile.personal.city", "kind": "personal", "field": "city", "weight": 4},
+    {"path": "profile.summary", "kind": "section", "section": "summary", "weight": 10},
+    {"path": "profile.experience", "kind": "section", "section": "experience", "min": 1, "weight": 16},
+    {"path": "profile.experience.bullets", "kind": "bullets", "section": "experience", "min": 1, "weight": 10},
+    {"path": "profile.education", "kind": "section", "section": "education", "min": 1, "weight": 10},
+    {"path": "profile.skills", "kind": "section", "section": "skills", "min": 3, "weight": 10},
+    {"path": "profile.languages", "kind": "section", "section": "languages", "min": 1, "weight": 4},
+    {"path": "profile.personal.links", "kind": "links", "min": 1, "weight": 4}
+  ] }

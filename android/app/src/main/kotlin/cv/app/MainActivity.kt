@@ -1,0 +1,63 @@
+package cv.app
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.viewModels
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+
+class MainActivity : ComponentActivity() {
+    private val vm: AppViewModel by viewModels()
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // The engine is loaded once here. If the native library cannot load on this device, the app must still open:
+        // every engine call site reads the placeholder as "engine unavailable" and says so, instead of dying at launch.
+        Engines.pdf = try {
+            app.cv.pdf.PdfBootstrap.create(this)
+        } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (t: Throwable) {
+            app.cv.pdf.UnavailablePdfEngine("engine load failed: " + (t.message ?: t.javaClass.simpleName))
+        }
+        val fonts = AppFonts(this)
+        setContent {
+            val lang by vm.uiLang.collectAsState()
+            val theme by vm.theme.collectAsState()
+            AppTheme(vm, fonts, lang, theme) { Root(vm) }
+        }
+    }
+}
+
+@Composable
+fun Root(vm: AppViewModel) {
+    var stack by remember { mutableStateOf(listOf<Screen>(Screen.Home)) }
+    fun go(s: Screen) { stack = stack + s }
+    fun back() { if (stack.size > 1) stack = stack.dropLast(1) }
+    BackHandler(stack.size > 1) { back() }
+    when (val s = stack.last()) {
+        Screen.Home -> HomeScreen(vm, ::go)
+        Screen.Profile -> ProfileHub(vm, ::go, ::back)
+        Screen.ProfilePersonal -> PersonalEditor(vm, ::back)
+        is Screen.ProfileList -> ProfileList(vm, s.key, ::go, ::back)
+        is Screen.ProfileItem -> ItemEditor(vm, s.key, s.id, ::back)
+        is Screen.CvEditor -> CvEditorScreen(vm, s.cvId, ::go, ::back)
+        is Screen.Export -> ExportScreen(vm, s.cvId, ::back)
+        is Screen.Versions -> VersionsScreen(vm, s.cvId, ::back)
+        is Screen.Snapshots -> SnapshotsScreen(vm, s.cvId, ::back)
+        Screen.Trash -> TrashScreen(vm, ::back)
+        Screen.Settings -> SettingsScreen(vm, ::go, ::back)
+        Screen.Privacy -> TextPage("ui.privacy.title", listOf("ui.privacy.p1", "ui.privacy.p2", "ui.privacy.p3", "ui.privacy.p4"), ::back)
+        Screen.About -> TextPage("ui.about.title", listOf("ui.about.p1", "ui.about.p2"), ::back)
+        Screen.Backup -> BackupScreen(vm, ::back)
+        Screen.CoverList -> CoverListScreen(vm, ::go, ::back)
+        is Screen.CoverEdit -> CoverEditScreen(vm, s.id, ::back)
+        Screen.Website -> WebsiteScreen(vm, ::back)
+        is Screen.Ats -> AtsScreen(vm, s.cvId, ::back)
+        Screen.ImportCv -> ImportScreen(vm, ::go, ::back)
+    }
+}

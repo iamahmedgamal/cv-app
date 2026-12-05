@@ -1,0 +1,3 @@
+import fs from 'node:fs'; import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
+const doc = await pdfjs.getDocument({ data: new Uint8Array(fs.readFileSync('/tmp/o4/01-ar-experienced.pdf')), useSystemFonts: false, verbosity: 0 }).promise; const tc = await (await doc.getPage(1)).getTextContent();
+tc.items.forEach((i,k)=>{ if(/2022|2024|يناير|يونيو|–/.test(i.str)||(k>0&&k<60&&Math.abs(i.transform[5]-(tc.items.find(x=>x.str.includes('2022'))||{transform:[0,0,0,0,0,0]}).transform[5])<2)) console.log(k, JSON.stringify(i.str), i.dir, Math.round(i.transform[4]), Math.round(i.transform[5]), Math.round(i.width)) });

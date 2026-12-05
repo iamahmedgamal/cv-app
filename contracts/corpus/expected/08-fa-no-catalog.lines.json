@@ -1,0 +1,12 @@
+{
+ "note": "Tier 2 RTL locale without a catalog: falls back to English labels with missing_catalog warning.",
+ "lines": [
+  "سارا احمدی",
+  "sara@example.com",
+  "+98 912 345 6789",
+  "Summary",
+  "توسعه‌دهنده نرم‌افزار با ۳ سال تجربه",
+  "Skills",
+  "Python"
+ ]
+}

@@ -1,0 +1,15 @@
+{
+  "name": "cv-contracts",
+  "version": "1.0.63",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build-corpus": "node corpus/build-corpus.mjs",
+    "validate": "node reference/validate.mjs",
+    "toggles": "node reference/toggle-matrix.mjs",
+    "check": "node check-tokens.mjs && node corpus/build-corpus.mjs && node reference/validate.mjs && node reference/toggle-matrix.mjs && node check-findings-keys.mjs && node check-ui-keys.mjs && node goldens-manifest.mjs && node check-fonts.mjs && node check-strings.mjs && node check-version.mjs",
+    "tokens": "node check-tokens.mjs",
+    "data": "python3 ../data/validate.py",
+    "findings-schema": "node -e \"JSON.parse(require('fs').readFileSync('findings.schema.json','utf8'));console.log('findings schema parses')\""
+  }
+}

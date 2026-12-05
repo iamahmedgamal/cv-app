@@ -1,0 +1,3 @@
+import fs from 'node:fs'; import { execFileSync } from 'node:child_process'; import { renderPdf } from './engine.mjs';
+const jobs=[['/tmp/adv2/06-ar-multi-page.resolved.json','bandcolour-1','bcar'],['/tmp/adv2/02-en-experienced.resolved.json','band-1','ben'],['/tmp/adv2/06-ar-multi-page.resolved.json','band-1','bar']];
+for (const [f,t,out] of jobs){ const r=JSON.parse(fs.readFileSync(f,'utf8')); r.templateId=t; const o=await renderPdf(r,{fit:'none'}); fs.writeFileSync('/tmp/'+out+'.pdf',o.pdf); execFileSync('pdftoppm',['-png','-r','100','-f','1','-l','1','/tmp/'+out+'.pdf','/tmp/'+out]); console.log(out,'pages',o.pageCount); }

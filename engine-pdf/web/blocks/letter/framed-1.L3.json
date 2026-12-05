@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "fitLevel": 3,
+  "templateId": "framed-1",
+  "templateHash": "44cfd87af537",
+  "page": {
+    "width": "215.9mm",
+    "height": "279.4mm"
+  },
+  "size": {
+    "name": {
+      "ltr": "24pt",
+      "rtl": "23pt"
+    },
+    "role": {
+      "ltr": "10pt",
+      "rtl": "11pt"
+    },
+    "contact": "8.5pt",
+    "sec": {
+      "ltr": "10pt",
+      "rtl": "12.5pt"
+    },
+    "track": "0.085em",
+    "body": "10pt",
+    "lead": {
+      "ltr": "0.756em",
+      "rtl": "0.886em"
+    },
+    "secgap": "12pt",
+    "entrygap": "7pt",
+    "bulletgap": "2.6pt"
+  },
+  "margins": {
+    "top": "12.3mm",
+    "bottom": "13.2mm",
+    "start": "12mm",
+    "end": "12mm"
+  },
+  "rail": {
+    "dropped": true
+  },
+  "accent": "#141414",
+  "inputs": {
+    "footer": false,
+    "dir": "ltr",
+    "fontSizeScale": 1.0
+  }
+}

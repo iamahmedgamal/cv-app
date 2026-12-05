@@ -1,0 +1,3 @@
+{ "note": "Bullet word limits per locale. Default applies to locales not listed.",
+  "bulletWords": { "en": {"min": 3, "max": 30}, "ar": {"min": 3, "max": 26}, "default": {"min": 3, "max": 30} },
+  "gapMonths": 6, "repeatedVerbMin": 3, "shortPageTarget": 2, "mixedLanguageShare": 0.4, "mixedLanguageMinLetters": 25 }

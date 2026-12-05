@@ -1,0 +1,7 @@
+{
+ "note": "Architect ruling (contracts v1.0.11): Used and Handled stay info so service-worker CVs are not nagged. All other weak phrases are suggest. Never warn.",
+ "severity": {
+  "weak-handled": "info",
+  "weak-used": "info"
+ }
+}

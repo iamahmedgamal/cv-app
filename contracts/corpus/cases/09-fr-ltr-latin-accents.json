@@ -1,0 +1,37 @@
+{
+ "schemaVersion": 1,
+ "profile": {
+  "personal": {
+   "fullName": {
+    "fr": "Élodie Lefèvre"
+   },
+   "email": "elodie@example.fr",
+   "city": {
+    "fr": "Lyon"
+   },
+   "country": {
+    "fr": "France"
+   }
+  },
+  "summary": {
+   "fr": "Ingénieure logiciel, spécialisée en données."
+  }
+ },
+ "cvs": [
+  {
+   "id": "cv1",
+   "name": "fr",
+   "locale": "fr",
+   "templateId": "clean-1",
+   "preset": "custom",
+   "sections": [
+    {
+     "id": "summary",
+     "kind": "summary",
+     "visible": true,
+     "order": 0
+    }
+   ]
+  }
+ ]
+}

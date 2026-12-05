@@ -1,0 +1,7 @@
+{
+ "note": "Forms removed from weak-phrase matching (architect ruling): they are first person markers and belong to FIRST_PERSON only. Compared after norm().",
+ "ar": [
+  "قمت بـ"
+ ],
+ "en": []
+}
