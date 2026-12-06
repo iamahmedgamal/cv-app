@@ -39,6 +39,14 @@ the release line uses. The published APK is signed by certificate
 `e4282569a15673d62c570b054c43c4a9bfe0ce099bece926f8d5973615d17684`; a different key breaks
 updates over an installed copy.
 
+A spare 4096-bit RSA key (alias `cvapp`, self-signed, valid 30 years) was generated on 2026-12-06 at
+`~/keys/cv-app-release.jks` on the build box, password in the vault item "cv-app release keystore password
+(app.cvbuilder.local)". **It is not the app's identity**: its SHA-1 is
+`C0:B5:E2:8C:F6:93:06:EF:A4:DC:6E:2F:55:E7:DD:3A:92:AB:26:D4` and its SHA-256 does not match the published
+certificate above, so signing a release with it would break updates over every installed copy. The published
+key, whose SHA-256 is `e4282569a15673d62c570b054c43c4a9bfe0ce099bece926f8d5973615d17684`, is the identity and
+its location is a decision for the owner, not something to regenerate here.
+
 ## Template and fonts
 
 `app/src/main/assets/pdf/template.typ` must match the engine's template byte for byte, and its
