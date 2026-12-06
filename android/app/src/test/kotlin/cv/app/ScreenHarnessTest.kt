@@ -283,9 +283,10 @@ class ScreenHarnessTest {
                 )
                 println("harness: ${f3.absolutePath} (places open)")
             }
-            // The preview is never an entry in the screens list: eleven frame sets shoot that whole list and a sixteenth
-            // entry would change every one of them. It is captured only when a test names it.
-            if ("preview" in only) {
+        }
+        // The preview is never an entry in the screens list: eleven frame sets shoot that whole list and a sixteenth
+        // entry would change every one of them. It is captured only when a test names it.
+        if ("preview" in only) {
                 current = { Box(Modifier.fillMaxSize().padding(12.dp)) { CvPreview(vm.resolved(cvId)) } }
                 rule.waitForIdle()
                 val vp = rule.activity.window.decorView
@@ -296,7 +297,6 @@ class ScreenHarnessTest {
                 println("harness: ${fp.absolutePath} ${bp.width}x${bp.height} ${fp.length()} bytes")
                 assertTrue(fp.length() > 1000, "the preview frame is empty: a failed run left a file that reads as a frame")
             }
-        }
     }
 
     /**
