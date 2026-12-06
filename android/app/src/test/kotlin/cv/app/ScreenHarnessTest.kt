@@ -76,6 +76,14 @@ class ScreenHarnessTest {
      * not evidence: a shot taken at 03:25 showed a defect the source does not produce, and nothing on the image said
      * which classes it came from.
      */
+    private companion object {
+        /** One `git rev-parse` per run, not per frame: the answer cannot change while this JVM runs. */
+        val HEAD: String by lazy {
+            ProcessBuilder("git", "rev-parse", "--short", "HEAD")
+                .redirectErrorStream(true).start().inputStream.bufferedReader().use { it.readText() }.trim()
+        }
+    }
+
     private fun stamped(bmp: Bitmap, label: String): Bitmap {
         val dirty = System.getProperty("buildDirty")
         val build = System.getProperty("buildStamp")
@@ -95,8 +103,7 @@ class ScreenHarnessTest {
         // "Stamped" and "stamped by this build" are different claims. The stamp is compared against the tree the test is
         // running in, so a stamp copied from elsewhere - or a build directory left over from an earlier commit - fails
         // instead of annotating a frame with a commit that did not draw it.
-        val head = ProcessBuilder("git", "rev-parse", "--short", "HEAD")
-            .redirectErrorStream(true).start().inputStream.bufferedReader().use { it.readText() }.trim()
+        val head = HEAD
         if (head.isEmpty() || build != "build=$head") {
             throw IllegalStateException("the stamp names $build but the tree is at ${head.ifEmpty { "an unknown commit (git rev-parse returned nothing)" }}: a frame must name the commit that drew it")
         }
