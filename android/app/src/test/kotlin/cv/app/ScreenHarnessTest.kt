@@ -297,6 +297,21 @@ class ScreenHarnessTest {
                 println("harness: ${fp.absolutePath} ${bp.width}x${bp.height} ${fp.length()} bytes")
                 assertTrue(fp.length() > 1000, "the preview frame is empty: a failed run left a file that reads as a frame")
             }
+        // The artifact assertion. A test that can pass while producing nothing turns "not run" into "green", and nobody
+        // looks again: it is checked here, after every write, outside the loop that decides what gets written.
+        val expected = shoot.map { it.first } + listOfNotNull(
+            if ("preview" in only) "preview" else null,
+            if (capturePlaces) "check-places" else null,
+            if (tag == "-showall") "check-showall" else null,
+        )
+        assertTrue(expected.isNotEmpty(), "this run expected no frames at all: only=$only tag=$tag")
+        for (n in expected) {
+            val f = File(outDir, "$n.png")
+            assertTrue(
+                f.isFile && f.length() > 1000,
+                "expected frame ${f.absolutePath} is missing or empty (${if (f.isFile) f.length() else -1} bytes)",
+            )
+        }
     }
 
     /**
@@ -549,6 +564,21 @@ class ScreenHarnessTest {
 
     @Config(sdk = [33], qualifiers = "w430dp-h1400dp-xhdpi")
     @Test fun cvPreviewAt430Dark() = shootAll("ar", tag = "-preview-w430-dark", only = setOf("preview"), theme = "dark")
+
+    /**
+     * The chrome in both themes at one width: the editor, the check panel, the settings list and the export screen. The
+     * preview page is deliberately not here, because a CV page is paper and the theme must not change it; these four are
+     * the surfaces a dark palette either carries or breaks.
+     */
+    @Config(sdk = [33], qualifiers = "w360dp-h1400dp-xhdpi")
+    @Test fun chromeDark() = shootAll(
+        "ar", tag = "-chrome-dark", only = setOf("editor", "check", "settings", "export"), theme = "dark",
+    )
+
+    @Config(sdk = [33], qualifiers = "w360dp-h1400dp-xhdpi")
+    @Test fun chromeLight() = shootAll(
+        "ar", tag = "-chrome-light", only = setOf("editor", "check", "settings", "export"), theme = "light",
+    )
 
     @Config(sdk = [33], qualifiers = "w280dp-h1400dp-xhdpi")
     @Test fun editorAtSmallestWidthAndLargestFont() = shootAll("ar", tag = "-narrow-fs2", fontScale = 2.0f)
