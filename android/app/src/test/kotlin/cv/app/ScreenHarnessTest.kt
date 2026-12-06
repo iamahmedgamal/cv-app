@@ -484,6 +484,41 @@ class ScreenHarnessTest {
         capturePlaces = true,
     )
 
+    /**
+     * 05's frames: the findings panel at 320dp in both languages on the case with the most findings, and the
+     * single-finding and two-finding cases at displaySmall, where the count line has the least room and the Arabic
+     * singular may wrap. The count each frame was shot from is printed, so the frame and the number travel together.
+     */
+    @Test fun checkFindingsAt320Arabic() {
+        val counts = findingsPerCase(RuntimeEnvironment.getApplication(), onlyLocale = "ar")
+        val pick = counts.maxByOrNull { it.second } ?: error("no Arabic case")
+        println("harness: 320dp ar findings case ${pick.first} with ${pick.second} findings")
+        shootAll("ar", tag = "-arfindings320", case = "corpus/cases/${pick.first}", only = setOf("check"))
+    }
+
+    @Test fun checkFindingsAt320English() {
+        val counts = findingsPerCase(RuntimeEnvironment.getApplication(), onlyLocale = "en")
+        val pick = counts.maxByOrNull { it.second } ?: error("no English case")
+        println("harness: 320dp en findings case ${pick.first} with ${pick.second} findings")
+        shootAll("en", tag = "-enfindings320", case = "corpus/cases/${pick.first}", only = setOf("check"))
+    }
+
+    @Config(sdk = [33], qualifiers = "w320dp-h426dp-xhdpi")
+    @Test fun checkOneFindingAtDisplaySmall() {
+        val counts = findingsPerCase(RuntimeEnvironment.getApplication())
+        val pick = counts.firstOrNull { it.second == 1 } ?: error("no case with exactly one finding: $counts")
+        println("harness: displaySmall one-finding case ${pick.first} with ${pick.second} findings")
+        shootAll("ar", tag = "-arfindings1", case = "corpus/cases/${pick.first}", only = setOf("check"))
+    }
+
+    @Config(sdk = [33], qualifiers = "w320dp-h426dp-xhdpi")
+    @Test fun checkTwoFindingsAtDisplaySmall() {
+        val counts = findingsPerCase(RuntimeEnvironment.getApplication())
+        val pick = counts.firstOrNull { it.second == 2 } ?: error("no case with exactly two findings: $counts")
+        println("harness: displaySmall two-finding case ${pick.first} with ${pick.second} findings")
+        shootAll("ar", tag = "-arfindings2", case = "corpus/cases/${pick.first}", only = setOf("check"))
+    }
+
     @Config(sdk = [33], qualifiers = "w280dp-h1400dp-xhdpi")
     @Test fun editorAtSmallestWidthAndLargestFont() = shootAll("ar", tag = "-narrow-fs2", fontScale = 2.0f)
 
