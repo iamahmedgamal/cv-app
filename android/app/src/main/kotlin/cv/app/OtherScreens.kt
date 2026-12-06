@@ -102,6 +102,12 @@ fun ExportScreen(vm: AppViewModel, cvId: String, back: () -> Unit) {
                 RowTitle(cv.name)
                 val unavailable = Engines.pdf is app.cv.pdf.UnavailablePdfEngine
                 if (unavailable) Muted(env.t("ui.export.engineUnavailable"))
+                // A CV with no section resolves to a name and an email, and the engine drops the empty sections, so the file
+                // that comes out is not a CV. Refuse the export and say what is missing instead of shipping it behind a
+                // machine warning no user ever sees.
+                val noSections = remember(doc) { vm.resolved(cvId).sections.isEmpty() }
+                fun guard(go: () -> Unit) { if (noSections) msg = env.t("ui.export.needsSection") else go() }
+                if (noSections) Muted(env.t("ui.export.needsSection"))
                 UncoveredNote(remember(doc) { Engines.uncovered(vm.resolved(cvId)) })
                 // contracts 1.0.63: the PDF text layer carries the unmarked form (the renderer projects harakat out), so the
                 // export says so whenever this CV carries marks. The model keeps them; only the delivered text layer differs.
@@ -109,8 +115,9 @@ fun ExportScreen(vm: AppViewModel, cvId: String, back: () -> Unit) {
                     vm.resolved(cvId).sections.any { sec -> sec.items.any { it.lines.any { ln -> ln.runs.any { r -> r.text.any { c -> c.code in 0x064B..0x065F || c.code == 0x0670 } } } } }
                 }
                 if (hasMarks) Muted(env.t("ui.export.marks"))
-                PrimaryButton(env.t("ui.export.savePdf"), { if (!unavailable) save.launch(fileName) }, Modifier.fillMaxWidth())
+                PrimaryButton(env.t("ui.export.savePdf"), { guard { if (!unavailable) save.launch(fileName) } }, Modifier.fillMaxWidth(), enabled = !noSections)
                 SecondaryButton(env.t("ui.export.share"), {
+                    if (noSections) { msg = env.t("ui.export.needsSection"); return@SecondaryButton }
                     if (unavailable) { msg = env.t("ui.export.engineUnavailable"); return@SecondaryButton }
                     try {
                         val dir = File(ctx.cacheDir, "share").apply { mkdirs() }
@@ -119,7 +126,7 @@ fun ExportScreen(vm: AppViewModel, cvId: String, back: () -> Unit) {
                         val send = Intent(Intent.ACTION_SEND).apply { type = "application/pdf"; putExtra(Intent.EXTRA_STREAM, uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
                         ctx.startActivity(Intent.createChooser(send, env.t("ui.export.share")))
                     } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (t: Throwable) { msg = env.t("ui.export.failed") }
-                }, Modifier.fillMaxWidth())
+                }, Modifier.fillMaxWidth(), enabled = !noSections)
                 val other = doc.cvs.firstOrNull { it.id != cvId && it.locale != cv.locale }
                 if (other == null) Muted(env.t("ui.export.bothNeedTwo"))
                 SecondaryButton(env.t("ui.export.bothLanguages"), {
@@ -140,17 +147,17 @@ fun ExportScreen(vm: AppViewModel, cvId: String, back: () -> Unit) {
                             ctx.startActivity(Intent.createChooser(send, env.t("ui.export.bothLanguages")))
                         } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (t: Throwable) { msg = env.t("ui.export.failed") }
                     }
-                }, Modifier.fillMaxWidth(), enabled = !unavailable && other != null)
-                SecondaryButton(env.t("ui.export.docx"), { saveDocx.launch("$baseName.docx") }, Modifier.fillMaxWidth())
-                SecondaryButton(env.t("ui.export.markdown"), { saveMd.launch("$baseName.md") }, Modifier.fillMaxWidth())
-                SecondaryButton(env.t("ui.export.jsonResume"), { saveJson.launch("$baseName.json") }, Modifier.fillMaxWidth())
-                SecondaryButton(env.t("ui.export.text"), { saveTxt.launch("$baseName.txt") }, Modifier.fillMaxWidth())
-                SecondaryButton(env.t("ui.export.copyText"), {
+                }, Modifier.fillMaxWidth(), enabled = !noSections && !unavailable && other != null)
+                SecondaryButton(env.t("ui.export.docx"), { guard { saveDocx.launch("$baseName.docx") } }, Modifier.fillMaxWidth(), enabled = !noSections)
+                SecondaryButton(env.t("ui.export.markdown"), { guard { saveMd.launch("$baseName.md") } }, Modifier.fillMaxWidth(), enabled = !noSections)
+                SecondaryButton(env.t("ui.export.jsonResume"), { guard { saveJson.launch("$baseName.json") } }, Modifier.fillMaxWidth(), enabled = !noSections)
+                SecondaryButton(env.t("ui.export.text"), { guard { saveTxt.launch("$baseName.txt") } }, Modifier.fillMaxWidth(), enabled = !noSections)
+                SecondaryButton(env.t("ui.export.copyText"), { guard {
                     val text = AtsView.text(vm.resolved(cvId))
                     (ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
                         .setPrimaryClip(android.content.ClipData.newPlainText(env.t("ui.export.text"), text))
                     msg = env.t("ui.export.copied")
-                } }, Modifier.fillMaxWidth())
+                } }, Modifier.fillMaxWidth(), enabled = !noSections)
                 msg?.let { StatusText(it) }
             } }
         }
