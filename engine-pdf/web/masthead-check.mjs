@@ -42,9 +42,32 @@ for (const c of cases) for (const tpl of ['institutional-1', 'classic-1']) {
   const txt = execFileSync('pdftotext', ['-f', '1', '-l', '1', '/tmp/mh.pdf', '-'], {encoding: 'utf8'}).replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069\s]/g, '');
   const want = c.header.contacts.map(x => x.runs.map(y => y.text).join('').replace(/\s/g, ''));
   const split = want.filter(w => !txt.includes(w));
-  const ok = !overlap && !split.length && (c.contactsOnOneLine === null || contactsOnOne === c.contactsOnOneLine);
+  // --- line-level checks on the masthead rows of page 1 -------------------------------------------------------
+  const AR = /[\u0600-\u06FF]/, LAT = /[A-Za-z]/;
+  // the masthead is everything above the first section heading; a summary line with a Latin term in it is not a header
+  const secT = new Set((base.sections || []).map(sec => strip2((sec.title || {}).text || '').replace(/\s/g, '')));
+  const firstSec = tl.findIndex(l => secT.has(l.replace(/\s/g, '')));
+  const mastLines = tl.map((l, i) => ({l, i})).filter(x => x.l.trim() && (firstSec < 0 || x.i < firstSec));
+  // the rule is visual: in LTR a line must not START with a separator, in RTL (where the line starts at the right edge,
+  // which is the END of the extracted string) it must not END with one
+  const rtlDoc = base.dir === 'rtl';
+  const sepAt = (l, atEnd) => { const t = l.trim(); return atEnd ? /[\u2022\u00b7][\s]*$/.test(t) : /^[\u2022\u00b7]/.test(t); };
+  const leadSep = mastLines.filter(x => sepAt(x.l, rtlDoc));
+  // a contact row legitimately mixes scripts (Arabic city beside a Latin email); the rule is about the name/role lines
+  const contactLine = new Set(c.header.contacts.map(x => strip2(x.runs.map(y => y.text).join('')).replace(/\s/g, '').slice(0, 10))
+    .map(pr => tl.findIndex(l => l.replace(/\s/g, '').includes(pr))).filter(i => i >= 0));
+  const isContactRow = l => /[@\u2022\u00b7]/.test(l) || /\+\d/.test(l) || /linkedin|\.com\//.test(l);
+  const mixed = mastLines.filter(x => !contactLine.has(x.i) && !isContactRow(x.l) && AR.test(x.l) && LAT.test(x.l));
+  const splitItems = c.header.contacts.map(x => {
+    const f = strip2(x.runs.map(y => y.text).join('')).replace(/\s/g, '');
+    const head = f.slice(0, 10), tail = f.slice(-10);
+    const lh = tl.findIndex(l => l.replace(/\s/g, '').includes(head));
+    const lt = tl.findIndex(l => l.replace(/\s/g, '').includes(tail));
+    return {item: f.slice(0, 24), head: lh, tail: lt, split: lh >= 0 && lt >= 0 && lh !== lt};
+  }).filter(x => x.split);
+  const ok = !overlap && !split.length && !leadSep.length && !mixed.length && !splitItems.length && (c.contactsOnOneLine === null || contactsOnOne === c.contactsOnOneLine);
   if (!ok) bad++;
-  console.log((ok ? 'ok   ' : 'FAIL ') + tpl.padEnd(16) + ' | ' + c.name.padEnd(34) + ' | masthead rows ' + ys.length + ' | contacts one line ' + contactsOnOne + ' | overlap ' + overlap + (split.length ? ' | split items: ' + split.length : ''));
+  console.log((ok ? 'ok   ' : 'FAIL ') + tpl.padEnd(16) + ' | ' + c.name.padEnd(34) + ' | masthead rows ' + ys.length + ' | contacts one line ' + contactsOnOne + ' | overlap ' + overlap + (split.length ? ' | missing items: ' + split.length : '') + (leadSep.length ? ' | LINE STARTS WITH SEPARATOR' : '') + (mixed.length ? ' | MIXED-SCRIPT LINE ' + JSON.stringify(mixed.map(x=>x.l.trim().slice(0,40))) : '') + (splitItems.length ? ' | SPLIT TOKEN: ' + splitItems.map(x => x.item).join(',') : ''));
 }
 if (bad) { console.error(bad + ' masthead failures'); process.exit(1); }
-console.log('MASTHEAD OK (8 renders: contact row on one line only when both fit, symmetric grid otherwise, no overlap, no split contact item)');
+console.log('MASTHEAD OK (8 renders: corner only when both fit, no overlap, no line starting with a separator, no mixed-script masthead line, no split contact token)');

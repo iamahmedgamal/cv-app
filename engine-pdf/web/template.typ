@@ -308,9 +308,27 @@
 #text(size: L(P.name), weight: "bold", top-edge: "bounds", fill: if reversed { white } else if colour-look { ink } else { accent })[#runstr(data.header.name)]
 #if "headline" in data.header [
   #v(if side-look { 3pt } else { 0.8 * bl })
-  #text(size: L(P.role), fill: if reversed { white } else { ink })[#runstr(data.header.headline)]
+  // each headline run is its own line: an Arabic role and an English title must never share a line, and a wrap inside
+  // one of them must not pull the other up beside it
+  #data.header.headline.enumerate().map(p => if p.at(0) == 0 { text(size: L(P.role), fill: if reversed { white } else { ink })[#runstr((p.at(1),))] } else { [#linebreak()#text(size: L(P.role), fill: if reversed { white } else { ink })[#runstr((p.at(1),))]] }).join()
 ]
 ]
+// Contact row. Each item is one box, the separator rides inside the item before it so a wrapped row can never start a
+// line with a separator, and an item wider than the row shrinks in half-point steps rather than being broken mid-token.
+#let contact-row(inset-end: 0pt) = context {
+  let avail = page.width - 2 * mx - inset-end - 2mm
+  let items = data.header.contacts.map(c => {
+    let raw = c.runs.map(r => r.text).join()
+    let k = c.runs.at(0).at("kind", default: "")
+    let sz = P.contact
+    while sz > 6pt and measure(text(size: sz)[#raw]).width > avail { sz = sz - 0.5pt }
+    let inner = text(size: sz)[#runstr(c.runs)]
+    if k == "email" { link("mailto:" + raw)[#box(inner)] } else if k == "url" { link(if raw.starts-with("http") { raw } else { "https://" + raw })[#box(inner)] } else { box(inner) }
+  })
+  let sep = text(size: P.contact, fill: c333)[#(if isr { "   \u{2022}   " } else { "   \u{00b7}   " })]
+  let row = items.enumerate().map(p => if p.at(0) < items.len() - 1 { box[#p.at(1)#sep] } else { p.at(1) }).join()
+  block(width: 100%, inset: ((if isr { "left" } else { "right" }): inset-end))[#row]
+}
 #let contacts-line = data.header.contacts.map(c => box(contact(c))).join(text(fill: if tpl == "framed-1" or reversed { white } else { muted })[#(if isr { "\u{200f}   •   \u{200f}" } else { "   ·   " })])
 #let masthead = [
 #masthead-text
@@ -479,9 +497,7 @@
         #place(top + end, photo-box())
         #align(center)[#masthead-text]
         #v(0.7 * bl)
-        #block(width: 100%, inset: ((if isr { "left" } else { "right" }): psize + 10pt))[
-          #text(size: P.contact, fill: c333)[#data.header.contacts.map(c => box[#runstr(c.runs)]).join(text(size: P.contact, fill: c333)[#(if isr { "   \u{2022}   " } else { "   \u{00b7}   " })])]
-        ]
+        #contact-row(inset-end: psize + 10pt)
       ]
     } else {
       // symmetric grid: the name and headline keep the page centre between two equal photo columns, and the contact row
@@ -489,14 +505,14 @@
       block(width: 100%)[
         #grid(columns: (psize, 1fr, psize), column-gutter: 10pt, align: horizon, none, align(center)[#masthead-text], photo-box())
         #v(0.7 * bl)
-        #text(size: P.contact, fill: c333)[#contacts-line]
+        #contact-row()
       ]
     }
   }
 } else {
   [#align(center)[#masthead-text]
    #v(0.7 * bl)
-   #text(size: P.contact, fill: c333)[#contacts-line]]
+   #contact-row()]
 }
 #if tpl == "twotone-1" [
   #block(width: 100%, fill: accent, inset: (x: 6pt, top: calc.max(9pt * pad, 4pt), bottom: calc.max(11pt * pad, 10.5pt)), outset: (x: 6pt), above: 0pt, below: 0pt)[
