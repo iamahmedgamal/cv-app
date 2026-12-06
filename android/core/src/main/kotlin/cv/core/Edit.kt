@@ -1,5 +1,6 @@
 package cv.core
 
+import kotlin.random.Random
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -106,6 +107,19 @@ object Edit {
         return fromObj(withProfile(o, p.with("summary", if (s.isEmpty()) null else s)))
     }
 
+    /**
+     * A CV id that belongs to this install. The old id was the position in this device's own list, so every install
+     * named its first CV "cv1", and two devices that each created a CV offline both named it "cv2". Sync sees one id
+     * on both sides and can keep only one of them, which loses a CV rather than a version. The random tail makes the
+     * id this device's own; the readable prefix stays, so a stored document can still be read by eye.
+     */
+    fun newCvId(existing: Collection<String>): String {
+        while (true) {
+            val id = "cv" + (existing.size + 1) + "-" + Random.nextInt(0x10000, 0x100000).toString(36)
+            if (id !in existing) return id
+        }
+    }
+
     fun newId(prefix: String, existing: Collection<String>): String {
         var n = existing.size + 1
         while ("$prefix$n" in existing) n++
@@ -175,14 +189,14 @@ object Edit {
     }
 
     fun addCv(d: CvDocument, name: String, locale: String, preset: String = "experienced", templateId: String = "clean-1"): Pair<CvDocument, String> {
-        val id = newId("cv", d.cvs.map { it.id })
+        val id = newCvId(d.cvs.map { it.id })
         val cv = CvView(id, name, locale, templateId, preset = preset, sections = defaultSections())
         return d.copy(cvs = d.cvs + cv) to id
     }
 
     fun duplicateCv(d: CvDocument, cvId: String, newName: String): Pair<CvDocument, String> {
         val src = d.cvs.first { it.id == cvId }
-        val id = newId("cv", d.cvs.map { it.id })
+        val id = newCvId(d.cvs.map { it.id })
         return d.copy(cvs = d.cvs + src.copy(id = id, name = newName)) to id
     }
 
