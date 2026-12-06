@@ -37,7 +37,7 @@ class FileCvStore(private val dir: File, private val clock: () -> Long = { Syste
     init {
         if (verFile.exists()) try {
             val list = Codec.json.decodeFromString(ListSerializer(Backup.VersionEntry.serializer()), verFile.readText())
-            log.load(list.map { CvVersion(it.id, it.cvId, it.savedAtMillis, it.cv) })
+            log.load(list.map { CvVersion(it.id, it.cvId, it.savedAtMillis, it.cv, it.reason) })
         } catch (_: Exception) { /* corrupt history is dropped, never the document */ }
     }
 
@@ -107,7 +107,7 @@ class FileCvStore(private val dir: File, private val clock: () -> Long = { Syste
     }
 
     private fun writeVersions() {
-        val entries = log.all().map { Backup.VersionEntry(it.id, it.cvId, it.savedAtMillis, it.cv) }
+        val entries = log.all().map { Backup.VersionEntry(it.id, it.cvId, it.savedAtMillis, it.cv, it.reason) }
         atomicWrite(verFile, Codec.stringify(Codec.json.encodeToJsonElement(ListSerializer(Backup.VersionEntry.serializer()), entries), 1))
     }
 

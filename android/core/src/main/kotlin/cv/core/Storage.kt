@@ -13,7 +13,18 @@ interface CvStore {
     fun restore(cvId: String, versionId: Long): CvDocument?
 }
 
-data class CvVersion(val id: Long, val cvId: String, val savedAtMillis: Long, val cv: CvView)
+data class CvVersion(
+    val id: Long,
+    val cvId: String,
+    val savedAtMillis: Long,
+    val cv: CvView,
+    /**
+     * Why this snapshot exists when it is not an ordinary save. "conflict" means a sync found this copy on the other
+     * device and kept it here instead of overwriting it, so it is a version the person can restore rather than work
+     * that quietly disappeared. Null is an ordinary save.
+     */
+    val reason: String? = null,
+)
 
 /** Keeps at most [MAX_VERSIONS] snapshots per CV, newest first. Identical consecutive snapshots are not duplicated. */
 class VersionLog(private val maxVersions: Int = MAX_VERSIONS) {

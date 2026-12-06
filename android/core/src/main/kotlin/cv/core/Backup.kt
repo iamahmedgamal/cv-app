@@ -9,7 +9,7 @@ object Backup {
     const val VERSION = 1
 
     @Serializable
-    data class VersionEntry(val id: Long, val cvId: String, val savedAtMillis: Long, val cv: CvView)
+    data class VersionEntry(val id: Long, val cvId: String, val savedAtMillis: Long, val cv: CvView, val reason: String? = null)
 
     @Serializable
     data class File(val format: String, val backupVersion: Int, val createdAtMillis: Long, val document: CvDocument, val versions: List<VersionEntry> = emptyList())

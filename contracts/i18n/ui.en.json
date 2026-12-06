@@ -375,6 +375,7 @@
  "ui.tut.title": "Import from LinkedIn",
  "ui.tut.wait.d": "You get an email with a ZIP link, usually within minutes. The link expires, so download it promptly.",
  "ui.tut.wait.h": "Wait for the download email",
+ "ui.versions.conflict": "Kept from an edit made on another device",
  "ui.versions.empty": "No earlier versions yet.",
  "ui.versions.restore": "Restore this version",
  "ui.versions.title": "Earlier versions",

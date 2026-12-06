@@ -375,6 +375,7 @@
  "ui.tut.title": "استيراد من LinkedIn",
  "ui.tut.wait.d": "يصلك بريد برابط ملف ZIP، غالبًا خلال دقائق. الرابط ينتهي، فنزّله بسرعة.",
  "ui.tut.wait.h": "انتظر رسالة التحميل",
+ "ui.versions.conflict": "نسخة محفوظة من تعديل على جهاز آخر",
  "ui.versions.empty": "لا توجد نسخ سابقة بعد.",
  "ui.versions.restore": "استعادة هذه النسخة",
  "ui.versions.title": "النسخ السابقة",

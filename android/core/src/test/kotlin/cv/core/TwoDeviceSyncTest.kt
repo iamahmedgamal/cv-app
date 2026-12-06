@@ -126,6 +126,27 @@ class TwoDeviceSyncTest {
         assertEquals(listOf("b"), tablet.document.cvs.map { it.id }, "and it must not come back on the next tick")
     }
 
+    @Test fun aRealConflictKeepsTheLosingSideAsAVersion() {
+        val remote = emptyRemote()
+        // Both devices last agreed on this CV at 100, then both edited it.
+        var phone = SyncState(doc(cv("a", "phone edit", 200)), base = mapOf("a" to 100L))
+        var tablet = SyncState(doc(cv("a", "tablet edit", 150)), base = mapOf("a" to 100L))
+
+        phone = SyncEngine.tick(phone, remote)
+        tablet = SyncEngine.tick(tablet, remote)
+
+        assertEquals("phone edit", tablet.cv("a")!!.name, "the newer edit wins")
+        val keptOnTablet = tablet.versions.single { it.cvId == "a" && it.reason == "conflict" }
+        assertEquals("tablet edit", keptOnTablet.cv.name, "the losing edit is kept, not dropped")
+
+        // The version travels: the device that won the conflict can restore it too.
+        phone = SyncEngine.tick(phone, remote)
+        assertTrue(
+            phone.versions.any { it.reason == "conflict" && it.cv.name == "tablet edit" },
+            "the kept copy must reach the other device, or it is only recoverable on one of them: ${phone.versions}",
+        )
+    }
+
     @Test fun aDeviceThatIsNotTheOwnerNeverUploads() {
         // Signed out: no owner, nothing may go up.
         assertFalse(SyncOwnership().permitsUpload(null), "a signed-out device must never upload")

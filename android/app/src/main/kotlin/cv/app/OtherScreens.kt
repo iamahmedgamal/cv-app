@@ -200,6 +200,9 @@ fun VersionsScreen(vm: AppViewModel, cvId: String, back: () -> Unit) {
             items(list, key = { it.id }) { v ->
                 SectionCard {
                     RowTitle(stamp(v.savedAtMillis, env.lang, collision))
+                    // A version kept from a sync conflict is not a save the person made on this device; saying so is
+                    // the difference between "a version was kept" and "the app kept something I cannot explain".
+                    if (v.reason == "conflict") Muted(env.t("ui.versions.conflict"))
                     Muted(v.cv.name)
                     SecondaryButton(env.t("ui.versions.restore"), { vm.restoreVersion(cvId, v.id); back() })
                 }

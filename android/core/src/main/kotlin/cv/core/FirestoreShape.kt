@@ -32,6 +32,7 @@ object FirestoreShape {
         "json" to Codec.json.encodeToString(CvView.serializer(), v.cv),
         "savedAtMillis" to v.savedAtMillis,
         "cvId" to v.cvId,
+        "reason" to v.reason,
     )
 
     /** A document that does not decode is skipped rather than thrown: one bad document must not stop a sync. */
@@ -50,6 +51,6 @@ object FirestoreShape {
         val json = doc?.get("json") as? String ?: return null
         val savedAt = (doc["savedAtMillis"] as? Number)?.toLong() ?: return null
         val cv = try { Codec.json.decodeFromString(CvView.serializer(), json) } catch (_: Exception) { return null }
-        return CvVersion(id, cvId, savedAt, cv)
+        return CvVersion(id, cvId, savedAt, cv, doc["reason"] as? String)
     }
 }

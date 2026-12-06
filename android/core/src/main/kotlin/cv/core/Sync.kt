@@ -89,6 +89,8 @@ object Sync {
 
         val kept = mutableListOf<CvView>()
         val tombstones = LinkedHashMap<String, Long>()
+        /** Copies kept because both sides edited the same CV: the losing side, preserved as a version, never dropped. */
+        val conflictVersions = mutableListOf<CvVersion>()
 
         for (id in ids) {
             val l = local.cv(id)
@@ -117,11 +119,20 @@ object Sync {
                         localEdited && !remoteEdited -> { kept += l; actions += SyncAction.PushCv(id) }
                         !localEdited && remoteEdited -> { kept += r; actions += SyncAction.PullCv(id) }
                         !localEdited && !remoteEdited -> kept += l
-                        else -> if (local.changedAt(id) > remote.changedAt(id)) { kept += l; actions += SyncAction.PushCv(id) }
-                        else if (remote.changedAt(id) > local.changedAt(id)) { kept += r; actions += SyncAction.PullCv(id) }
-                        else {
-                            kept += l
-                            if (l != r) actions += SyncAction.PushCv(id) // same time, different content: local wins, once
+                        else -> {
+                            // Both sides changed since the last agreement: a real conflict, not clock skew. The newer
+                            // copy becomes the CV; the other is kept as a version, because a CV is work someone did
+                            // and silently dropping the losing side is the one outcome that makes sync untrustworthy.
+                            val localNewer = local.changedAt(id) >= remote.changedAt(id)
+                            val winner = if (localNewer) l else r
+                            val loser = if (localNewer) r else l
+                            kept += winner
+                            if (winner != loser) {
+                                actions += if (localNewer) SyncAction.PushCv(id) else SyncAction.PullCv(id)
+                                val at = loser.updatedAtMillis ?: 0L
+                                // Negative ids cannot collide with an ordinary save's id, which the log counts up from 1.
+                                conflictVersions += CvVersion(if (at > 0) -at else -1L, id, at, loser, "conflict")
+                            }
                         }
                     }
                 }
@@ -134,8 +145,15 @@ object Sync {
         val allVersions = LinkedHashMap<Pair<String, Long>, CvVersion>()
         localVersions.forEach { (k, v) -> allVersions[k] = v }
         remoteVersions.forEach { (k, v) -> allVersions.putIfAbsent(k, v) }
+        conflictVersions.forEach { v -> allVersions.putIfAbsent(v.cvId to v.id, v) }
         localVersions.forEach { (k, _) -> if (!remoteVersions.containsKey(k)) actions += SyncAction.PushVersion(k.first, k.second) }
         remoteVersions.forEach { (k, _) -> if (!localVersions.containsKey(k)) actions += SyncAction.PullVersion(k.first, k.second) }
+        // A conflict version exists only on this side until it is pushed, so the other device can restore it too.
+        conflictVersions.forEach { v ->
+            if (actions.none { it is SyncAction.PushVersion && it.cvId == v.cvId && it.versionId == v.id }) {
+                actions += SyncAction.PushVersion(v.cvId, v.id)
+            }
+        }
 
         val mergedVersions = allVersions.values
             .groupBy { it.cvId }

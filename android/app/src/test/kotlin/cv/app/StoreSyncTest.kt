@@ -3,6 +3,7 @@ package cv.app
 import cv.core.Codec
 import cv.core.DocumentRemoteStore
 import cv.core.DocumentTransport
+import cv.core.CvDocument
 import cv.core.Edit
 import cv.core.RemoteStore
 import cv.core.SyncEngine
@@ -34,8 +35,10 @@ class StoreSyncTest {
     /** One sync tick as the app will run it: read the device, merge with the remote, write the result back. */
     private fun sync(store: FileCvStore, remote: RemoteStore) {
         val meta = store.syncMeta()
+        // An empty store is an empty document, not a document with one placeholder CV: a placeholder would look like
+        // a local edit of whatever CV the account already holds, and would be kept as a conflict version of nothing.
         val state = SyncState(
-            document = store.load() ?: Edit.emptyDocument("ar", "empty"),
+            document = store.load() ?: CvDocument(1, Edit.emptyDocument("ar", "empty").profile, emptyList()),
             versions = store.allVersions(),
             profileChangedAt = meta.profileChangedAt,
             deletedAt = meta.deletedAt,
@@ -100,6 +103,52 @@ class StoreSyncTest {
         // And the phone sees it on its next tick instead of overwriting it with its older copy.
         sync(phone, remote)
         assertEquals("edited on the tablet", nameOf(phone, cvId))
+    }
+
+    @Test fun aConflictKeepsTheLosingEditAsAVersionTheUserCanRestore() {
+        val transport = MapTransport()
+        val remote = DocumentRemoteStore("uid-one", transport)
+        var phoneClock = 2_000_000_000L
+        var tabletClock = 2_000_000_000L
+        val phone = FileCvStore(dir("phone-conflict")) { phoneClock }
+        val tablet = FileCvStore(dir("tablet-conflict")) { tabletClock }
+
+        // Both devices start from the same synced CV.
+        val created = Edit.emptyDocument("ar", "shared CV")
+        phone.save(created, null)
+        sync(phone, remote)
+        sync(tablet, remote)
+        val cvId = created.cvs.single().id
+
+        // Both edit it before either syncs again: a real conflict, not clock skew.
+        fun rename(store: FileCvStore, name: String) {
+            val d = store.load()!!
+            store.save(d.copy(cvs = d.cvs.map { if (it.id == cvId) it.copy(name = name) else it }), null)
+        }
+        phoneClock += 1_000L
+        rename(phone, "edited on the phone")
+        tabletClock += 2_000L
+        rename(tablet, "edited on the tablet")
+
+        sync(phone, remote)
+        sync(tablet, remote)
+        sync(phone, remote)
+
+        // The newer edit is the CV on both devices...
+        assertEquals("edited on the tablet", nameOf(phone, cvId))
+        assertEquals("edited on the tablet", nameOf(tablet, cvId))
+
+        // ...and the edit that lost is a version on both, labelled as a conflict, not silently gone.
+        for ((device, store) in listOf("phone" to phone, "tablet" to tablet)) {
+            val kept = store.versions(cvId).singleOrNull { it.reason == "conflict" }
+            assertNotNull(kept, "no conflict version on the $device: ${store.versions(cvId)}")
+            assertEquals("edited on the phone", kept.cv.name, "the $device kept the wrong side")
+        }
+
+        // And it is recoverable: restoring it puts that edit back as the CV.
+        val keptOnPhone = phone.versions(cvId).single { it.reason == "conflict" }
+        phone.restore(cvId, keptOnPhone.id)
+        assertEquals("edited on the phone", nameOf(phone, cvId))
     }
 
     @Test fun aSettledDeviceStopsWritingAfterTheFirstTick() {
