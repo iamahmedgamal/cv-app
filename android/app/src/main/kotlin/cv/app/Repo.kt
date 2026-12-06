@@ -10,6 +10,7 @@ import cv.core.CvDocument
 import cv.core.CvStore
 import cv.core.CvVersion
 import cv.core.Sync
+import cv.core.SyncState
 import cv.core.SyncMeta
 import cv.core.SyncMetaCodec
 import cv.core.VersionLog
@@ -57,6 +58,22 @@ class FileCvStore(private val dir: File, private val clock: () -> Long = { Syste
     }
 
     private fun writeMeta(m: SyncMeta) = atomicWrite(metaFile, SyncMetaCodec.encode(m))
+
+    /** The merge writes back what both sides now agree on, so the next tick can tell an edit from a stale copy. */
+    fun replaceSyncMeta(m: SyncMeta) = writeMeta(m)
+
+    /**
+     * Apply a merge result exactly as the merge decided it. [save] stamps every CV whose content changed, which is
+     * right for a user edit and wrong here: a copy pulled from another device would come back as a local edit with
+     * this device's clock, and the next tick would push it straight back. This writes the merged document with the
+     * timestamps it arrived with, plus the versions and the base the merge produced.
+     */
+    fun applyMerged(merged: SyncState) {
+        atomicWrite(docFile, Codec.encodeDocument(merged.document))
+        lastDoc = merged.document
+        replaceVersions(merged.versions)
+        replaceSyncMeta(SyncMeta(merged.profileChangedAt, merged.deletedAt, merged.base))
+    }
 
     override fun save(doc: CvDocument, changedCvId: String?) {
         val now = clock()

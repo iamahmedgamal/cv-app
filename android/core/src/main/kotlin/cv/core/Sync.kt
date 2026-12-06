@@ -21,6 +21,13 @@ data class SyncState(
     val profileChangedAt: Long = 0L,
     /** cvId -> when it was deleted here. A tombstone, so a deletion is never mistaken for an absence. */
     val deletedAt: Map<String, Long> = emptyMap(),
+    /**
+     * cvId -> the change time this device last agreed with the remote on. It is what makes a merge survive clock skew:
+     * a device whose clock is behind still knows its copy changed since the last sync, and the remote copy did not, so
+     * its edit is pushed even though its timestamp is lower. Empty means "never synced here", and then the timestamp
+     * decides, exactly as before.
+     */
+    val base: Map<String, Long> = emptyMap(),
 ) {
     fun cv(id: String): CvView? = document.cvs.firstOrNull { it.id == id }
     fun changedAt(id: String): Long = cv(id)?.updatedAtMillis ?: 0L
@@ -101,11 +108,21 @@ object Sync {
                 l != null && r == null -> { kept += l; actions += SyncAction.PushCv(id) }
                 l == null && r != null -> { kept += r; actions += SyncAction.PullCv(id) }
                 l != null && r != null -> {
-                    if (local.changedAt(id) > remote.changedAt(id)) { kept += l; actions += SyncAction.PushCv(id) }
-                    else if (remote.changedAt(id) > local.changedAt(id)) { kept += r; actions += SyncAction.PullCv(id) }
-                    else {
-                        kept += l
-                        if (l != r) actions += SyncAction.PushCv(id) // same time, different content: local wins, once
+                    // What changed since this device last agreed with the remote, rather than which timestamp is
+                    // larger: two phones whose clocks disagree by minutes would otherwise let a stale copy win.
+                    val baseAt = local.base[id]
+                    val localEdited = baseAt == null || local.changedAt(id) != baseAt
+                    val remoteEdited = baseAt == null || remote.changedAt(id) != baseAt
+                    when {
+                        localEdited && !remoteEdited -> { kept += l; actions += SyncAction.PushCv(id) }
+                        !localEdited && remoteEdited -> { kept += r; actions += SyncAction.PullCv(id) }
+                        !localEdited && !remoteEdited -> kept += l
+                        else -> if (local.changedAt(id) > remote.changedAt(id)) { kept += l; actions += SyncAction.PushCv(id) }
+                        else if (remote.changedAt(id) > local.changedAt(id)) { kept += r; actions += SyncAction.PullCv(id) }
+                        else {
+                            kept += l
+                            if (l != r) actions += SyncAction.PushCv(id) // same time, different content: local wins, once
+                        }
                     }
                 }
             }
@@ -139,6 +156,8 @@ object Sync {
             versions = mergedVersions,
             profileChangedAt = maxOf(local.profileChangedAt, remote.profileChangedAt),
             deletedAt = tombstones,
+            // After this merge both sides agree on these copies, so this is what the next tick measures change against.
+            base = kept.associate { it.id to (it.updatedAtMillis ?: 0L) },
         )
         return SyncPlan(merged, actions)
     }
@@ -150,7 +169,12 @@ object Sync {
  * never has to carry fields it does not understand.
  */
 @Serializable
-data class SyncMeta(val profileChangedAt: Long = 0L, val deletedAt: Map<String, Long> = emptyMap())
+data class SyncMeta(
+    val profileChangedAt: Long = 0L,
+    val deletedAt: Map<String, Long> = emptyMap(),
+    /** cvId -> the change time this device last agreed with the remote on; see [SyncState.base]. */
+    val base: Map<String, Long> = emptyMap(),
+)
 
 object SyncMetaCodec {
     fun encode(m: SyncMeta): String = Codec.stringify(Codec.json.encodeToJsonElement(SyncMeta.serializer(), m), 1)
