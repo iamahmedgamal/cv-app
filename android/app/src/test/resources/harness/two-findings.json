@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "profile": {
+    "personal": {
+      "fullName": { "ar": "سارة علي" },
+      "email": "sara@example.com"
+    },
+    "summary": {
+      "ar": "أنا مهندسة برمجيات أعمل على تطبيقات الأندرويد منذ خمس سنوات."
+    }
+  },
+  "cvs": [
+    {
+      "id": "cv1",
+      "name": "two",
+      "locale": "ar",
+      "templateId": "clean-1",
+      "preset": "custom",
+      "sections": [
+        { "id": "summary", "kind": "summary", "visible": true, "order": 0 },
+        { "id": "experience", "kind": "experience", "visible": true, "order": 1 }
+      ]
+    }
+  ]
+}

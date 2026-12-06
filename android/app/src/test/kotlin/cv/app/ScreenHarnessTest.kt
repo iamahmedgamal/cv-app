@@ -643,6 +643,32 @@ class ScreenHarnessTest {
      * the minimal case plus a first-person summary: the empty experience section and the first-person sentence are the
      * two problems, and displaySmall is where the count line has the least room.
      */
+    private fun twoFindingsDoc(): cv.core.CvDocument {
+        val url = javaClass.classLoader!!.getResource("harness/two-findings.json")
+            ?: error("harness/two-findings.json is missing from the test resources")
+        return Codec.parseDocument(url.readText())
+    }
+
+    /** The findings count for a document the harness owns, so the frame's count line is asserted, not assumed. */
+    private fun findingsFor(doc: cv.core.CvDocument): Int {
+        val app = RuntimeEnvironment.getApplication()
+        val assist = cv.core.assist.Assist(cv.core.assist.AssistData { n ->
+            app.assets.open("assist/$n").bufferedReader(Charsets.UTF_8).use { it.readText() }
+        })
+        val json = cv.core.Codec.json.encodeToJsonElement(cv.core.CvDocument.serializer(), doc)
+            as kotlinx.serialization.json.JsonObject
+        return assist.runChecks(json, doc.cvs.first().id, 2, null).findings.size
+    }
+
+    @Config(sdk = [33], qualifiers = "w320dp-h426dp-xhdpi")
+    @Test fun checkTwoFindingsAtDisplaySmall() {
+        val doc = twoFindingsDoc()
+        val n = findingsFor(doc)
+        check(n == 2) { "the two-finding fixture produced $n findings, not 2: the frame would show a count it does not have" }
+        println("harness: displaySmall two-finding fixture with $n findings")
+        shootAll("ar", tag = "-arfindings2", doc = doc, only = setOf("check"))
+    }
+
 
     /**
      * The Compose preview at two widths in both themes. This is the preview composable, not the block's render: the
