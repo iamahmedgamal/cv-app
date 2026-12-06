@@ -313,21 +313,57 @@
   #data.header.headline.enumerate().map(p => if p.at(0) == 0 { text(size: L(P.role), fill: if reversed { white } else { ink })[#runstr((p.at(1),))] } else { [#linebreak()#text(size: L(P.role), fill: if reversed { white } else { ink })[#runstr((p.at(1),))]] }).join()
 ]
 ]
-// Contact row. Each item is one box, the separator rides inside the item before it so a wrapped row can never start a
-// line with a separator, and an item wider than the row shrinks in half-point steps rather than being broken mid-token.
+// Contact row. Measured, not assumed: every item is measured at its real width. A row that fits on one line is set with
+// separators between the items; a row that does not fit is set with plain gaps and no separator glyphs at all, so no line
+// can begin or end with one. An item wider than the row is never shrunk below the contact size and never broken inside a
+// segment: a URL may break after a slash, and an item whose segments still do not fit is dropped rather than half-shown.
 #let contact-row(inset-end: 0pt) = context {
-  let avail = page.width - 2 * mx - inset-end - 2mm
-  let items = data.header.contacts.map(c => {
+  let avail = page.width - 2 * mx - inset-end
+  let sepw = measure(text(size: P.contact)[#(if isr { "   \u{2022}   " } else { "   \u{00b7}   " })]).width
+  let mk(c, body) = {
     let raw = c.runs.map(r => r.text).join()
     let k = c.runs.at(0).at("kind", default: "")
-    let sz = P.contact
-    while sz > 6pt and measure(text(size: sz)[#raw]).width > avail { sz = sz - 0.5pt }
-    let inner = text(size: sz)[#runstr(c.runs)]
-    if k == "email" { link("mailto:" + raw)[#box(inner)] } else if k == "url" { link(if raw.starts-with("http") { raw } else { "https://" + raw })[#box(inner)] } else { box(inner) }
-  })
+    if k == "email" { link("mailto:" + raw)[#box(body)] } else if k == "url" { link(if raw.starts-with("http") { raw } else { "https://" + raw })[#box(body)] } else { box(body) }
+  }
+  let cells = ()
+  for c in data.header.contacts {
+    let raw = c.runs.map(r => r.text).join()
+    // measure the content that will actually be rendered (the boxed, isolated run string), not the raw text: measuring
+    // the raw string under-reports and the box then breaks inside the token
+    // measure the boxed text itself: measure() on a link reports no usable width, which is how a token that does not
+    // fit kept being treated as fitting
+    let inner = box(text(size: P.contact)[#runstr(c.runs)])
+    let w = measure(inner).width
+    let body = mk(c, inner)
+    if w <= avail {
+      cells.push((kind: "inline", w: w, body: body))
+    } else if raw.contains("/") {
+      let segs = raw.split("/")
+      let pieces = ()
+      let acc = ""
+      for (i, sg) in segs.enumerate() {
+        acc = acc + sg
+        if i < segs.len() - 1 { pieces.push(acc + "/"); acc = "" } else if acc != "" { pieces.push(acc) }
+      }
+      if pieces.len() > 1 and pieces.all(x => measure(box(text(size: P.contact)[#x])).width <= avail) {
+        // one block per piece: a linebreak inside a link/box does not break anything, so the pieces are separate blocks
+        cells.push((kind: "block", w: avail, body: pieces.map(x => mk(c, box(text(size: P.contact)[#x])))))
+      }
+    }
+  }
+  let inline = cells.filter(c => c.kind == "inline")
+  let blocks = cells.filter(c => c.kind == "block")
+  let inlineTotal = inline.fold(0pt, (a, c) => a + c.w) + (if inline.len() > 1 { (inline.len() - 1) * sepw } else { 0pt })
   let sep = text(size: P.contact, fill: c333)[#(if isr { "   \u{2022}   " } else { "   \u{00b7}   " })]
-  let row = items.enumerate().map(p => if p.at(0) < items.len() - 1 { box[#p.at(1)#sep] } else { p.at(1) }).join()
-  block(width: 100%, inset: ((if isr { "left" } else { "right" }): inset-end))[#row]
+  let row = if inlineTotal <= avail {
+    inline.enumerate().map(p => if p.at(0) < inline.len() - 1 { [#p.at(1).body#sep] } else { p.at(1).body }).join()
+  } else {
+    inline.map(c => c.body).join(h(7pt))
+  }
+  block(width: 100%, inset: ((if isr { "left" } else { "right" }): inset-end))[
+    #row
+    #if blocks.len() > 0 [ #linebreak() #blocks.map(c => c.body.map(b => block(width: 100%)[#b]).join()).join() ]
+  ]
 }
 #let contacts-line = data.header.contacts.map(c => box(contact(c))).join(text(fill: if tpl == "framed-1" or reversed { white } else { muted })[#(if isr { "\u{200f}   •   \u{200f}" } else { "   ·   " })])
 #let masthead = [

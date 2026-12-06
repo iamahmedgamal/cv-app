@@ -7,12 +7,14 @@ import {execFileSync} from 'node:child_process';
 import {renderPdf} from './engine.mjs';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 const base = JSON.parse(fs.readFileSync(new URL('./cases/01-ar-experienced.resolved.json', import.meta.url)));
+const h01 = JSON.parse(fs.readFileSync(new URL('./cases/H01-ar-very-long-names.resolved.json', import.meta.url)));
 const shortContacts = base.header.contacts.slice(0, 2);
 const longEmail = {runs: [{text: 'a.very.long.email.address.with.many.parts.test.user.2026@subdomain.example-company.co.uk', dir: 'ltr', kind: 'email', isolate: true}]};
 const cases = [
   {name: 'one-line name, contact row too wide', header: {...base.header, contacts: [longEmail, ...shortContacts]}, contactsOnOneLine: false},
   {name: 'two-line name, short contacts', header: {...base.header, name: [{text: 'أحمد جمال عبدالحميد السمان محمد إبراهيم عبدالرحمن الشافعي الحسيني', dir: 'rtl', kind: 'name'}], contacts: shortContacts}, contactsOnOneLine: null},
   {name: 'short name, short contacts', header: {...base.header, contacts: shortContacts}, contactsOnOneLine: true},
+  {name: 'real long-name case (H01)', header: h01.header, contactsOnOneLine: null},
   {name: 'over-wide URL contact', header: {...base.header, contacts: [{runs: [{text: 'linkedin.com/in/ahmed-gamal-abdelhamid-elsamman-mohamed-ibrahim-key-account-manager-cairo-egypt-2026', dir: 'ltr', kind: 'url', isolate: true}]}, ...shortContacts]}, contactsOnOneLine: null},
 ];
 let bad = 0;
@@ -48,11 +50,10 @@ for (const c of cases) for (const tpl of ['institutional-1', 'classic-1']) {
   const secT = new Set((base.sections || []).map(sec => strip2((sec.title || {}).text || '').replace(/\s/g, '')));
   const firstSec = tl.findIndex(l => secT.has(l.replace(/\s/g, '')));
   const mastLines = tl.map((l, i) => ({l, i})).filter(x => x.l.trim() && (firstSec < 0 || x.i < firstSec));
-  // the rule is visual: in LTR a line must not START with a separator, in RTL (where the line starts at the right edge,
-  // which is the END of the extracted string) it must not END with one
-  const rtlDoc = base.dir === 'rtl';
-  const sepAt = (l, atEnd) => { const t = l.trim(); return atEnd ? /[\u2022\u00b7][\s]*$/.test(t) : /^[\u2022\u00b7]/.test(t); };
-  const leadSep = mastLines.filter(x => sepAt(x.l, rtlDoc));
+  // blunt visual rule, no reasoning about logical order: no masthead line may begin or end with a separator
+  const SEP = /[\u2022\u00b7]/;
+  const sepAt = l => { const t = l.trim(); return SEP.test(t[0] || '') || SEP.test(t[t.length - 1] || ''); };
+  const leadSep = mastLines.filter(x => sepAt(x.l));
   // a contact row legitimately mixes scripts (Arabic city beside a Latin email); the rule is about the name/role lines
   const contactLine = new Set(c.header.contacts.map(x => strip2(x.runs.map(y => y.text).join('')).replace(/\s/g, '').slice(0, 10))
     .map(pr => tl.findIndex(l => l.replace(/\s/g, '').includes(pr))).filter(i => i >= 0));
@@ -63,7 +64,8 @@ for (const c of cases) for (const tpl of ['institutional-1', 'classic-1']) {
     const head = f.slice(0, 10), tail = f.slice(-10);
     const lh = tl.findIndex(l => l.replace(/\s/g, '').includes(head));
     const lt = tl.findIndex(l => l.replace(/\s/g, '').includes(tail));
-    return {item: f.slice(0, 24), head: lh, tail: lt, split: lh >= 0 && lt >= 0 && lh !== lt};
+    // a tail that is on no line at all is a split too: the token ran past the line and continued in pieces
+    return {item: f.slice(0, 24), head: lh, tail: lt, split: lh >= 0 && (lt < 0 || lh !== lt)};
   }).filter(x => x.split);
   const ok = !overlap && !split.length && !leadSep.length && !mixed.length && !splitItems.length && (c.contactsOnOneLine === null || contactsOnOne === c.contactsOnOneLine);
   if (!ok) bad++;
