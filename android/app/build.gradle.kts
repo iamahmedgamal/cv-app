@@ -69,6 +69,7 @@ tasks.withType<Test>().configureEach {
     (project.findProperty("nativeSoDir") as String?)?.let { systemProperty("java.library.path", it) }
     (project.findProperty("contractsDir") as String?)?.let { systemProperty("contractsDir", it) }
     (project.findProperty("importFixturesDir") as String?)?.let { systemProperty("importFixturesDir", it) }
+    (project.findProperty("buildStamp") as String?)?.let { systemProperty("buildStamp", it) }
 
     // Suites that need a tree or a binary which is not in this repository. They read a property in a field initialiser
     // or load libcvtypst through JNI, so without the property they throw inside the test and the run reads as a

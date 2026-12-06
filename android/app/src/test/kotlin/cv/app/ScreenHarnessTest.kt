@@ -67,6 +67,27 @@ class ScreenHarnessTest {
             PdfResult(ByteArray(64), pages, level, pages <= opts.target, pages)
     }
 
+    /**
+     * Every frame carries the build it was shot from, drawn into the image. A frame that cannot be tied to a build is
+     * not evidence: a shot taken at 03:25 showed a defect the source does not produce, and nothing on the image said
+     * which classes it came from.
+     */
+    private fun stamped(bmp: Bitmap, label: String): Bitmap {
+        val build = System.getProperty("buildStamp") ?: "build=UNSTAMPED"
+        val paint = android.graphics.Paint().apply {
+            isAntiAlias = true
+            color = android.graphics.Color.rgb(160, 0, 0)
+            textSize = 24f
+            typeface = android.graphics.Typeface.MONOSPACE
+        }
+        val text = "$build | $label"
+        val canvas = Canvas(bmp)
+        canvas.drawRect(0f, 0f, paint.measureText(text) + 16f, 34f,
+            android.graphics.Paint().apply { color = android.graphics.Color.argb(235, 255, 255, 255) })
+        canvas.drawText(text, 8f, 26f, paint)
+        return bmp
+    }
+
     private fun shootAll(
         lang: String,
         tag: String = "",
@@ -177,7 +198,7 @@ class ScreenHarnessTest {
             val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
             view.draw(Canvas(bmp))
             val f = File(outDir, "$name.png")
-            f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            f.outputStream().use { stamped(bmp, "$lang$tag/$name.png").compress(Bitmap.CompressFormat.PNG, 100, it) }
             println("harness: ${f.absolutePath} ${bmp.width}x${bmp.height} ${f.length()} bytes")
             assertTrue(f.length() > 1000, "png written for $name")
             if (name == "check" && tag == "-showall") {
@@ -190,7 +211,7 @@ class ScreenHarnessTest {
                 val b4 = Bitmap.createBitmap(v4.width, v4.height, Bitmap.Config.ARGB_8888)
                 v4.draw(Canvas(b4))
                 val f4 = File(outDir, "check-showall.png")
-                f4.outputStream().use { b4.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                f4.outputStream().use { stamped(b4, "$lang$tag/check-showall.png").compress(Bitmap.CompressFormat.PNG, 100, it) }
                 println("harness: ${f4.absolutePath} (Show all on screen)")
             }
             // A frame that does not contain the control is no evidence about the control. The earlier attempt at this
@@ -202,6 +223,7 @@ class ScreenHarnessTest {
                     val v = rule.activity.window.decorView
                     val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
                     v.draw(Canvas(b))
+                    stamped(b, "$lang$tag/check-places.png")
                     val bos = java.io.ByteArrayOutputStream()
                     b.compress(Bitmap.CompressFormat.PNG, 100, bos)
                     return bos.toByteArray()
@@ -415,6 +437,31 @@ class ScreenHarnessTest {
      * together they are where a label, its strike and its switch share about 230dp, and it is the combination nobody
      * shoots. The device is narrowed for this test only - the rest of the harness stays at 320dp.
      */
+    /**
+         * The places frames for 09, on a document with an entry deleted from the middle. Neither existing places fixture
+     * can show that: the show-all document carries two experience entries and no deletion, and no corpus case deletes
+     * one, so a places control that still lines up after something in the middle is gone had never been shot. The
+     * fixture experience ids run e1, e3 because e2 was deleted, so the labels must follow the ids that remain and not
+     * the positions they used to hold. One language per test: the compose rule allows one setContent per test.
+     */
+    private fun middleDeletionDoc(): cv.core.CvDocument {
+        val url = javaClass.classLoader!!.getResource("harness/places-after-middle-deletion.json")
+            ?: error("harness/places-after-middle-deletion.json is missing from the test resources")
+        return Codec.parseDocument(url.readText())
+    }
+
+    @Test fun checkPlacesAfterMiddleDeletionEnglish() = shootAll(
+        "en", tag = "-enplaces-del", doc = middleDeletionDoc(),
+        jobText = "Backend engineer, Kotlin, PostgreSQL, Kubernetes, Terraform, observability and on-call rotation.",
+        capturePlaces = true,
+    )
+
+    @Test fun checkPlacesAfterMiddleDeletionArabic() = shootAll(
+        "ar", tag = "-arplaces-del", doc = middleDeletionDoc(),
+        jobText = "\u0645\u0647\u0646\u062f\u0633 \u0628\u0627\u0643 \u0627\u0646\u062f\u060c Kotlin\u060c PostgreSQL\u060c Kubernetes\u060c Terraform\u060c \u0645\u0631\u0627\u0642\u0628\u0629 \u0627\u0644\u0623\u0646\u0638\u0645\u0629 \u0648\u0627\u0644\u0645\u0646\u0627\u0648\u0628\u0627\u062a.",
+        capturePlaces = true,
+    )
+
     @Config(sdk = [33], qualifiers = "w280dp-h1400dp-xhdpi")
     @Test fun editorAtSmallestWidthAndLargestFont() = shootAll("ar", tag = "-narrow-fs2", fontScale = 2.0f)
 
