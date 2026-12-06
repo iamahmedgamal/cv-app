@@ -226,7 +226,6 @@ fun SettingsScreen(vm: AppViewModel, go: (Screen) -> Unit, back: () -> Unit) {
             item { SectionCard {
                 ClickRow({ go(Screen.Trash) }) { RowTitle(env.t("ui.trash.title"), Modifier.weight(1f)); Chevron() }
                 Hairline()
-                ClickRow({ go(Screen.Account) }) { RowTitle(env.t("ui.account.title"), Modifier.weight(1f)); Chevron() }
                 ClickRow({ go(Screen.Backup) }) { RowTitle(env.t("ui.backup.title"), Modifier.weight(1f)); Chevron() }
                 Hairline()
                 ClickRow({ go(Screen.Privacy) }) { RowTitle(env.t("ui.privacy.title"), Modifier.weight(1f)); Chevron() }

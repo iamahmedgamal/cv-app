@@ -32,8 +32,12 @@ class MainActivity : ComponentActivity() {
         } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (t: Throwable) {
             app.cv.pdf.UnavailablePdfEngine("engine load failed: " + (t.message ?: t.javaClass.simpleName))
         }
-        val accountController = GoogleAccountController(this) { accountResult.launch(it) }
-        accounts = accountController
+        // Account entry remains unavailable until local guest/account storage is isolated.
+        val accountController: AccountController = object : AccountController {
+            override fun state() = cv.core.AccountState.SignedOut
+            override fun signIn() {}
+            override fun signOut() {}
+        }
         val fonts = AppFonts(this)
         setContent {
             val lang by vm.uiLang.collectAsState()
