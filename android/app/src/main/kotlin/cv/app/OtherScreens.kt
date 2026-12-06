@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -197,9 +198,14 @@ fun VersionsScreen(vm: AppViewModel, cvId: String, back: () -> Unit) {
         ListPage(pad) {
             item { Muted(env.t("ui.versions.hint")) }
             if (list.isEmpty()) item { Muted(env.t("ui.versions.empty")) }
-            items(list, key = { it.id }) { v ->
+            itemsIndexed(list, key = { _, v -> v.id }) { index, v ->
                 SectionCard {
                     RowTitle(stamp(v.savedAtMillis, env.lang, collision))
+                    // Where this card sits in the list, counted from the newest. Two versions can print the same time
+                    // to the second and the same CV name, so the position is the one thing that always tells them
+                    // apart before the person presses Restore. The total is the number of cards actually held, not
+                    // the ten-version budget: with conflict copies kept, a CV can hold more than ten.
+                    Muted(env.t("ui.versions.ordinal", "i" to (index + 1), "n" to list.size))
                     // A version kept from a sync conflict is not a save the person made on this device; saying so is
                     // the difference between "a version was kept" and "the app kept something I cannot explain".
                     if (v.reason == "conflict") Muted(env.t("ui.versions.conflict"))

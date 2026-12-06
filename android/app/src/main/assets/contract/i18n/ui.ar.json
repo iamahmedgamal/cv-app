@@ -379,6 +379,7 @@
  "ui.versions.empty": "لا توجد نسخ سابقة بعد.",
  "ui.versions.hint": "نحتفظ بآخر {n} نسخ من هذه السيرة على هاتفك، وحتى {k} نسخ إضافية محفوظة من تعديلات أُجريت على جهاز آخر.",
  "ui.versions.restore": "استعادة هذه النسخة",
+ "ui.versions.ordinal": "نسخة {i} من {n}",
  "ui.versions.title": "النسخ السابقة",
  "ui.warnings.empty_section_dropped": "قسم فارغ أُسقط",
  "ui.warnings.min_content": "محتوى أساسي ناقص",

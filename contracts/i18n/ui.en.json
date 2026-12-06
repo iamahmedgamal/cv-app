@@ -379,6 +379,7 @@
  "ui.versions.empty": "No earlier versions yet.",
  "ui.versions.hint": "The last {n} versions of this CV are kept on this phone, and up to {k} more kept from edits made on another device.",
  "ui.versions.restore": "Restore this version",
+ "ui.versions.ordinal": "Version {i} of {n}",
  "ui.versions.title": "Earlier versions",
  "ui.warnings.empty_section_dropped": "Empty section dropped",
  "ui.warnings.min_content": "Essential content missing",
