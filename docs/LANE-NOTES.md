@@ -59,3 +59,43 @@ commit the tree is on, with `buildDirty=0` and a clean `git status --porcelain -
 
 The full sha fails, and so does a bare sha. A one-minute gradle slice that times out is not a failed build: the next
 invocation resumes from the tasks already done, so a first build takes several slices rather than one long one.
+
+## The app suite does not fit in one slice, and what that cost (2026-12-06)
+
+`:app:testDebugUnitTest` cannot complete inside a ~110-second execution slice on this box: `ScreenHarnessTest`
+alone is 37 shot tests and takes about 100 seconds, so every retry restarts the class from the beginning and the
+task never reports. A red test can therefore sit unrun for hours and nobody notices, which is exactly what happened
+to `PickerShotTest.drawsThePickerAt320dp` after `institutional-1` entered the tokens registry: the picker draws the
+looks the engine template declares (19) and the test expected the whole registry (20), and the failure went unseen
+because the suite was never run to completion.
+
+Workaround, in use now: split by class.
+
+    gradle :app:testDebugUnitTest -PbuildStamp=build=$(git rev-parse --short HEAD) -PbuildDirty=0 \
+      --tests 'cv.app.ScreenHarnessTest'                        # 37 tests, ~100 s, one slice
+    gradle :app:testDebugUnitTest -PbuildStamp=build=... -PbuildDirty=0 \
+      --tests cv.app.AppBarShotTest --tests cv.app.AppViewModelSessionTest ...   # the other 18 classes, 42 tests, ~65 s
+
+`:core:test` fits in one slice (37 classes). The real fix is a shorter harness - fewer full-screen shots per test,
+or one shared composition instead of a fresh activity per shot - and it is a later item, not a today item. Until
+then, a suite claim must name which halves ran and at which sha.
+
+## Cross-device sync: what already exists (so the next lane does not rebuild it)
+
+The local half is mostly written and provider-agnostic, in `android/core/src/main/kotlin/cv/core/`:
+
+- `Sync.merge(local, remote, maxVersions)` returns a `SyncPlan` of a merged state plus concrete actions
+  (`PushCv`, `PullCv`, `DeleteRemote`, `DeleteLocal`, `PushVersion`, `PullVersion`).
+- `SyncEngine.tick(local, remote: RemoteStore)` applies that plan to a `RemoteStore`.
+- `DocumentRemoteStore(uid, transport)` implements `RemoteStore` over a `DocumentTransport`
+  (`get`/`list`/`put`), and `FirestoreTransport` is one implementation of that - the only Firebase-aware file.
+- `SyncOwnership.permitsUpload(authenticatedUid)` is the guard that keeps a signed-out device from uploading, and
+  `claim(uid, consent)` is the explicit, consent-carrying ownership hand-off.
+- `SyncTest` covers 8 cases at that level: reinstall pulls everything back, one-sided changes cross over, newer
+  wins on either side, versions union and cap at ten per CV, identical state writes nothing, a deleted CV does not
+  come back, an edit after a deletion does, and only the changed CV is stamped.
+
+Missing, and it is the piece that decides whether sync is correct: a two-device scenario driven through
+`SyncEngine.tick` with an in-memory `DocumentTransport` - device A edits and syncs, device B syncs and sees it, both
+edit the same CV and the newer one wins without either losing the other's other CVs, and a signed-out device never
+writes. That test needs no Firebase and no network, so it is buildable while the Firestore rules gate is closed.
