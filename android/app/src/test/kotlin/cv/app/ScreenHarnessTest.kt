@@ -27,6 +27,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import cv.core.Account
+import cv.core.AccountController
+import cv.core.AccountState
 import cv.core.Codec
 import cv.core.PdfEngine
 import cv.core.PdfOptions
@@ -77,6 +80,13 @@ class ScreenHarnessTest {
      * not evidence: a shot taken at 03:25 showed a defect the source does not produce, and nothing on the image said
      * which classes it came from.
      */
+    /** A controller that only reports a state: the screen is what is being proven, not the provider. */
+    private class ShownAccount(private val shown: AccountState) : AccountController {
+        override fun state() = shown
+        override fun signIn() {}
+        override fun signOut() {}
+    }
+
     private companion object {
         /** One `git rev-parse` per run, not per frame: the answer cannot change while this JVM runs. */
         val HEAD: String by lazy {
@@ -165,6 +175,7 @@ class ScreenHarnessTest {
         capturePlaces: Boolean = false,
         theme: String = "light",
         fitDetail: Boolean = false,
+        accountState: AccountState = AccountState.SignedOut,
     ) {
         val app = RuntimeEnvironment.getApplication()
         Settings.of(app).uiLang = lang
@@ -374,10 +385,24 @@ class ScreenHarnessTest {
                 println("harness: ${fp.absolutePath} ${bp.width}x${bp.height} ${fp.length()} bytes")
                 assertTrue(fp.length() > 1000, "the preview frame is empty: a failed run left a file that reads as a frame")
             }
+        // The account screen is not in the screens list either: it has no provider yet, so the app cannot reach it, and
+        // it is shot with a fake controller so its states are proven before the client exists.
+        if ("account" in only) {
+                current = { AccountScreen(ShownAccount(accountState), {}) }
+                rule.waitForIdle()
+                val va = rule.activity.window.decorView
+                val ba = Bitmap.createBitmap(va.width, va.height, Bitmap.Config.ARGB_8888)
+                va.draw(Canvas(ba))
+                val fa = File(outDir, "account.png")
+                writeFrame(fa, ba, "$lang$tag/account.png")
+                println("harness: ${fa.absolutePath} ${ba.width}x${ba.height} ${fa.length()} bytes")
+                assertTrue(fa.length() > 1000, "the account frame is empty: a failed run left a file that reads as a frame")
+            }
         // The artifact assertion. A test that can pass while producing nothing turns "not run" into "green", and nobody
         // looks again: it is checked here, after every write, outside the loop that decides what gets written.
         val expected = shoot.map { it.first } + listOfNotNull(
             if ("preview" in only) "preview" else null,
+            if ("account" in only) "account" else null,
             if (capturePlaces) "check-places" else null,
             if (tag == "-showall") "check-showall" else null,
         )
@@ -731,4 +756,11 @@ class ScreenHarnessTest {
     /** The real-width control at the app's own 320dp and the largest font: the label fits, so nothing is clipped. */
     @Test fun editorPageCountAtTheHarnessWidthLargestFont() =
         shootAll("en", tag = "-pages999-w320", fontScale = 2.0f, pages = 999, only = setOf("editor"))
+
+    @Test fun accountScreenSignedOut() = shootAll("ar", tag = "-account", only = setOf("account"))
+
+    @Test fun accountScreenSignedIn() = shootAll(
+        "ar", tag = "-account-in", only = setOf("account"),
+        accountState = AccountState.SignedIn(Account("u1", "ahmed@example.com", "أحمد جمال")),
+    )
 }

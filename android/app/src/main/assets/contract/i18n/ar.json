@@ -116,5 +116,14 @@
  "import.error.aiFailed.action": "حاول مرة أخرى أو استخدم الاستيراد العادي.",
  "import.error.aiBadShape": "أعاد الاستيراد الذكي نتيجة لا يمكن للتطبيق قراءتها.",
  "import.error.aiBadShape.action": "حاول مرة أخرى أو استخدم الاستيراد العادي.",
- "edu.grade": "التقدير"
+ "edu.grade": "التقدير",
+ "ui.account.title": "الحساب",
+ "ui.account.checking": "نتحقق من الحساب…",
+ "ui.account.why": "سجّل الدخول بحساب جوجل، وتبقى سيرك معك إن حذفت التطبيق أو غيّرت هاتفك.",
+ "ui.account.signIn": "تسجيل الدخول بجوجل",
+ "ui.account.localFirst": "التطبيق يعمل بدون حساب. تسجيل الدخول يضيف النسخ الاحتياطي فقط.",
+ "ui.account.syncNote": "سيرك تتزامن مع حسابك وتبقى على هذا الهاتف أيضًا.",
+ "ui.account.signOut": "تسجيل الخروج",
+ "ui.account.failed": "تعذّر تسجيل الدخول. حاول مرة أخرى.",
+ "ui.account.retry": "حاول مرة أخرى"
 }

@@ -235,5 +235,14 @@
  "ui.place.item.courses": "course {0}",
  "ui.place.item.awards": "award {0}",
  "ui.place.item.certifications": "certificate {0}",
- "ui.place.item.languages": "language {0}"
+ "ui.place.item.languages": "language {0}",
+ "ui.account.title": "Account",
+ "ui.account.checking": "Checking your account…",
+ "ui.account.why": "Sign in with Google and your CVs come back if you delete the app or change phone.",
+ "ui.account.signIn": "Sign in with Google",
+ "ui.account.localFirst": "The app works without an account. Signing in only adds backup.",
+ "ui.account.syncNote": "Your CVs sync to your account and stay on this phone too.",
+ "ui.account.signOut": "Sign out",
+ "ui.account.failed": "Sign-in did not work. Try again.",
+ "ui.account.retry": "Try again"
 }

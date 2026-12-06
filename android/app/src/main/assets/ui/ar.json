@@ -257,5 +257,14 @@
  "ui.place.ordm.10": "العاشر",
  "ui.place.item.awards": "الجائزة {0}",
  "ui.place.item.certifications": "الشهادة {0}",
- "ui.place.item.languages": "اللغة {0}"
+ "ui.place.item.languages": "اللغة {0}",
+ "ui.account.title": "الحساب",
+ "ui.account.checking": "نتحقق من الحساب…",
+ "ui.account.why": "سجّل الدخول بحساب جوجل، وتبقى سيرك معك إن حذفت التطبيق أو غيّرت هاتفك.",
+ "ui.account.signIn": "تسجيل الدخول بجوجل",
+ "ui.account.localFirst": "التطبيق يعمل بدون حساب. تسجيل الدخول يضيف النسخ الاحتياطي فقط.",
+ "ui.account.syncNote": "سيرك تتزامن مع حسابك وتبقى على هذا الهاتف أيضًا.",
+ "ui.account.signOut": "تسجيل الخروج",
+ "ui.account.failed": "تعذّر تسجيل الدخول. حاول مرة أخرى.",
+ "ui.account.retry": "حاول مرة أخرى"
 }
