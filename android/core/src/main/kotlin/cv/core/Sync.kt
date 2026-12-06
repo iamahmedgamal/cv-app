@@ -92,8 +92,8 @@ object Sync {
             if (deletedAt >= 0 && deletedAt >= newestCopy) {
                 // The deletion is the newest thing that happened to this CV. It stays deleted on both sides.
                 tombstones[id] = deletedAt
-                if (r != null) actions += SyncAction.DeleteRemote(id)
-                if (l != null) actions += SyncAction.DeleteLocal(id)
+                if (r != null || (remote.deletedAt[id] ?: -1L) < deletedAt) actions += SyncAction.DeleteRemote(id)
+                if (l != null || (local.deletedAt[id] ?: -1L) < deletedAt) actions += SyncAction.DeleteLocal(id)
                 continue
             }
 
@@ -124,6 +124,15 @@ object Sync {
             .groupBy { it.cvId }
             .flatMap { (_, list) -> list.sortedWith(compareByDescending<CvVersion> { it.savedAtMillis }.thenByDescending { it.id }).take(maxVersions) }
             .sortedWith(compareBy<CvVersion> { it.cvId }.thenBy { it.savedAtMillis }.thenBy { it.id })
+
+        val keptVersionKeys = mergedVersions.map { it.cvId to it.id }.toSet()
+        actions.removeAll { a ->
+            when (a) {
+                is SyncAction.PushVersion -> (a.cvId to a.versionId) !in keptVersionKeys
+                is SyncAction.PullVersion -> (a.cvId to a.versionId) !in keptVersionKeys
+                else -> false
+            }
+        }
 
         val merged = SyncState(
             document = local.document.copy(profile = profileSource, cvs = kept),

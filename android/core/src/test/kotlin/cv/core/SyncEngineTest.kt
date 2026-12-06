@@ -8,10 +8,22 @@ class SyncEngineTest {
     private class FakeRemote(var state: SyncState) : RemoteStore {
         val writes = mutableListOf<String>()
         override fun load() = state
-        override fun pushProfile(profile: Profile) { writes += "profile" }
-        override fun pushCv(cv: CvView) { writes += "cv:${cv.id}" }
-        override fun deleteCv(cvId: String) { writes += "delete:$cvId" }
-        override fun pushVersion(version: CvVersion) { writes += "version:${version.cvId}/${version.id}" }
+        override fun pushProfile(profile: Profile, changedAtMillis: Long) {
+            writes += "profile"
+            state = state.copy(document = state.document.copy(profile = profile), profileChangedAt = changedAtMillis)
+        }
+        override fun pushCv(cv: CvView) {
+            writes += "cv:${cv.id}"
+            state = state.copy(document = state.document.copy(cvs = state.document.cvs.filterNot { it.id == cv.id } + cv), deletedAt = state.deletedAt - cv.id)
+        }
+        override fun deleteCv(cvId: String, deletedAtMillis: Long) {
+            writes += "delete:$cvId"
+            state = state.copy(document = state.document.copy(cvs = state.document.cvs.filterNot { it.id == cvId }), deletedAt = state.deletedAt + (cvId to deletedAtMillis))
+        }
+        override fun pushVersion(version: CvVersion) {
+            writes += "version:${version.cvId}/${version.id}"
+            state = state.copy(versions = state.versions.filterNot { it.id == version.id && it.cvId == version.cvId } + version)
+        }
     }
 
     private fun emptyDoc() = CvDocument(1, Edit.emptyDocument("ar", "x").profile, emptyList())
@@ -46,5 +58,26 @@ class SyncEngineTest {
         val merged = SyncEngine.tick(SyncState(emptyDoc(), deletedAt = mapOf("a" to 300L)), remote)
         assertEquals(listOf("delete:a"), remote.writes)
         assertTrue(merged.document.cvs.isEmpty())
+    }
+
+    @Test fun aProfilePushCarriesItsTimeAndTheSecondTickWritesNothing() {
+        val remote = FakeRemote(SyncState(emptyDoc()))
+        val local = SyncState(emptyDoc().copy(profile = emptyDoc().profile.copy(summary = mapOf("en" to "new"))), profileChangedAt = 88)
+        val merged = SyncEngine.tick(local, remote)
+        assertEquals(88L, remote.state.profileChangedAt)
+        remote.writes.clear()
+        SyncEngine.tick(merged, remote)
+        assertTrue(remote.writes.isEmpty())
+    }
+
+    @Test fun aTombstoneCrossesEvenWhenTheRemoteHasNoCv() {
+        val remote = FakeRemote(SyncState(emptyDoc()))
+        val merged = SyncEngine.tick(SyncState(emptyDoc(), deletedAt = mapOf("a" to 300L)), remote)
+        assertEquals(300L, remote.state.deletedAt["a"])
+        remote.writes.clear()
+        SyncEngine.tick(merged, remote)
+        assertTrue(remote.writes.isEmpty())
+        val staleDevice = SyncState(emptyDoc().copy(cvs = listOf(cv("a", "old", 100))))
+        assertTrue(SyncEngine.tick(staleDevice, remote).document.cvs.isEmpty())
     }
 }
