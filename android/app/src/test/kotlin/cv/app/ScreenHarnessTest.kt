@@ -591,6 +591,34 @@ class ScreenHarnessTest {
      * for real here rather than assumed.
      */
     @Config(sdk = [33], qualifiers = "w360dp-h1400dp-xhdpi")
+    /**
+     * The Codex design pass, five surfaces as they stand at w360 light. One frame per point, each with the setup that
+     * makes the point visible: home with three CVs so the row title has something to distinguish, the fit card on a
+     * document that does not fit so the level bar is partway, the editor at the largest text scale, the editor bar with
+     * a page count, and the check screen. None of these is a before/after: they are the current build, so a frame that
+     * contradicts the source check is the frame winning.
+     */
+    private fun homeThreeCvs(): cv.core.CvDocument {
+        val url = javaClass.classLoader!!.getResource("harness/home-three-cvs.json")
+            ?: error("harness/home-three-cvs.json is missing from the test resources")
+        return Codec.parseDocument(url.readText())
+    }
+
+    @Config(sdk = [33], qualifiers = "w360dp-h1400dp-xhdpi")
+    @Test fun designPassHome() = shootAll("ar", tag = "-dp-home", only = setOf("home"), doc = homeThreeCvs())
+
+    @Config(sdk = [33], qualifiers = "w360dp-h1400dp-xhdpi")
+    @Test fun designPassFit() = shootAll("ar", tag = "-dp-fit", pages = 2, level = 3, only = setOf("fit"))
+
+    @Config(sdk = [33], qualifiers = "w360dp-h1400dp-xhdpi")
+    @Test fun designPassEditorAtLargestFont() = shootAll("ar", tag = "-dp-editor-fs2", fontScale = 2.0f, only = setOf("editor"))
+
+    @Config(sdk = [33], qualifiers = "w360dp-h1400dp-xhdpi")
+    @Test fun designPassEditorBar() = shootAll("ar", tag = "-dp-bar", pages = 3, only = setOf("editor"))
+
+    @Config(sdk = [33], qualifiers = "w360dp-h1400dp-xhdpi")
+    @Test fun designPassCheck() = shootAll("ar", tag = "-dp-check", only = setOf("check"))
+
     @Test fun cvPreviewAt360Light() = shootAll("ar", tag = "-preview-w360-light", only = setOf("preview"), theme = "light")
 
     @Config(sdk = [33], qualifiers = "w360dp-h1400dp-xhdpi")
