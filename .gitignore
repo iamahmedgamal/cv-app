@@ -25,3 +25,24 @@ node_modules/
 
 dist/
 engine-pdf/web/cvrender-nat
+
+# Signing identity, Firebase local configuration, and credentials never enter Git.
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.pem
+*.key
+google-services.json
+GoogleService-Info.plist
+*service-account*.json
+*service_account*.json
+*serviceAccount*.json
+credentials.json
+credentials/
+secrets/
+.env
+.env.*
+!.env.example
+*token*.txt
+*.token
