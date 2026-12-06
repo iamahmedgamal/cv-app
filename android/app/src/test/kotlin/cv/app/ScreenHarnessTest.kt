@@ -265,6 +265,7 @@ class ScreenHarnessTest {
                 val opened = shot()
                 val f3 = File(outDir, "check-places.png")
                 f3.outputStream().use { it.write(opened) }
+                assertTrue(f3.length() > 1000, "the places frame is empty: a failed run left a file that reads as a frame")
                 assertTrue(
                     !opened.contentEquals(baseline),
                     "opening the places produced the same frame: the card did not open",
