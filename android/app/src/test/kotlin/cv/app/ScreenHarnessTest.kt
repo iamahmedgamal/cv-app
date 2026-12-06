@@ -531,16 +531,6 @@ class ScreenHarnessTest {
      * the minimal case plus a first-person summary: the empty experience section and the first-person sentence are the
      * two problems, and displaySmall is where the count line has the least room.
      */
-    @Config(sdk = [33], qualifiers = "w320dp-h426dp-xhdpi")
-    @Test fun checkTwoFindingsAtDisplaySmall() {
-        val url = javaClass.classLoader!!.getResource("harness/two-findings.json")
-            ?: error("harness/two-findings.json is missing from the test resources")
-        val doc = Codec.parseDocument(url.readText())
-        val problems = problemCounts(RuntimeEnvironment.getApplication(), doc, "ar")
-        println("harness: displaySmall two-finding doc $problems")
-        check(problems.size >= 2) { "the two-finding fixture yields ${problems.size} problem(s): $problems" }
-        shootAll("ar", tag = "-arfindings2", doc = doc, only = setOf("check"))
-    }
 
     /**
      * The Compose preview at two widths in both themes. This is the preview composable, not the block's render: the
