@@ -201,10 +201,16 @@ fun VersionsScreen(vm: AppViewModel, cvId: String, back: () -> Unit) {
             itemsIndexed(list, key = { _, v -> v.id }) { index, v ->
                 SectionCard {
                     RowTitle(stamp(v.savedAtMillis, env.lang, collision))
-                    // Where this card sits in the list, counted from the newest. Two versions can print the same time
-                    // to the second and the same CV name, so the position is the one thing that always tells them
-                    // apart before the person presses Restore. The total is the number of cards actually held, not
-                    // the ten-version budget: with conflict copies kept, a CV can hold more than ten.
+                    // Where this card sits in the list, counted from the newest, which is the top: the list comes back
+                    // newest-first from the store, so the top card is always version 1. Two versions can print the
+                    // same time to the second and the same CV name, so the position is the one thing that always tells
+                    // them apart before the person presses Restore.
+                    //
+                    // The number is POSITION, not identity, and that is deliberate: it shifts when the oldest card
+                    // ages out, so a number written down yesterday may point at a different card today. The stamp on
+                    // the card is the identity, and it is right there above this line. The total is the number of
+                    // cards actually held rather than the ten-version budget, because a CV holding conflict copies
+                    // has more than ten.
                     Muted(env.t("ui.versions.ordinal", "i" to (index + 1), "n" to list.size))
                     // A version kept from a sync conflict is not a save the person made on this device; saying so is
                     // the difference between "a version was kept" and "the app kept something I cannot explain".

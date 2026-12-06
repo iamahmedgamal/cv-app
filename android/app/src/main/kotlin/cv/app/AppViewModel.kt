@@ -11,6 +11,10 @@ import cv.core.CvView
 import cv.core.CvVersion
 import cv.core.Edit
 import cv.core.HistoryCodec
+import cv.core.RemoteStore
+import cv.core.SyncEngine
+import cv.core.SyncOwnership
+import cv.core.SyncState
 import cv.core.NamedSnapshot
 import cv.core.TrashedCv
 import cv.core.UndoStack
@@ -197,7 +201,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     init {
         // recover an unsaved draft left by a crash or kill within the autosave debounce
         cv.core.Draft.recover(root, store.load())?.let { _doc.value = it; store.save(it, null) }
-        if (store.load() == null) store.save(_doc.value)
+        // A first launch shows a placeholder CV but does not write it: the store stays empty until the person edits
+        // something. A saved placeholder is a CV this device claims to own, and every install creates its first CV
+        // with the same id ("cv1"), so on a first sync the placeholder would meet the account's own first CV under
+        // that id, neither side would look changed, and the account's CV would never appear. An empty store is an
+        // empty document - the same rule the sync helper already follows.
     }
 
     fun t(key: String, vararg args: Any) = strings.get(_uiLang.value, key, *args)
@@ -331,6 +339,37 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val d = store.restore(cvId, id) ?: return
         undo.push(d); undoFlags(); lastEditAt = 0L
         _doc.value = d; _versionsTick.value++; _save.value = SaveState.SAVED
+    }
+
+    /**
+     * One sync tick against [remote], at the level the app actually runs at: read the store, merge with what the
+     * account holds, write the result back and show it. Nothing calls this yet - a real remote needs owner-only rules
+     * live on the project before anything leaves the device - so the seam exists here and is proven by tests that drive
+     * it with an in-memory transport.
+     *
+     * [ownership] is the local collection's own record, not the account: login alone never grants an upload, and a
+     * guest collection is never relabelled by a session change. When it does not permit the upload this returns false
+     * and touches nothing, not the remote and not the screen.
+     */
+    suspend fun syncOnce(remote: RemoteStore, authenticatedUid: String?, ownership: SyncOwnership): Boolean {
+        if (!ownership.permitsUpload(authenticatedUid)) return false
+        return withContext(Dispatchers.IO) {
+            val meta = store.syncMeta()
+            val state = SyncState(
+                // An empty store is an empty document, not a document with one placeholder CV: a placeholder would
+                // look like a local edit of whatever CV the account already holds.
+                document = store.load() ?: CvDocument(1, _doc.value.profile, emptyList()),
+                versions = store.allVersions(),
+                profileChangedAt = meta.profileChangedAt,
+                deletedAt = meta.deletedAt,
+                base = meta.base,
+            )
+            store.applyMerged(SyncEngine.tick(state, remote))
+            _doc.value = store.load() ?: _doc.value
+            _versionsTick.value++
+            _save.value = SaveState.SAVED
+            true
+        }
     }
 
     /** Lane F suggestions, loaded lazily per domain from assets/dict. Arabic entries show only while SHOW_UNREVIEWED is true (local builds). */
