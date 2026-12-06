@@ -1,5 +1,18 @@
-# Generates app/src/main/assets/ui/{en,ar}.json. Keys are ui.*; catalog format per contracts/i18n/catalog-format.md.
-import json, os
+#!/usr/bin/env python3
+"""NOT A CHECK, AND NOT THE SOURCE OF TRUTH.
+
+app/src/main/assets/ui/{en,ar}.json are the source: they hold every key the app ships, including copy that was
+corrected after this file was last touched. This is the one-shot bootstrap that wrote the first version of those
+catalogs when the app joined the repo, and it has not been kept in step with them since - run it and it deletes
+every key it does not know about.
+
+So it writes nothing unless you pass --write, and without the flag it tells you exactly what --write would destroy.
+If a key needs to exist in the catalogs, add it to the asset file. Do not regenerate from here.
+
+Usage: scripts/gen_ui_strings.py            # report what would change; write nothing
+       scripts/gen_ui_strings.py --write    # overwrite both catalogs (destructive)
+"""
+import json, os, sys
 S = {}
 def a(key, en, ar): S[key] = (en, ar)
 a('ui.common.back','Back','رجوع'); a('ui.common.cancel','Cancel','إلغاء'); a('ui.common.create','Create','إنشاء')
@@ -96,9 +109,19 @@ a('ui.cover.new','New letter','خطاب جديد'); a('ui.cover.defaultTitle','C
 a('ui.website.title','Use on the website','استخدمها على الموقع'); a('ui.website.body','Open the website on a computer to edit with a bigger screen. Your backup file moves your data across.','افتح الموقع على الكمبيوتر للتعديل على شاشة أكبر. ملف النسخة الاحتياطية ينقل بياناتك.')
 a('ui.website.qrLabel','QR code for the website address','رمز QR لعنوان الموقع'); a('ui.website.placeholderNote','The address is a placeholder until the website is live.','العنوان مؤقت إلى أن يعمل الموقع.'); a('ui.website.share','Share the address','مشاركة العنوان')
 a('ui.import.notReady','Importing an existing CV is not connected in this build yet.','استيراد سيرة موجودة غير مربوط في هذه النسخة بعد.'); a('ui.import.privacy','When it arrives, files are read on your phone only.','عند توفره تُقرأ الملفات على هاتفك فقط.')
-import sys
+write = '--write' in sys.argv[1:]
 for lang, i in (('en',0),('ar',1)):
     d = {k: v[i] for k, v in S.items()}
+    path = f'app/src/main/assets/ui/{lang}.json'
+    if not write:
+        have = json.load(open(path, encoding='utf-8')) if os.path.exists(path) else {}
+        lost = [k for k in have if k not in d]
+        added = [k for k in d if k not in have]
+        print(f'{lang}: {len(d)} keys here, {len(have)} in the asset; --write would delete {len(lost)} and add {len(added)}')
+        for k in lost[:10]: print('   would delete', k)
+        if len(lost) > 10: print(f'   ... and {len(lost)-10} more')
+        continue
     os.makedirs('app/src/main/assets/ui', exist_ok=True)
-    json.dump(d, open(f'app/src/main/assets/ui/{lang}.json','w'), ensure_ascii=False, indent=1)
-print(len(S), 'keys')
+    json.dump(d, open(path,'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    print(f'{lang}: {len(d)} keys written')
+if not write: print('nothing written: the assets are the source of truth; pass --write to overwrite them anyway')

@@ -56,7 +56,7 @@
  "check.no_metric": "No number here. If you have one (a percent, a count, an amount), add it.",
  "check.too_long": "{n, plural, one {# word} other {# words}}: long for one line. Aim for {max} or fewer.",
  "check.too_short": "Very short. Say what you did and the result.",
- "check.repeated_word": "The word \"{word}\" repeats {n} times in this section.",
+ "check.repeated_word": "The word \"{word}\" repeats {n, plural, one {# time} other {# times}} in this section.",
  "check.first_person": "Remove the first person (I, my). Start with the action.",
  "check.missing_contact": "Add at least an email or a phone number so employers can reach you.",
  "check.date_gap": "A gap of {n, plural, one {# month} other {# months}} between these dates.",
