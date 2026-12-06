@@ -9,6 +9,9 @@ import cv.core.CoverLetters
 import cv.core.CvDocument
 import cv.core.CvStore
 import cv.core.CvVersion
+import cv.core.Sync
+import cv.core.SyncMeta
+import cv.core.SyncMetaCodec
 import cv.core.VersionLog
 import java.io.File
 import kotlinx.serialization.builtins.ListSerializer
@@ -25,7 +28,10 @@ fun atomicWrite(f: File, text: String) {
 class FileCvStore(private val dir: File, private val clock: () -> Long = { System.currentTimeMillis() }) : CvStore {
     private val docFile = File(dir, "document.json")
     private val verFile = File(dir, "versions.json")
+    private val metaFile = File(dir, "sync.json")
     private val log = VersionLog()
+    /** What the files hold right now, so a save can tell what changed without re-reading them. */
+    private var lastDoc: CvDocument? = null
 
     init {
         if (verFile.exists()) try {
@@ -34,15 +40,43 @@ class FileCvStore(private val dir: File, private val clock: () -> Long = { Syste
         } catch (_: Exception) { /* corrupt history is dropped, never the document */ }
     }
 
-    override fun load(): CvDocument? = if (!docFile.exists()) null else try { Codec.parseDocument(docFile.readText()) } catch (_: Exception) {
-        // keep the unreadable file for recovery and start fresh rather than crash
-        docFile.renameTo(File(dir, "document.corrupt.${clock()}.json")); null
+    override fun load(): CvDocument? {
+        val d = if (!docFile.exists()) null else try { Codec.parseDocument(docFile.readText()) } catch (_: Exception) {
+            // keep the unreadable file for recovery and start fresh rather than crash
+            docFile.renameTo(File(dir, "document.corrupt.${clock()}.json")); null
+        }
+        lastDoc = d
+        return d
     }
 
+    /** When the profile last changed and which CVs were deleted, and when. Read by sync, written by [save]. */
+    fun syncMeta(): SyncMeta = if (!metaFile.exists()) SyncMeta() else try {
+        SyncMetaCodec.decode(metaFile.readText())
+    } catch (_: Exception) {
+        SyncMeta() // a corrupt meta file must not take the documents with it; the merge falls back to no history
+    }
+
+    private fun writeMeta(m: SyncMeta) = atomicWrite(metaFile, SyncMetaCodec.encode(m))
+
     override fun save(doc: CvDocument, changedCvId: String?) {
-        atomicWrite(docFile, Codec.encodeDocument(doc))
-        if (changedCvId != null) doc.cvs.firstOrNull { it.id == changedCvId }?.let {
-            if (log.record(it, clock()) != null) writeVersions()
+        val now = clock()
+        // The change time goes on the CV in the same write as the change, so the two can never disagree.
+        val stamped = if (changedCvId != null) Sync.stamp(doc, changedCvId, now) else doc
+        val previous = lastDoc
+        if (previous != null) {
+            val ids = stamped.cvs.map { it.id }.toSet()
+            val before = syncMeta()
+            var meta = before
+            val gone = previous.cvs.map { it.id }.toSet() - ids
+            if (gone.isNotEmpty()) meta = meta.copy(deletedAt = meta.deletedAt + gone.associateWith { now })
+            if (meta.deletedAt.keys.any { it in ids }) meta = meta.copy(deletedAt = meta.deletedAt.filterKeys { it !in ids })
+            if (previous.profile != stamped.profile) meta = meta.copy(profileChangedAt = now)
+            if (meta != before) writeMeta(meta)
+        }
+        atomicWrite(docFile, Codec.encodeDocument(stamped))
+        lastDoc = stamped
+        if (changedCvId != null) stamped.cvs.firstOrNull { it.id == changedCvId }?.let {
+            if (log.record(it, now) != null) writeVersions()
         }
     }
 

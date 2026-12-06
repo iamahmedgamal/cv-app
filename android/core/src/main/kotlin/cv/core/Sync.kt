@@ -1,5 +1,7 @@
 package cv.core
 
+import kotlinx.serialization.Serializable
+
 /**
  * The merge model behind cross-device sync.
  *
@@ -48,6 +50,13 @@ data class SyncPlan(val merged: SyncState, val actions: List<SyncAction>) {
 }
 
 object Sync {
+
+    /**
+     * Stamp one CV as changed at [nowMillis]. The store calls this on every save, so the change time is written in the
+     * same operation as the change itself and can never drift from the document that carries it.
+     */
+    fun stamp(document: CvDocument, cvId: String, nowMillis: Long): CvDocument =
+        document.copy(cvs = document.cvs.map { if (it.id == cvId) it.copy(updatedAtMillis = nowMillis) else it })
 
     /**
      * Merge [local] and [remote]. The result is symmetric: merge(a, b).merged == merge(b, a).merged for every pair where
@@ -124,4 +133,17 @@ object Sync {
         )
         return SyncPlan(merged, actions)
     }
+}
+
+/**
+ * What has to be remembered about sync besides the documents themselves: when the profile last changed, and which CVs
+ * were deleted and when. Persisted beside the document rather than inside it, so a document written by an older build
+ * never has to carry fields it does not understand.
+ */
+@Serializable
+data class SyncMeta(val profileChangedAt: Long = 0L, val deletedAt: Map<String, Long> = emptyMap())
+
+object SyncMetaCodec {
+    fun encode(m: SyncMeta): String = Codec.stringify(Codec.json.encodeToJsonElement(SyncMeta.serializer(), m), 1)
+    fun decode(text: String): SyncMeta = Codec.json.decodeFromString(SyncMeta.serializer(), text)
 }

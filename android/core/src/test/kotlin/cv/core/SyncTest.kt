@@ -103,4 +103,20 @@ class SyncTest {
         assertTrue(plan.merged.deletedAt.isEmpty())
         assertEquals(listOf(SyncAction.PullCv("a")), plan.actions.filterIsInstance<SyncAction.PullCv>())
     }
+
+    /** Saving a CV stamps that CV and only that CV: the store writes the time with the change, not beside it. */
+    @Test fun savingStampsOnlyTheCvThatChanged() {
+        val doc = doc(cv("a", "A", 100), cv("b", "B", 200))
+        val stamped = Sync.stamp(doc, "b", 900)
+        assertEquals(100L, stamped.cvs.first { it.id == "a" }.updatedAtMillis)
+        assertEquals(900L, stamped.cvs.first { it.id == "b" }.updatedAtMillis)
+        assertEquals(doc, Sync.stamp(doc, "nope", 900), "an unknown id must change nothing")
+    }
+
+    /** The sync metadata survives a round trip through its file, or a restart forgets every deletion. */
+    @Test fun syncMetaRoundTrips() {
+        val m = SyncMeta(profileChangedAt = 77, deletedAt = mapOf("a" to 10L, "b" to 20L))
+        assertEquals(m, SyncMetaCodec.decode(SyncMetaCodec.encode(m)))
+        assertEquals(SyncMeta(), SyncMetaCodec.decode("{}"))
+    }
 }
