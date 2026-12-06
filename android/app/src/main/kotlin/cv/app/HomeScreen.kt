@@ -82,8 +82,15 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit) {
                         // The name is the title, but a CV called "Arabic" is named after its language, which is the
                         // subtitle's job: then the role the CV targets is the title, because that is what tells three
                         // CVs apart when the user is choosing which one to send.
+                        //
+                        // The comparison has to see both forms of the language's own name. The catalog carries
+                        // «العربية» and a user naming a CV after their language types «عربي», which differs by the
+                        // definite article and the feminine ending - comparing the strings as they stand let a CV
+                        // called «عربي» sit in the list as a title, which is the exact row the rule exists to fix.
+                        fun bareName(t: String) = t.trim().removePrefix("ال").removeSuffix("ة")
+                        val namedAfterItsLanguage = bareName(cv.name) == bareName(langNameOf)
                         val role = doc.profile.personal.headline?.get(cv.locale)?.takeIf { it.isNotBlank() }
-                        val rowTitle = cv.name.takeIf { it.isNotBlank() && it != langNameOf } ?: role ?: cv.name
+                        val rowTitle = cv.name.takeIf { it.isNotBlank() && !namedAfterItsLanguage } ?: role ?: cv.name
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) { RowTitle(rowTitle) }
                             CvMenu(

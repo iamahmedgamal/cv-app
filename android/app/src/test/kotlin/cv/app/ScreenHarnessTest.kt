@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.performClick
@@ -133,6 +134,7 @@ class ScreenHarnessTest {
         only: Set<String> = emptySet(),
         capturePlaces: Boolean = false,
         theme: String = "light",
+        fitDetail: Boolean = false,
     ) {
         val app = RuntimeEnvironment.getApplication()
         Settings.of(app).uiLang = lang
@@ -218,6 +220,12 @@ class ScreenHarnessTest {
             // work. This waits for the panel's own content instead of for a stopwatch: a fixed sleep is how the frame
             // came out as a screenshot of the waiting state, looking like a design that had not been drawn yet. If the
             // checks never land the test fails here, which is the answer worth having.
+            // The fit card's level bar lives inside the collapsed details, so a frame of it needs the details opened.
+            if (name == "fit" && fitDetail) {
+                val label = vm.strings.find(lang, "ui.fit.detail") ?: ""
+                rule.onNode(hasText(label)).performClick()
+                rule.waitForIdle()
+            }
             if (name.startsWith("check")) {
                 try {
                     rule.waitUntil(30_000) {
@@ -615,6 +623,12 @@ class ScreenHarnessTest {
 
     @Config(sdk = [33], qualifiers = "w360dp-h1400dp-xhdpi")
     @Test fun designPassEditorBar() = shootAll("ar", tag = "-dp-bar", pages = 3, only = setOf("editor"))
+
+    @Config(sdk = [33], qualifiers = "w360dp-h1400dp-xhdpi")
+    @Test fun designPassHomeAtLargestFont() = shootAll("ar", tag = "-dp-home-fs2", fontScale = 2.0f, only = setOf("home"), doc = homeThreeCvs())
+
+    @Config(sdk = [33], qualifiers = "w360dp-h1400dp-xhdpi")
+    @Test fun designPassFitDetails() = shootAll("ar", tag = "-dp-fit-details", pages = 2, level = 3, only = setOf("fit"), fitDetail = true)
 
     @Config(sdk = [33], qualifiers = "w360dp-h1400dp-xhdpi")
     @Test fun designPassCheck() = shootAll("ar", tag = "-dp-check", only = setOf("check"))

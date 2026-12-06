@@ -94,7 +94,7 @@ fun ListPage(pad: PaddingValues, content: LazyListScope.() -> Unit) {
 }
 
 @Composable
-fun SaveBadge(state: SaveState, modifier: Modifier = Modifier) {
+fun SaveBadge(state: SaveState, modifier: Modifier = Modifier, dense: Boolean = false) {
     val env = LocalEnv.current
     val key = when (state) { SaveState.SAVING -> "ui.save.saving"; SaveState.SAVED -> "ui.save.saved"; SaveState.FAILED -> "ui.save.failed"; SaveState.IDLE -> null }
     // One line, always: at the largest system font this text used to wrap to a second line and spill out of the app bar,
@@ -103,5 +103,7 @@ fun SaveBadge(state: SaveState, modifier: Modifier = Modifier) {
     if (key != null) Text(env.t(key), style = MaterialTheme.typography.labelSmall,
         color = if (state == SaveState.FAILED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1, overflow = TextOverflow.Ellipsis,
-        modifier = modifier.padding(horizontal = 8.dp).semantics { liveRegion = LiveRegionMode.Polite })
+        // At the largest font the bar has no width to spare, and 8dp of padding on each side of the status is what
+        // pushed «جارٍ الحفظ...» into «جارٍ الحف...» - the one scale where a half-read status matters most.
+        modifier = modifier.padding(horizontal = if (dense) 2.dp else 8.dp).semantics { liveRegion = LiveRegionMode.Polite })
 }

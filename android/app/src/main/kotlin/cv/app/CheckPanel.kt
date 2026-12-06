@@ -182,7 +182,6 @@ fun CheckPanel(vm: AppViewModel, cvId: String, openAts: () -> Unit = {}, onOpenF
     }
 
     Column(Modifier.verticalScroll(rememberScrollState()).testTag("check.scroll").padding(env.tokens.space("s3").dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SecondaryButton(env.t("ui.ats.open"), openAts, Modifier.fillMaxWidth())
         val r = res?.first
         // No `return@Column` here: an early return out of a composable lambda leaves the composer's group unbalanced and
         // the screen dies in Stack.pop with an IndexOutOfBoundsException. The harness found it the moment Check mode was
@@ -257,7 +256,11 @@ fun CheckPanel(vm: AppViewModel, cvId: String, openAts: () -> Unit = {}, onOpenF
             }
         }
 
-        if (shown.isEmpty()) Text(env.t("ui.check.empty"), style = MaterialTheme.typography.titleMedium)
+        // The verdict is said once. The heading above already reads «لا ملاحظات» or «3 ملاحظات», and a second
+        // sentence under the card said the same thing on the far side of it: one statement, not two split by a card.
+        // The ATS question is a secondary one on a screen whose job is "what is wrong with my CV", so it follows the
+        // job text rather than opening the screen.
+        SecondaryButton(env.t("ui.ats.open"), openAts, Modifier.fillMaxWidth())
         // One card per problem, not per occurrence. Eighteen findings were three problems said six times each, and a
         // screen of identical cards reads as noise. Findings that say the same thing and want the same fix are one
         // card carrying the count, and the card opens to the places it was found in.

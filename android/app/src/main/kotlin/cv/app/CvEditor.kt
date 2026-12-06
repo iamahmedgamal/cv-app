@@ -80,7 +80,7 @@ fun CvEditorScreen(vm: AppViewModel, cvId: String, go: (Screen) -> Unit, back: (
         // Ellipsis is not a guard anything today reaches; it is here so a future longer label degrades to "..." rather
         // than to a clipped number, which would read as a wrong one.
         if (pageCount != null) Text(env.t("ui.prev.pages", pageCount), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        SaveBadge(save, Modifier.weight(1f, fill = false))
+        SaveBadge(save, Modifier.weight(1f, fill = false), dense = denseBar)
         if (!denseBar) AppIconButton(AppIcons.Doc, env.t("ui.export.title"), { go(Screen.Export(cvId)) })
         Box {
             AppIconButton(AppIcons.MoreVert, env.t("ui.common.more"), { menu = true })
@@ -221,7 +221,7 @@ private fun PersonalFieldRow(label: String, sensitive: Boolean, shown: Boolean, 
             // line height that keeps two lines apart, and vertical padding so the strike of one line never touches the
             // other. The switch stays outside the column, pinned to the end, so a wrapped label never pushes it.
             Text(
-                (if (sensitive) "\u2022 " else "") + label,
+                (if (sensitive) "\u2022\u00A0" else "") + label,
                 style = MaterialTheme.typography.bodyLarge.copy(
                     lineHeight = MaterialTheme.typography.bodyLarge.fontSize * 1.4f,
                 ),

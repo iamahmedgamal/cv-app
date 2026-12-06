@@ -87,9 +87,10 @@ fun FitPanel(vm: AppViewModel, cvId: String) {
                     } else {
                         Text(env.t("ui.export.fitNotReached"), Modifier.weight(1f))
                     }
-                    // The question mark sits on the sentence it explains, not on the number it does not.
+                    // A bare "?" at the end of a sentence reads as punctuation, not as something to press: the
+                    // affordance is a labelled link, and it still sits on the sentence it explains.
                     TextButton({ detail = !detail }, Modifier.then(minTouch()).semantics { contentDescription = env.t("ui.fit.detail") }) {
-                        Text(if (detail) "\u00D7" else "?")
+                        Text(if (detail) "\u00D7" else env.t("ui.fit.detail"))
                     }
                 }
                 if (detail) {
