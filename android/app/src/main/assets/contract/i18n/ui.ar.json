@@ -377,6 +377,7 @@
  "ui.tut.wait.h": "انتظر رسالة التحميل",
  "ui.versions.conflict": "نسخة محفوظة من تعديل على جهاز آخر",
  "ui.versions.empty": "لا توجد نسخ سابقة بعد.",
+ "ui.versions.hint": "نحتفظ بآخر {n} نسخ من هذه السيرة على هاتفك، وحتى {k} نسخ إضافية محفوظة من تعديلات أُجريت على جهاز آخر.",
  "ui.versions.restore": "استعادة هذه النسخة",
  "ui.versions.title": "النسخ السابقة",
  "ui.warnings.empty_section_dropped": "قسم فارغ أُسقط",

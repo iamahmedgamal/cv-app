@@ -166,7 +166,6 @@
  "ui.export.failed": "حدث خطأ. لم يتغير شيء.",
  "ui.export.engineUnavailable": "تصدير PDF غير متاح لأن محرك PDF فشل في فحص السلامة. يمكنك متابعة كتابة سيرتك الذاتية وحفظها. أعد تثبيت التطبيق لحل المشكلة.",
  "ui.versions.title": "النسخ السابقة",
- "ui.versions.hint": "نحتفظ بآخر 10 نسخ من هذه السيرة على هاتفك.",
  "ui.versions.empty": "لا توجد نسخ سابقة بعد.",
  "ui.versions.restore": "استعادة هذه النسخة",
  "ui.settings.title": "الإعدادات",

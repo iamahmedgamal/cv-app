@@ -15,5 +15,15 @@
    "excludes": "app shell, template.typ, JS glue",
    "recompute": "Re-measure and update whenever the WASM build or any file in fonts.lock.json pdf changes. Previous figure: 11 MB (four fonts, 11.46 MB)."
   }
+ },
+ "ui.versions.hint": {
+  "n": {
+   "value": 10,
+   "basis": "VersionLog.MAX_VERSIONS: ordinary snapshots kept per CV."
+  },
+  "k": {
+   "value": 3,
+   "basis": "VersionLog.MAX_CONFLICT_VERSIONS: copies kept from a conflict, on top of the ten. Separate budget, so this sentence is wrong if it ever says one number."
+  }
  }
 }

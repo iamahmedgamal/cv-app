@@ -152,6 +152,54 @@ class StoreSyncTest {
     }
 
     /**
+     * Two devices each keep a version of the same CV while offline, then sync. Version ids are issued per install, so
+     * both number their snapshot the same way and the union - which keys versions by (cvId, id) - can keep only one of
+     * them. The person then presses Restore on a card and gets another device's snapshot under the id it showed.
+     */
+    @Test fun aVersionSavedOnEachDeviceKeepsItsOwnIdentity() {
+        val transport = MapTransport()
+        val remote = DocumentRemoteStore("uid-one", transport)
+        var phoneClock = 5_000_000_000L
+        var tabletClock = 5_000_000_000L
+        val phone = FileCvStore(dir("phone-ids")) { phoneClock }
+        val tablet = FileCvStore(dir("tablet-ids")) { tabletClock }
+
+        val created = Edit.emptyDocument("ar", "shared CV")
+        val cvId = created.cvs.single().id
+        phone.save(created, cvId)
+        sync(phone, remote)
+        sync(tablet, remote)
+
+        fun rename(store: FileCvStore, name: String) {
+            val d = store.load()!!
+            store.save(d.copy(cvs = d.cvs.map { if (it.id == cvId) it.copy(name = name) else it }), cvId)
+        }
+
+        // Both save before either syncs again.
+        phoneClock += 1_000L
+        rename(phone, "phone edit")
+        tabletClock += 2_000L
+        rename(tablet, "tablet edit")
+
+        val phoneOwn = phone.versions(cvId).first { it.cv.name == "phone edit" }
+        val tabletOwn = tablet.versions(cvId).first { it.cv.name == "tablet edit" }
+        assertNotEquals(phoneOwn.id, tabletOwn.id, "two devices handed out the same version id")
+
+        sync(phone, remote)
+        sync(tablet, remote)
+        sync(phone, remote)
+
+        for ((device, store, own) in listOf(
+            Triple("phone", phone, phoneOwn),
+            Triple("tablet", tablet, tabletOwn),
+        )) {
+            val found = store.versions(cvId).firstOrNull { it.id == own.id }
+            assertNotNull(found, "the $device's own version ${own.id} is gone after the sync")
+            assertEquals(own.cv.name, found.cv.name, "on the $device, version ${own.id} now holds another device's snapshot")
+        }
+    }
+
+    /**
      * Four rounds of the same CV being edited on both devices. Conflict copies must hold at three, oldest dropped, and
      * they must not eat into the ten ordinary versions: this is twelve versions on one CV, which only fits if the two
      * budgets are separate.

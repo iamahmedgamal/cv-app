@@ -166,7 +166,6 @@
  "ui.export.failed": "Something went wrong. Nothing was changed.",
  "ui.export.engineUnavailable": "PDF export is unavailable because the PDF engine failed its integrity check. You can still write and save your CV. Reinstall the app to fix this.",
  "ui.versions.title": "Earlier versions",
- "ui.versions.hint": "The last 10 versions of this CV are kept on this phone.",
  "ui.versions.empty": "No earlier versions yet.",
  "ui.versions.restore": "Restore this version",
  "ui.settings.title": "Settings",

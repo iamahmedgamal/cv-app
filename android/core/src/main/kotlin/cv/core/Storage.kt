@@ -35,12 +35,12 @@ class VersionLog(
     private val maxConflictVersions: Int = MAX_CONFLICT_VERSIONS,
 ) {
     private val byCv = LinkedHashMap<String, ArrayList<CvVersion>>()
-    private var nextId = 1L
+    private var lastIssued = 0L
 
     fun record(cv: CvView, nowMillis: Long): CvVersion? {
         val list = byCv.getOrPut(cv.id) { ArrayList() }
         if (list.firstOrNull()?.cv == cv) return null
-        val v = CvVersion(nextId++, cv.id, nowMillis, cv)
+        val v = CvVersion(issueId(cv.updatedAtMillis ?: nowMillis), cv.id, nowMillis, cv)
         list.add(0, v)
         trim(list)
         return v
@@ -56,7 +56,22 @@ class VersionLog(
             byCv.getOrPut(v.cvId) { ArrayList() }.add(v)
         }
         byCv.values.forEach { trim(it) }
-        nextId = (versions.maxOfOrNull { it.id } ?: 0L) + 1
+        lastIssued = versions.maxOfOrNull { it.id } ?: 0L
+    }
+
+    /**
+     * A version id has to mean the same thing on every device. The merge unions versions by (cvId, id) and the remote
+     * keeps one document per id, so two installs that both number their first snapshot 2 keep only one of the two, and
+     * a Restore pressed on a card can then give back another device's snapshot under the id that card showed. The id
+     * is therefore derived from the save's own stamp - already strictly newer than the copy it replaces - with a
+     * tiebreak for two saves landing in the same millisecond. Conflict copies carry a negative id and never collide
+     * with these.
+     */
+    private fun issueId(stampMillis: Long): Long {
+        val candidate = stampMillis * 1000
+        val id = if (candidate > lastIssued) candidate else lastIssued + 1
+        lastIssued = id
+        return id
     }
 
     /**
