@@ -353,6 +353,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      */
     suspend fun syncOnce(remote: RemoteStore, authenticatedUid: String?, ownership: SyncOwnership): Boolean {
         if (!ownership.permitsUpload(authenticatedUid)) return false
+        // What the person typed lives in memory until the autosave debounce fires. A merge that read the store first
+        // would not see it and would write back a document without it, so the tick flushes before it reads.
+        flushNow()
         return withContext(Dispatchers.IO) {
             val meta = store.syncMeta()
             val state = SyncState(
@@ -366,6 +369,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             )
             store.applyMerged(SyncEngine.tick(state, remote))
             _doc.value = store.load() ?: _doc.value
+            // The merge replaces the document with something this device did not type. Undoing across that boundary
+            // would put a pre-sync copy back on the screen and make the CVs that just arrived from another device look
+            // like a local edit of this one - and the next tick would then have to fight the undo. The merged document
+            // is the new floor; anything the person typed before it is still in the document, and in its versions.
+            undo.reset(_doc.value); undoFlags(); lastEditAt = 0L
             _versionsTick.value++
             _save.value = SaveState.SAVED
             true

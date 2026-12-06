@@ -33,4 +33,17 @@ class HistoryTest {
         val s = listOf(NamedSnapshot(5, cv.id, "before interview", 7, cv))
         assertEquals(s, HistoryCodec.decodeSnapshots(HistoryCodec.encodeSnapshots(s)))
     }
+
+    /** After a state that did not come from this device's own edits, there is nothing to undo back into. */
+    @Test fun resetLeavesNothingToUndoOrRedo() {
+        val u = UndoStack(1)
+        u.push(2); u.push(3); u.undo()
+        assertTrue(u.canRedo)
+        u.reset(9)
+        assertEquals(9, u.current)
+        assertFalse(u.canUndo)
+        assertFalse(u.canRedo)
+        assertEquals(0, u.undoSteps)
+        assertEquals(9, u.undo(), "undo on a reset stack must stay where it is")
+    }
 }

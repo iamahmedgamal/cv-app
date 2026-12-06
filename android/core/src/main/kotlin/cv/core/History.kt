@@ -33,6 +33,18 @@ class UndoStack<T>(initial: T, private val limit: Int = 200) {
     /** Replaces the current state without a new step (typing inside one step). Redo is cleared like push. */
     fun replaceCurrent(next: T) { if (next != current) { future.clear(); current = next } }
 
+    /**
+     * Makes [value] the only state in the stack: nothing to undo, nothing to redo. For a document that was replaced by
+     * something outside this device's own edits - a sync merge - where the states below are copies of a document the
+     * account no longer has, and undoing into one would turn work that arrived from another device into a local edit.
+     */
+    fun reset(value: T) {
+        past.clear()
+        future.clear()
+        current = value
+        epoch++
+    }
+
     fun undo(): T {
         if (past.isEmpty()) return current
         future.addFirst(current)

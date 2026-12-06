@@ -55,6 +55,40 @@ class SyncWiringTest {
         assertTrue(transport.docs.keys.any { it.startsWith("users/uid-one/cvs/") }, "the tick never reached the account")
     }
 
+    /**
+     * An edit that has not been autosaved yet, and then a sync. The merge must see the edit rather than the last write
+     * to disk, and once the merge has happened undo must not be able to put the pre-sync document back: that would
+     * make the CV which just arrived from the account look like a local edit and vanish from the screen.
+     */
+    @Test fun anUnsavedEditSurvivesTheTickAndUndoCannotReachBackPastIt() {
+        val app = RuntimeEnvironment.getApplication()
+        val transport = MapTransport()
+        val remote = DocumentRemoteStore("uid-one", transport)
+        val other = Edit.emptyDocument("ar", "from the other device")
+        remote.pushCv(other.cvs.single())
+
+        val vm = AppViewModel(app)
+        val id = vm.doc.value.cvs.first().id
+        vm.edit(id) { Edit.renameCv(it, id, "typed here") }
+        assertTrue(vm.canUndo.value, "the edit should be undoable before the sync")
+
+        runBlocking { vm.syncOnce(remote, "uid-one", SyncOwnership(ownerUid = "uid-one")) }
+
+        assertEquals(
+            "typed here",
+            vm.doc.value.cvs.firstOrNull { it.id == id }?.name,
+            "the merge dropped an edit that had not been autosaved yet",
+        )
+        assertTrue(vm.doc.value.cvs.any { it.id == other.cvs.single().id }, "the account's CV did not arrive")
+
+        assertFalse(vm.canUndo.value, "undo must not reach back past the merge")
+        vm.undoEdit()
+        assertTrue(
+            vm.doc.value.cvs.any { it.id == other.cvs.single().id },
+            "undo put the pre-sync document back and the account's CV vanished from the screen",
+        )
+    }
+
     @Test fun aCollectionWithNoOwnerNeverUploadsAndIsNeverRelabelled() {
         val app = RuntimeEnvironment.getApplication()
         val transport = MapTransport()
