@@ -479,8 +479,12 @@
   let ls0 = it.lines
   // continuation role: the employer line is not repeated (the group already shows it)
   let ls = if cont { ls0.filter(l => l.role != "subtitle") } else { ls0 }
-  let fb = ls.position(l => l.role == "bullet")
-  let fb = if fb == none { ls.len() } else { fb + 1 }
+  // Rule (v1.0.66): an entry head is never left with fewer than two of its bullets on the page it starts on. The
+  // first two bullets are therefore part of the unbreakable head block; the remaining bullets may continue overleaf.
+  // Keeping whole entries together instead would open white gaps at the foot of a page, which reads worse on a CV.
+  let b1 = ls.position(l => l.role == "bullet")
+  let b2 = if b1 == none { none } else { ls.slice(b1 + 1).position(l => l.role == "bullet") }
+  let fb = if b1 == none { ls.len() } else if b2 == none { b1 + 1 } else { b1 + b2 + 2 }
   let head0 = ls.slice(0, calc.min(fb, ls.len()))
   let dtl = if tl or tab-look { head0.find(l => l.role == "date") } else { none }
   let head = if tl or tab-look { head0.filter(l => l.role != "date") } else { head0 }

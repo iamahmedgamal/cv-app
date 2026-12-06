@@ -20,7 +20,7 @@ renders with; the rendered page is the artifact that ships.
 | 7 | `creative` | one neutral block holding the header, single text column | `header-start` | circle | 24mm |
 | 8 | `compact` | densest setting, 1pt rule under each heading | `header-end` | square | 18mm |
 | 9 | `academic` | centred masthead, caps headings, publication rhythm | `header-center` (header corner) | square | 20mm |
-| 10 | `institutional` | Europass-style centred masthead, tinted heading bars | `header-center` (header corner) | square | 24mm |
+| 10 | `institutional` | Europass-style centred masthead, tinted heading bars | `header-center` (header corner) | square | 20mm |
 
 ## 2. Geometry (pt, mm)
 

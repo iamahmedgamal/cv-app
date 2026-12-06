@@ -114,11 +114,21 @@ export async function renderPdf(resolved, opts = {}) {
   const { photo, ...core } = opts; const ref = resolved.header && resolved.header.photo;
   if (!photo || !ref) return { ...(await renderCore(resolved, core)), photoShown: false, photoSizeMm: null, photoDropped: false };
   const base = await renderCore(resolved, core); await $typst.mapShadow('/photo.img', new Uint8Array(photo.bytes));
-  const def = (resolved.style && resolved.style.photoSizeMm) || PHOTO_DEFAULT_MM; const shape = (resolved.style && resolved.style.photoShape) || 'default';
+  const def = (resolved.style && resolved.style.photoSizeMm) || photoDefaultMm(resolved.templateId); const shape = (resolved.style && resolved.style.photoShape) || 'default';
   for (const size of [def, def - 3, def - 6, 14].filter((s, i, a) => s >= 14 && a.indexOf(s) === i)) {
     const r = await renderCore(resolved, core, { photo: '1', psize: String(size), pshape: shape });
     if (r.pageCount <= base.pageCount && r.fitLevel === base.fitLevel) return { ...r, photoShown: true, photoSizeMm: size, photoDropped: false };
   }
   return { ...base, photoShown: false, photoSizeMm: null, photoDropped: true };
 }
+// Per-look photo default, from contracts/tokens.json templates.<id>.photo.sizeMm. The single 22 mm constant that used
+// to live here is why institutional-1 silently rendered at 22 mm while the photo contract said 20 mm. A look with no
+// entry here falls back to 22 mm, and photosize.mjs fails if this map and tokens.json disagree.
 const PHOTO_DEFAULT_MM = 22;
+const PHOTO_MM = {
+  'clean-1': 22, 'sidebar-1': 26, 'band-1': 24, 'timeline-1': 20, 'minimal-1': 18, 'executive-1': 24,
+  'creative-1': 24, 'compact-1': 18, 'classic-1': 20, 'institutional-1': 20, 'organised-1': 20,
+  'bandcolour-1': 24, 'sidebarcolour-1': 26, 'boldheaders-1': 20, 'twotone-1': 22, 'magazine-1': 22,
+  'cards-1': 20, 'tabular-1': 20, 'marker-1': 20, 'framed-1': 22,
+};
+export const photoDefaultMm = tpl => PHOTO_MM[tpl] ?? PHOTO_DEFAULT_MM;
