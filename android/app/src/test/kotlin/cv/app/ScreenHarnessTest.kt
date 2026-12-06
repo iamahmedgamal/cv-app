@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.assertIsDisplayed
@@ -263,6 +264,14 @@ class ScreenHarnessTest {
                 places[0].performClick()
                 rule.waitForIdle()
                 val opened = shot()
+                val rows = rule.onAllNodes(hasTestTag("check.place.row")).fetchSemanticsNodes().map { n ->
+                    n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.joinToString(" ") { it.text } ?: ""
+                }
+                rows.forEach { println("harness: place row: [$it]") }
+                assertTrue(rows.isNotEmpty(), "the places card opened with no place rows")
+                if (lang == "en") {
+                    assertTrue(rows.none { it.contains("job 3") }, "a row names a third job on a document with two entries left: $rows")
+                }
                 val f3 = File(outDir, "check-places.png")
                 f3.outputStream().use { it.write(opened) }
                 assertTrue(f3.length() > 1000, "the places frame is empty: a failed run left a file that reads as a frame")
@@ -460,12 +469,14 @@ class ScreenHarnessTest {
         return Codec.parseDocument(url.readText())
     }
 
+    @Config(sdk = [33], qualifiers = "w320dp-h2400dp-xhdpi")
     @Test fun checkPlacesAfterMiddleDeletionEnglish() = shootAll(
         "en", tag = "-enplaces-del", doc = middleDeletionDoc(),
         jobText = "Backend engineer, Kotlin, PostgreSQL, Kubernetes, Terraform, observability and on-call rotation.",
         capturePlaces = true,
     )
 
+    @Config(sdk = [33], qualifiers = "w320dp-h2400dp-xhdpi")
     @Test fun checkPlacesAfterMiddleDeletionArabic() = shootAll(
         "ar", tag = "-arplaces-del", doc = middleDeletionDoc(),
         jobText = "\u0645\u0647\u0646\u062f\u0633 \u0628\u0627\u0643 \u0627\u0646\u062f\u060c Kotlin\u060c PostgreSQL\u060c Kubernetes\u060c Terraform\u060c \u0645\u0631\u0627\u0642\u0628\u0629 \u0627\u0644\u0623\u0646\u0638\u0645\u0629 \u0648\u0627\u0644\u0645\u0646\u0627\u0648\u0628\u0627\u062a.",

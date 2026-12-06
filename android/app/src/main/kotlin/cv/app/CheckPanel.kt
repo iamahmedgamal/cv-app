@@ -300,7 +300,7 @@ fun CheckPanel(vm: AppViewModel, cvId: String, openAts: () -> Unit = {}, onOpenF
                         for (x in g) {
                             Column(Modifier.fillMaxWidth()) {
                                 ClickRow({ onOpenField(x.path) }) {
-                                    Text(placeLabel(x.path), Modifier.weight(1f))
+                                    Text(placeLabel(x.path), Modifier.weight(1f).testTag("check.place.row"))
                                     Chevron()
                                 }
                                 res?.second?.get(x.id)?.let { fx ->
