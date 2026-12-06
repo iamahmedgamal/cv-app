@@ -1,0 +1,127 @@
+package cv.core
+
+/**
+ * The merge model behind cross-device sync.
+ *
+ * Deliberately provider-agnostic: no Firebase, no account, no network, no clock of its own. It answers one question -
+ * given the state on this device and the state in the remote store, what is the merged state, and what has to be
+ * written on each side.
+ *
+ * The time a CV last changed lives on the CV itself ([CvView.updatedAtMillis]) rather than in a map beside it, because
+ * a timestamp kept in a second place is a timestamp that disagrees with the document the first time anything is
+ * imported, restored or written by an older build. A CV with no timestamp (written before this existed) reads as 0 and
+ * loses to any dated copy.
+ */
+data class SyncState(
+    val document: CvDocument,
+    val versions: List<CvVersion> = emptyList(),
+    /** When the profile last changed. The profile is one object, so it syncs whole rather than field by field. */
+    val profileChangedAt: Long = 0L,
+    /** cvId -> when it was deleted here. A tombstone, so a deletion is never mistaken for an absence. */
+    val deletedAt: Map<String, Long> = emptyMap(),
+) {
+    fun cv(id: String): CvView? = document.cvs.firstOrNull { it.id == id }
+    fun changedAt(id: String): Long = cv(id)?.updatedAtMillis ?: 0L
+}
+
+/** What has to move, per side. A plan with no actions is the normal case for a sync tick that has nothing to do. */
+sealed interface SyncAction {
+    data object PushProfile : SyncAction
+    data object PullProfile : SyncAction
+    data class PushCv(val cvId: String) : SyncAction
+    data class PullCv(val cvId: String) : SyncAction
+    data class DeleteRemote(val cvId: String) : SyncAction
+    data class DeleteLocal(val cvId: String) : SyncAction
+    data class PushVersion(val cvId: String, val versionId: Long) : SyncAction
+    data class PullVersion(val cvId: String, val versionId: Long) : SyncAction
+}
+
+data class SyncPlan(val merged: SyncState, val actions: List<SyncAction>) {
+    val pushes: Int
+        get() = actions.count {
+            it is SyncAction.PushProfile || it is SyncAction.PushCv || it is SyncAction.PushVersion || it is SyncAction.DeleteRemote
+        }
+    val pulls: Int
+        get() = actions.count {
+            it is SyncAction.PullProfile || it is SyncAction.PullCv || it is SyncAction.PullVersion || it is SyncAction.DeleteLocal
+        }
+}
+
+object Sync {
+
+    /**
+     * Merge [local] and [remote]. The result is symmetric: merge(a, b).merged == merge(b, a).merged for every pair where
+     * the two sides do not carry the same timestamp with different content, in which case the local copy wins and is
+     * pushed, so the next tick has nothing left to decide.
+     */
+    fun merge(local: SyncState, remote: SyncState, maxVersions: Int = VersionLog.MAX_VERSIONS): SyncPlan {
+        val actions = mutableListOf<SyncAction>()
+
+        // ---- profile: one object, whole-copy last-writer-wins
+        val profileSource = when {
+            local.profileChangedAt > remote.profileChangedAt -> { actions += SyncAction.PushProfile; local.document.profile }
+            remote.profileChangedAt > local.profileChangedAt -> { actions += SyncAction.PullProfile; remote.document.profile }
+            else -> local.document.profile
+        }
+
+        // ---- CVs: per-CV last-writer-wins, with deletions carried as tombstones
+        val ids = LinkedHashSet<String>()
+        ids += local.document.cvs.map { it.id }
+        ids += remote.document.cvs.map { it.id }
+        ids += local.deletedAt.keys
+        ids += remote.deletedAt.keys
+
+        val kept = mutableListOf<CvView>()
+        val tombstones = LinkedHashMap<String, Long>()
+
+        for (id in ids) {
+            val l = local.cv(id)
+            val r = remote.cv(id)
+            val deletedAt = maxOf(local.deletedAt[id] ?: -1L, remote.deletedAt[id] ?: -1L)
+            val newestCopy = maxOf(local.changedAt(id), remote.changedAt(id))
+
+            if (deletedAt >= 0 && deletedAt >= newestCopy) {
+                // The deletion is the newest thing that happened to this CV. It stays deleted on both sides.
+                tombstones[id] = deletedAt
+                if (r != null) actions += SyncAction.DeleteRemote(id)
+                if (l != null) actions += SyncAction.DeleteLocal(id)
+                continue
+            }
+
+            when {
+                l != null && r == null -> { kept += l; actions += SyncAction.PushCv(id) }
+                l == null && r != null -> { kept += r; actions += SyncAction.PullCv(id) }
+                l != null && r != null -> {
+                    if (local.changedAt(id) > remote.changedAt(id)) { kept += l; actions += SyncAction.PushCv(id) }
+                    else if (remote.changedAt(id) > local.changedAt(id)) { kept += r; actions += SyncAction.PullCv(id) }
+                    else {
+                        kept += l
+                        if (l != r) actions += SyncAction.PushCv(id) // same time, different content: local wins, once
+                    }
+                }
+            }
+        }
+
+        // ---- versions: union by (cvId, id), newest ten per CV
+        val localVersions = local.versions.associateBy { it.cvId to it.id }
+        val remoteVersions = remote.versions.associateBy { it.cvId to it.id }
+        val allVersions = LinkedHashMap<Pair<String, Long>, CvVersion>()
+        localVersions.forEach { (k, v) -> allVersions[k] = v }
+        remoteVersions.forEach { (k, v) -> allVersions.putIfAbsent(k, v) }
+        localVersions.forEach { (k, _) -> if (!remoteVersions.containsKey(k)) actions += SyncAction.PushVersion(k.first, k.second) }
+        remoteVersions.forEach { (k, _) -> if (!localVersions.containsKey(k)) actions += SyncAction.PullVersion(k.first, k.second) }
+
+        val mergedVersions = allVersions.values
+            .groupBy { it.cvId }
+            .flatMap { (_, list) -> list.sortedWith(compareByDescending<CvVersion> { it.savedAtMillis }.thenByDescending { it.id }).take(maxVersions) }
+            .sortedWith(compareBy<CvVersion> { it.cvId }.thenBy { it.savedAtMillis }.thenBy { it.id })
+
+        val merged = SyncState(
+            document = local.document.copy(profile = profileSource, cvs = kept),
+            versions = mergedVersions,
+            profileChangedAt = maxOf(local.profileChangedAt, remote.profileChangedAt),
+            deletedAt = tombstones,
+        )
+        return SyncPlan(merged, actions)
+    }
+}

@@ -122,6 +122,11 @@ interface ProfileItem {
     val fields: Map<String, FieldView> = emptyMap(),
     val overrides: Map<String, LText> = emptyMap(),
     val translationOf: String? = null, val jobId: String? = null,
+    /**
+     * When this CV last changed, in millis. The one timestamp cross-device sync stands on: a CV without it (written
+     * before it existed) reads as 0 and loses to any dated copy. Absent from the JSON until the CV is saved.
+     */
+    val updatedAtMillis: Long? = null,
 )
 
 @Serializable data class CvDocument(val schemaVersion: Int, val profile: Profile, val cvs: List<CvView>)
