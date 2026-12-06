@@ -29,6 +29,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import cv.core.AccountController
+import cv.core.AccountState
 import cv.core.PdfOptions
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.contentOrNull
@@ -207,6 +209,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * this view model read from the old collection is this method's job, or the previous collection's document stays
      * on screen under the new session.
      */
+    /**
+     * Follow an account controller. A verified uid moves the collection; anything else returns to guest. Signing out
+     * is a session change like any other, and the account's document must leave the screen rather than stay under a
+     * guest header.
+     */
+    fun observeSessions(controller: AccountController): () -> Unit =
+        controller.observe { state ->
+            // Unknown is not a session either: it means the app is still asking, and guest is what it reads until an
+            // account is verified. Only a SignedIn state may open an account's collection.
+            onSession((state as? AccountState.SignedIn)?.account?.id)
+        }
+
     fun onSession(verifiedUid: String?) {
         val changed = collections.switchTo(verifiedUid) { left -> left.save(_doc.value, null) }
         if (!changed) return

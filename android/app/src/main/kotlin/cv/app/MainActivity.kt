@@ -32,12 +32,13 @@ class MainActivity : ComponentActivity() {
         } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (t: Throwable) {
             app.cv.pdf.UnavailablePdfEngine("engine load failed: " + (t.message ?: t.javaClass.simpleName))
         }
-        // Account entry remains unavailable until local guest/account storage is isolated.
-        val accountController: AccountController = object : AccountController {
-            override fun state() = cv.core.AccountState.SignedOut
-            override fun signIn() {}
-            override fun signOut() {}
-        }
+        // Local storage is isolated per session now (SessionCollections flushes into the collection being left and
+        // only then moves), so the real controller can stand here. It authenticates and nothing else: no document
+        // leaves the device until a transport has a call site, and FirestoreTransport has none.
+        val controller = GoogleAccountController(this) { intent -> accountResult.launch(intent) }
+        accounts = controller
+        vm.observeSessions(controller)
+        val accountController: AccountController = controller
         val fonts = AppFonts(this)
         setContent {
             val lang by vm.uiLang.collectAsState()
