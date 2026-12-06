@@ -1,6 +1,8 @@
 package cv.app
 
 import android.os.Bundle
+import androidx.activity.result.contract.ActivityResultContracts
+import cv.core.AccountController
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -15,6 +17,12 @@ import androidx.compose.runtime.setValue
 
 class MainActivity : ComponentActivity() {
     private val vm: AppViewModel by viewModels()
+    private var accounts: GoogleAccountController? = null
+    private val accountResult = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        accounts?.result(result.data)
+    }
+    override fun onDestroy() { accounts?.close(); super.onDestroy() }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // The engine is loaded once here. If the native library cannot load on this device, the app must still open:
@@ -24,22 +32,25 @@ class MainActivity : ComponentActivity() {
         } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (t: Throwable) {
             app.cv.pdf.UnavailablePdfEngine("engine load failed: " + (t.message ?: t.javaClass.simpleName))
         }
+        val accountController = GoogleAccountController(this) { accountResult.launch(it) }
+        accounts = accountController
         val fonts = AppFonts(this)
         setContent {
             val lang by vm.uiLang.collectAsState()
             val theme by vm.theme.collectAsState()
-            AppTheme(vm, fonts, lang, theme) { Root(vm) }
+            AppTheme(vm, fonts, lang, theme) { Root(vm, accountController) }
         }
     }
 }
 
 @Composable
-fun Root(vm: AppViewModel) {
+fun Root(vm: AppViewModel, accounts: AccountController) {
     var stack by remember { mutableStateOf(listOf<Screen>(Screen.Home)) }
     fun go(s: Screen) { stack = stack + s }
     fun back() { if (stack.size > 1) stack = stack.dropLast(1) }
     BackHandler(stack.size > 1) { back() }
     when (val s = stack.last()) {
+        Screen.Account -> AccountScreen(accounts, ::back)
         Screen.Home -> HomeScreen(vm, ::go)
         Screen.Profile -> ProfileHub(vm, ::go, ::back)
         Screen.ProfilePersonal -> PersonalEditor(vm, ::back)

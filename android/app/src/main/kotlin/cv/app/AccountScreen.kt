@@ -1,6 +1,7 @@
 package cv.app
 
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,7 +23,11 @@ fun AccountScreen(controller: AccountController, back: () -> Unit) {
     val env = LocalEnv.current
     // The controller is the source of truth. This only re-reads it after an action, so the screen never invents a state
     // it was not told, and Unknown stays on screen while the app is still asking.
-    var state by remember { mutableStateOf(controller.state()) }
+    var state by remember(controller) { mutableStateOf(controller.state()) }
+    DisposableEffect(controller) {
+        val unsubscribe = controller.observe { state = it }
+        onDispose { unsubscribe() }
+    }
     Page(env.t("ui.account.title"), back) { pad ->
         ListPage(pad) {
             when (val s = state) {

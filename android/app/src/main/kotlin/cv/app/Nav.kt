@@ -1,6 +1,7 @@
 package cv.app
 
 sealed class Screen {
+    object Account : Screen()
     object Home : Screen()
     object Profile : Screen()
     data class ProfileList(val key: String) : Screen()          // key: section kind or custom/<id>

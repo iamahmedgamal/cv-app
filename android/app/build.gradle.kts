@@ -1,4 +1,5 @@
 plugins {
+    id("com.google.gms.google-services")
     id("com.android.application")
     kotlin("android")
     kotlin("plugin.serialization")
@@ -40,6 +41,10 @@ android {
 }
 
 dependencies {
+    implementation(platform("com.google.firebase:firebase-bom:32.7.4"))
+    implementation("com.google.firebase:firebase-auth")
+    implementation("com.google.firebase:firebase-firestore")
+    implementation("com.google.android.gms:play-services-auth:20.7.0")
     implementation("com.tom-roush:pdfbox-android:2.0.27.0") // PDF text for the importer (lane D). UNPROVEN on a phone.
     implementation(project(":core"))
     implementation("androidx.core:core-ktx:1.10.1")

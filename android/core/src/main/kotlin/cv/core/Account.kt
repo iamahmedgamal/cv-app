@@ -24,6 +24,8 @@ interface AccountController {
     fun state(): AccountState
     fun signIn()
     fun signOut()
+    /** Subscribe to asynchronous changes. Returns the unsubscribe action. */
+    fun observe(listener: (AccountState) -> Unit): () -> Unit { listener(state()); return {} }
 }
 
 /**
