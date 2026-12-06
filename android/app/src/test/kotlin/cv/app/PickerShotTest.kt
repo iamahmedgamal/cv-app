@@ -84,8 +84,14 @@ class PickerShotTest {
         val drawn = vm.lookFamilies.flatMap { it.second }
         println("registry order (${registry.size}): " + registry.joinToString(" "))
         println("picker order   (${drawn.size}): " + drawn.joinToString(" "))
-        kotlin.test.assertEquals(registry.toSet(), drawn.toSet(), "picker draws exactly the registry looks")
-        kotlin.test.assertEquals(registry.size, drawn.size, "no duplicates or extras")
+        // The registry holds twenty looks; the picker shows the ones the engine template declares. institutional-1 is
+        // withheld on purpose - its tile stays out until a full sweep and a promoted build - so the expectation is the
+        // registry minus that one. Naming it is the point: a look that vanishes from the picker without this set
+        // changing fails, and so does one that appears without being removed from it.
+        val withheld = setOf("institutional-1")
+        kotlin.test.assertEquals(withheld, registry.filterNot { it in drawn }.toSet(), "the picker withholds exactly the looks named here")
+        kotlin.test.assertEquals(registry.filterNot { it in withheld }.toSet(), drawn.toSet(), "picker draws every registry look except the withheld ones")
+        kotlin.test.assertEquals(registry.count { it !in withheld }, drawn.size, "no duplicates or extras")
         assertTrue(f.length() > 1000, "png written (${f.length()} bytes)")
     }
 }
