@@ -2,12 +2,14 @@ package cv.core
 
 import java.io.File
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * The two catalog keys that carry ICU plural syntax (label.years, check.repeated_word) must format cleanly in en and ar
- * through the same IcuFormat the app uses, with no leftover braces and no key-marker fallback.
+ * Every catalog key that carries ICU plural syntax must format cleanly in en and ar through the same IcuFormat the app
+ * uses, with no leftover braces, no key-marker fallback, and the count always visible - as a numeral, or, in Arabic, as
+ * the word the language uses for 1 and 2.
  */
 class IcuCatalogPluralTest {
     private val contracts = File(System.getProperty("contractsDir") ?: "../contracts")
@@ -23,20 +25,30 @@ class IcuCatalogPluralTest {
         nameRe.findAll(raw).map { it.groupValues[1] }.toSet().associate { if (it == "n") it to n else it to "x" }
 
     @Test fun pluralKeysFormatInBothLocales() {
-        val keys = listOf("label.years", "check.repeated_word")
         val ns = listOf(0L, 1L, 2L, 3L, 11L, 100L)
         for (code in listOf("en", "ar")) {
             val cat = catalog(code)
+            // Every key carrying plural syntax, so a new one is covered the day it lands.
+            val keys = (cat.filterValues { it.contains(", plural,") }.keys + "label.years").distinct().sorted()
             for (k in keys) {
                 val raw = cat[k] ?: error("$code missing $k")
+                val isPlural = raw.contains(", plural,")
                 val out = ns.map { IcuFormat.format(raw, code, argsFor(raw, it)) }
                 println("$code $k raw=$raw -> ${out.joinToString(" | ")}")
                 dump.append("$code $k: raw=").append(raw).append("\n  -> ").append(out.joinToString(" | ")).append('\n')
                 for ((i, s) in out.withIndex()) {
                     assertFalse(s.contains('{') || s.contains('}'), "$code $k n=${ns[i]} left braces: $s")
                     assertFalse(s.contains('\u27E6'), "$code $k n=${ns[i]} fell back to key marker")
-                    assertTrue(s.contains(ns[i].toString()), "$code $k n=${ns[i]} lost the number: $s")
+                    // The rule, with no per-key exception left: an Arabic plural block writes 1 and 2 as a word
+                    // («مرة واحدة», «مرتين», «شهرين», «كلمتان», «سنة واحدة», «سنتان») and carries no numeral; every other
+                    // count, in every language, keeps one.
+                    if (code == "ar" && isPlural && ns[i] in 1L..2L) {
+                        assertFalse(s.contains(ns[i].toString()), "$code $k n=${ns[i]} kept a numeral Arabic fuses: $s")
+                    } else {
+                        assertTrue(s.contains(ns[i].toString()), "$code $k n=${ns[i]} lost the number: $s")
+                    }
                 }
+                assertEquals(ns.size, out.toSet().size, "$code $k: two counts rendered the same: ${out.joinToString(" | ")}")
             }
         }
         File("/tmp/icu-plural-out.txt").writeText(dump.toString(), Charsets.UTF_8)

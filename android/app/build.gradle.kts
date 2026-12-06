@@ -69,6 +69,31 @@ tasks.withType<Test>().configureEach {
     (project.findProperty("nativeSoDir") as String?)?.let { systemProperty("java.library.path", it) }
     (project.findProperty("contractsDir") as String?)?.let { systemProperty("contractsDir", it) }
     (project.findProperty("importFixturesDir") as String?)?.let { systemProperty("importFixturesDir", it) }
+
+    // Suites that need a tree or a binary which is not in this repository. They read a property in a field initialiser
+    // or load libcvtypst through JNI, so without the property they throw inside the test and the run reads as a
+    // regression. Same rule as core/build.gradle.kts: exclude only when the property is absent, and print the exclusion
+    // by name, so a missing directory or .so can never look like a failure or a pass.
+    val needsImportFixturesDir = listOf(
+        "cv.app.PdfImportHostTest",
+        "cv.app.PdfImportSweepTest",
+        "cv.app.WarningBreakdownTest"
+    )
+    val needsNativeSoDir = listOf(
+        "com.cvapp.pdf.TypstNativeSmokeTest",
+        "com.cvapp.pdf.LongTokenRenderTest",
+        "com.cvapp.pdf.AllCasesRenderTest"
+    )
+    val excluded = mutableListOf<String>()
+    if (project.findProperty("importFixturesDir") == null) excluded += needsImportFixturesDir
+    if (project.findProperty("nativeSoDir") == null) excluded += needsNativeSoDir
+    if (excluded.isNotEmpty()) {
+        filter { excluded.forEach { excludeTestsMatching(it) } }
+        doFirst {
+            logger.lifecycle("EXCLUDED, not run (no property points at the tree or binary they need): " + excluded.joinToString(", "))
+        }
+    }
+
     // A failure has to say what it expected, not just where it threw: without this a failing assertEquals prints only
     // the class and the line, which is not enough to tell a regression from a test that was never true.
     testLogging { events("passed", "failed", "skipped"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }

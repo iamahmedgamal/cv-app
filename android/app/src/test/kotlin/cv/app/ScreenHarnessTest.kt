@@ -16,8 +16,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -74,11 +75,14 @@ class ScreenHarnessTest {
         level: Int = 1,
         case: String = "corpus/cases/01-ar-experienced.json",
         jobText: String = "",
+        doc: cv.core.CvDocument? = null,
+        only: Set<String> = emptySet(),
+        capturePlaces: Boolean = false,
     ) {
         val app = RuntimeEnvironment.getApplication()
         Settings.of(app).uiLang = lang
         val corpus = File(System.getProperty("contractsDir") ?: "../../contracts", case)
-        val seeded = Codec.parseDocument(corpus.readText())
+        val seeded = doc ?: Codec.parseDocument(corpus.readText())
         FileCvStore(File(app.filesDir, "cv")).save(seeded, seeded.cvs.first().id)
         Engines.pdf = StubPdf(pages, level)
         val vm = AppViewModel(app)
@@ -126,6 +130,8 @@ class ScreenHarnessTest {
             "fit" to { Box(Modifier.fillMaxSize().padding(12.dp)) { FitPanel(vm, cvId) } },
         )
 
+        val shoot = if (only.isEmpty()) screens else screens.filter { it.first in only }
+
         var current by mutableStateOf<@Composable () -> Unit>({})
         rule.setContent {
             val d = LocalDensity.current
@@ -136,7 +142,7 @@ class ScreenHarnessTest {
             }
         }
         val outDir = File("build/harness/$lang$tag").apply { mkdirs() }
-        for ((name, screen) in screens) {
+        for ((name, screen) in shoot) {
             current = screen
             rule.waitForIdle()
             // Check mode runs its checks on Dispatchers.Default behind a 500ms delay, and waitForIdle does not see that
@@ -174,23 +180,65 @@ class ScreenHarnessTest {
             f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
             println("harness: ${f.absolutePath} ${bmp.width}x${bmp.height} ${f.length()} bytes")
             assertTrue(f.length() > 1000, "png written for $name")
-            // A frame that does not contain the control is no evidence about the control. In the collapsed list the
-            // "Show all" button sits below the fold, so the show-all variant gets a second frame taken at the bottom of
-            // the panel. Swipes, not a scroll-to-node: the panel is a plain scrolling Column and a drag cannot fire a
-            // click on the way past.
             if (name == "check" && tag == "-showall") {
-                val scroller = rule.onAllNodes(hasTestTag("check.scroll"))
-                repeat(8) {
-                    scroller[0].performTouchInput { swipeUp() }
-                    rule.waitForIdle()
+                // The control this frame is about has to be on screen in the frame that claims to show it.
+                val showAll = rule.onNode(hasTestTag("check.showAll"))
+                showAll.performScrollTo()
+                rule.waitForIdle()
+                showAll.assertIsDisplayed()
+                val v4 = rule.activity.window.decorView
+                val b4 = Bitmap.createBitmap(v4.width, v4.height, Bitmap.Config.ARGB_8888)
+                v4.draw(Canvas(b4))
+                val f4 = File(outDir, "check-showall.png")
+                f4.outputStream().use { b4.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                println("harness: ${f4.absolutePath} (Show all on screen)")
+            }
+            // A frame that does not contain the control is no evidence about the control. The earlier attempt at this
+            // frame swiped eight times and captured whatever was on screen, and the file came out byte-identical to the
+            // frame above: a second capture that cannot show the change proves nothing. This one opens the card's places
+            // and asserts the frame actually changed before writing it.
+            if (name == "check" && capturePlaces) {
+                fun shot(): ByteArray {
+                    val v = rule.activity.window.decorView
+                    val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+                    v.draw(Canvas(b))
+                    val bos = java.io.ByteArrayOutputStream()
+                    b.compress(Bitmap.CompressFormat.PNG, 100, bos)
+                    return bos.toByteArray()
                 }
-                val v2 = rule.activity.window.decorView
-                val b2 = Bitmap.createBitmap(v2.width, v2.height, Bitmap.Config.ARGB_8888)
-                v2.draw(Canvas(b2))
-                val f2 = File(outDir, "check-bottom.png")
-                f2.outputStream().use { b2.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                println("harness: ${f2.absolutePath} (scrolled to the end of the panel)")
-                assertTrue(f2.length() > 1000, "scrolled png written for check")
+                var baseline = f.readBytes()
+                var places = rule.onAllNodes(hasTestTag("check.places"))
+                // The card that carries places can sit below the first three: until the list is expanded the panel shows
+                // three cards and a "Show all" control, so a places control that is in the list can still be off screen.
+                // The frame expands the list first and compares against that frame, so the change asserted below is the
+                // card opening and not the list growing.
+                if (places.fetchSemanticsNodes().isEmpty()) {
+                    val expand = rule.onAllNodes(hasTestTag("check.showAll"))
+                    if (expand.fetchSemanticsNodes().isNotEmpty()) {
+                        expand[0].performScrollTo()
+                        expand[0].performClick()
+                        rule.waitForIdle()
+                        baseline = shot()
+                        places = rule.onAllNodes(hasTestTag("check.places"))
+                    }
+                }
+                // Required, not optional: a run that asks for the places frame and cannot find the control has produced
+                // no evidence, and writing nothing would look the same as a frame nobody opened.
+                assertTrue(
+                    places.fetchSemanticsNodes().isNotEmpty(),
+                    "the check frame has no check.places control, so there is no places frame to write",
+                )
+                places[0].performScrollTo()
+                places[0].performClick()
+                rule.waitForIdle()
+                val opened = shot()
+                val f3 = File(outDir, "check-places.png")
+                f3.outputStream().use { it.write(opened) }
+                assertTrue(
+                    !opened.contentEquals(baseline),
+                    "opening the places produced the same frame: the card did not open",
+                )
+                println("harness: ${f3.absolutePath} (places open)")
             }
         }
     }
@@ -200,18 +248,65 @@ class ScreenHarnessTest {
      * actually show the show-all branch. Findings come from the real engine (one Assist, the same data the app loads);
      * only the page count is the stub's.
      */
-    private fun findingsPerCase(app: android.app.Application): List<Triple<String, Int, Int>> {
+    private fun findingsPerCase(app: android.app.Application, onlyLocale: String? = null): List<Triple<String, Int, Int>> {
         val assist = cv.core.assist.Assist(cv.core.assist.AssistData { n ->
             app.assets.open("assist/$n").bufferedReader(Charsets.UTF_8).use { it.readText() }
         })
         val dir = File(System.getProperty("contractsDir") ?: "../../contracts", "corpus/cases")
-        return dir.listFiles().orEmpty().filter { it.name.endsWith(".json") }.sortedBy { it.name }.map { f ->
+        return dir.listFiles().orEmpty().filter { it.name.endsWith(".json") }
+            .filter { onlyLocale == null || Codec.parseDocument(it.readText()).cvs.firstOrNull()?.locale == onlyLocale }
+            .sortedBy { it.name }.map { f ->
             val doc = Codec.parseDocument(f.readText())
             val json = cv.core.Codec.json.encodeToJsonElement(cv.core.CvDocument.serializer(), doc)
                 as kotlinx.serialization.json.JsonObject
             val r = runCatching { assist.runChecks(json, doc.cvs.first().id, 2, null) }
             Triple(f.name, r.getOrNull()?.findings?.size ?: -1, r.getOrNull()?.completeness?.percent ?: -1)
         }
+    }
+
+    /**
+     * The Show all fixture, from this module's own test resources: a CV with several different problems in it, so the
+     * panel has more than three cards to show. It is not a corpus case on purpose - the corpus is a parity contract with
+     * its own expected output, and this is a harness fixture whose only job is to make one branch of the panel exist.
+     */
+    private fun showAllFixture(): cv.core.CvDocument {
+        val url = javaClass.classLoader!!.getResource("harness/showall-multi-problem.json")
+            ?: error("harness/showall-multi-problem.json is missing from the test resources")
+        return Codec.parseDocument(url.readText())
+    }
+
+    /**
+     * The distinct problems a document's findings make, keyed the way the panel keys them: the rendered sentence, plus
+     * the section it sits in. The section half only ever splits a problem further, so the sentences alone are a lower
+     * bound: four sentences here are four cards there, whatever the sections turn out to be.
+     */
+    /** The same sentences with the number of places each was found in, so a frame can assert it has places to open. */
+    private fun problemCounts(app: android.app.Application, doc: cv.core.CvDocument, lang: String): List<Pair<String, Int>> {
+        val assist = cv.core.assist.Assist(cv.core.assist.AssistData { n ->
+            app.assets.open("assist/$n").bufferedReader(Charsets.UTF_8).use { it.readText() }
+        })
+        val json = cv.core.Codec.json.encodeToJsonElement(cv.core.CvDocument.serializer(), doc)
+            as kotlinx.serialization.json.JsonObject
+        val strings = UiStrings(app)
+        val findings = runCatching { assist.runChecks(json, doc.cvs.first().id, 2, null) }.getOrNull()?.findings.orEmpty()
+        return findings.map { f ->
+            val ps = f.params.orEmpty().map { (k, v) -> k to v }.toTypedArray()
+            strings.get(lang, f.messageKey, *ps)
+        }.groupingBy { it }.eachCount().toList().sortedByDescending { it.second }
+    }
+
+    private fun distinctProblems(app: android.app.Application, doc: cv.core.CvDocument, lang: String): List<String> {
+        val assist = cv.core.assist.Assist(cv.core.assist.AssistData { n ->
+            app.assets.open("assist/$n").bufferedReader(Charsets.UTF_8).use { it.readText() }
+        })
+        val json = cv.core.Codec.json.encodeToJsonElement(cv.core.CvDocument.serializer(), doc)
+            as kotlinx.serialization.json.JsonObject
+        val strings = UiStrings(app)
+        val findings = runCatching { assist.runChecks(json, doc.cvs.first().id, 2, null) }.getOrNull()?.findings.orEmpty()
+        return findings.map { f ->
+            val ps = f.params.orEmpty().map { (k, v) -> k to v }.toTypedArray()
+            strings.get(lang, f.messageKey, *ps)
+        }.distinct()
     }
 
     @Test fun everyScreenEnglish() = shootAll("en")
@@ -234,20 +329,44 @@ class ScreenHarnessTest {
     )
 
     /**
-     * The show-all branch: more findings than the three the panel shows, so the frame has to have "Show all (n)" in it.
-     * The case is chosen from the printed counts rather than guessed, and the choice is printed too. Stubbed like every
-     * frame here: the page count.
+     * The show-all branch: more than three *problems*, because that is the number the panel counts. It shows three cards
+     * and then "Show all (n)", and the control only exists when the cards number more than three.
+     *
+     * It is also the English frame that opens a problem's places, so the fixture carries one problem twice: two one-word
+     * bullets in the same entry, "Managed" and "Owned", both of which the checks call "Very short. Say what you did and
+     * the result." The places control exists only for a problem found in more than one place, so a fixture with one place
+     * per problem would render no control and the capture would be refused - which is what happened before the second
+     * bullet was added. The repeat is asserted below, not assumed.
+     *
+     * A corpus case cannot supply this frame. The panel's problem is the rendered sentence plus the section it sits in,
+     * and the corpus tops out at three of those: 06-ar-multi-page's eighteen findings are one repeated word in one
+     * section, which is one problem. So the fixture is the harness's own, built to carry several different problems at
+     * once, and the count is asserted before the frame is taken rather than discovered in the failure.
+     *
+     * What this frame proves is that the branch exists and that the control is on screen when the frame is written. It
+     * proves nothing about how good the control is: the document behind it was written to trip six checks at once and no
+     * real CV looks like it. And the six problems are predicted from the check code, not observed - the assertion below
+     * is what turns the prediction into a fact, and it fails with the sentences if it is wrong.
      */
     @Test fun checkShowAll() {
-        val counts = findingsPerCase(RuntimeEnvironment.getApplication())
-        counts.forEach { println("harness: case ${it.first} findings=${it.second} completeness=${it.third}%") }
-        val over = counts.filter { it.second > 3 }
-        val pick = over.maxByOrNull { it.second } ?: counts.maxByOrNull { it.second }!!
-        println("harness: show-all case ${pick.first} with ${pick.second} findings (${over.size} cases have more than three)")
+        val app = RuntimeEnvironment.getApplication()
+        val doc = showAllFixture()
+        val problems = distinctProblems(app, doc, "en")
+        problems.forEach { println("harness: show-all problem: $it") }
+        assertTrue(
+            problems.size > 3,
+            "the show-all fixture yields ${problems.size} distinct problem(s) and the control needs four: $problems",
+        )
+        val counts = problemCounts(app, doc, "en")
+        counts.filter { it.second > 1 }.forEach { println("harness: show-all repeated: ${it.second}x ${it.first}") }
+        assertTrue(
+            counts.any { it.second > 1 },
+            "no problem in the show-all fixture is found in more than one place, so the places control has nothing to open: $counts",
+        )
         shootAll(
-            "en", tag = "-showall",
-            case = "corpus/cases/${pick.first}",
+            "en", tag = "-showall", doc = doc,
             jobText = "Backend engineer, Kotlin, PostgreSQL, Kubernetes, Terraform, observability and on-call rotation.",
+            capturePlaces = true,
         )
     }
 
@@ -257,7 +376,11 @@ class ScreenHarnessTest {
      * to show that sentence in the direction it will actually be read in.
      */
     @Test fun checkFindingsArabic() {
-        val counts = findingsPerCase(RuntimeEnvironment.getApplication())
+        // Arabic frame, Arabic content. The places this frame exists to show are the CV's own words, so the case has to
+        // be an Arabic one: picking the highest-finding case from the whole corpus let an English case win, which made an
+        // Arabic-labelled frame quote English words.
+        val counts = findingsPerCase(RuntimeEnvironment.getApplication(), onlyLocale = "ar")
+        check(counts.isNotEmpty()) { "no Arabic corpus case was found to shoot the Arabic findings frame from" }
         val over = counts.filter { it.second > 3 }
         val pick = over.maxByOrNull { it.second } ?: counts.maxByOrNull { it.second }!!
         println("harness: arabic findings case ${pick.first} with ${pick.second} findings")
@@ -268,6 +391,64 @@ class ScreenHarnessTest {
         )
     }
 
+    /**
+     * The Arabic places frame that 09 owes. `check-places.png` is written only for a run that asks for it, and the only
+     * one that did was the English show-all run, so the Arabic frame the delivery list requires did not exist at all:
+     * `checkFindingsArabic` never opens the card. This run does, on the Arabic case with the most findings, so the places
+     * it quotes are the CV's own Arabic words.
+     */
+    @Test fun checkPlacesArabic() {
+        val counts = findingsPerCase(RuntimeEnvironment.getApplication(), onlyLocale = "ar")
+        check(counts.isNotEmpty()) { "no Arabic corpus case was found to shoot the Arabic places frame from" }
+        val pick = counts.maxByOrNull { it.second }!!
+        println("harness: arabic places case ${pick.first} with ${pick.second} findings")
+        shootAll(
+            "ar", tag = "-arplaces",
+            case = "corpus/cases/${pick.first}",
+            jobText = "\u0645\u0647\u0646\u062f\u0633 \u0628\u0627\u0643 \u0627\u0646\u062f\u060c Kotlin\u060c PostgreSQL\u060c Kubernetes\u060c Terraform\u060c \u0645\u0631\u0627\u0642\u0628\u0629 \u0627\u0644\u0623\u0646\u0638\u0645\u0629 \u0648\u0627\u0644\u0645\u0646\u0627\u0648\u0628\u0627\u062a.",
+            capturePlaces = true,
+        )
+    }
+
+    /**
+     * The editor at the smallest width together with the largest font scale. Either alone leaves a row room to breathe;
+     * together they are where a label, its strike and its switch share about 230dp, and it is the combination nobody
+     * shoots. The device is narrowed for this test only - the rest of the harness stays at 320dp.
+     */
+    @Config(sdk = [33], qualifiers = "w280dp-h1400dp-xhdpi")
+    @Test fun editorAtSmallestWidthAndLargestFont() = shootAll("ar", tag = "-narrow-fs2", fontScale = 2.0f)
+
     /** The largest system font scale, where Arabic labels wrap and the layouts have to hold. */
     @Test fun everyScreenAtLargestFont() = shootAll("ar", tag = "-fs2", fontScale = 2.0f)
+
+    /**
+     * Every screen with an English CV as well as an English UI. `everyScreenEnglish` runs the Arabic corpus case, so its
+     * ATS and export frames carry Arabic CV text; the English twin of the ATS pair has to show an English CV, or the
+     * joined skill line it is a gate for reads in the wrong language.
+     */
+    @Test fun everyScreenWithAnEnglishCv() = shootAll("en", tag = "-en-cv", case = "corpus/cases/02-en-experienced.json")
+
+    /**
+     * The editor bar's page count at the only width where it can overflow. 240dp leaves the label 96dp after the back
+     * icon and the two icon buttons (48dp each, and dp does not scale with the font), while "999 pages" needs 125-128dp
+     * at fontScale 2.0 and "999 صفحة" needs 110-114dp. 240dp is narrower than any device this app ships to, so these
+     * frames prove the ellipsis works, not that a user meets it: see delivery/OVERFLOW-FIXTURE-SPEC.md for the
+     * arithmetic. Only the editor is shot, because the other screens were never laid out at 240dp.
+     */
+    @Config(sdk = [33], qualifiers = "w240dp-h1400dp-xhdpi")
+    @Test fun editorPageCountEllipsisesAtTheNarrowestWidth() =
+        shootAll("en", tag = "-pages999", fontScale = 2.0f, pages = 999, only = setOf("editor"))
+
+    @Config(sdk = [33], qualifiers = "w240dp-h1400dp-xhdpi")
+    @Test fun editorPageCountEllipsisesAtTheNarrowestWidthAr() =
+        shootAll("ar", tag = "-pages999", fontScale = 2.0f, pages = 999, only = setOf("editor"))
+
+    /** Same width and count at the normal font: the control, where the label fits and nothing is ellipsised. */
+    @Config(sdk = [33], qualifiers = "w240dp-h1400dp-xhdpi")
+    @Test fun editorPageCountAtTheNarrowestWidthNormalFont() =
+        shootAll("en", tag = "-pages999-fs1", pages = 999, only = setOf("editor"))
+
+    /** The real-width control at the app's own 320dp and the largest font: the label fits, so nothing is clipped. */
+    @Test fun editorPageCountAtTheHarnessWidthLargestFont() =
+        shootAll("en", tag = "-pages999-w320", fontScale = 2.0f, pages = 999, only = setOf("editor"))
 }

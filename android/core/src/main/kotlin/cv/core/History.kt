@@ -7,6 +7,15 @@ class UndoStack<T>(initial: T, private val limit: Int = 200) {
     var current: T = initial
         private set
 
+    /**
+     * Identity of the undo entry that is current now. It changes when the entry itself changes - a new step, an undo, a
+     * redo - and not when [replaceCurrent] writes inside the entry it is already on. A writer that must land in a
+     * particular entry, such as the render block derived off the main thread, captures this and writes only while it is
+     * still the same entry: [replaceCurrent] would otherwise write into whatever step came next.
+     */
+    var epoch: Long = 0L
+        private set
+
     val canUndo get() = past.isNotEmpty()
     val canRedo get() = future.isNotEmpty()
     val undoSteps get() = past.size
@@ -18,6 +27,7 @@ class UndoStack<T>(initial: T, private val limit: Int = 200) {
         while (past.size > limit) past.removeFirst()
         future.clear()
         current = next
+        epoch++
     }
 
     /** Replaces the current state without a new step (typing inside one step). Redo is cleared like push. */
@@ -27,6 +37,7 @@ class UndoStack<T>(initial: T, private val limit: Int = 200) {
         if (past.isEmpty()) return current
         future.addFirst(current)
         current = past.removeLast()
+        epoch++
         return current
     }
 
@@ -34,6 +45,7 @@ class UndoStack<T>(initial: T, private val limit: Int = 200) {
         if (future.isEmpty()) return current
         past.addLast(current)
         current = future.removeFirst()
+        epoch++
         return current
     }
 }

@@ -59,7 +59,7 @@ fun runImporterParity(dir: File): Triple<Int, Int, String> {
                 "validate-backup" -> Json.canonical(validateBackup(doc["doc"]).map { i -> val o = JObj(); o["key"] = i.key; o["params"] = i.params; o })
                 "docx" -> {
                     val bytes = java.io.File(f.parentFile, name + ".docx").readBytes()
-                    Json.canonical(Docx.extract(bytes))
+                    Json.canonical(app.cvbuilder.importer.Docx.extract(bytes))
                 }
                 "linkedin-csv" -> Json.canonical(importLinkedInCsv(doc["files"].asMap().mapValues { it.value as String }))
                 "human-error" -> {

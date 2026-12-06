@@ -38,10 +38,17 @@ function dirOf(text, fallback) {
   if (!rtl && !lat) return fallback;
   return rtl >= lat ? 'rtl' : 'ltr';
 }
+// One digit system per document: every digit set the app can meet - ASCII, Arabic-Indic or Eastern Arabic-Indic -
+// becomes the document's own set, so a numeral typed in the other system cannot sit beside the rest in a second one.
+// An identifier is not a numeral: phone, email and URL runs are built without this call, so a phone number stays
+// dialable whatever the document's digit system is.
 function toDigits(s, digits) {
-  if (!digits || digits === 'latin') return s;
-  const set = DIGITS[digits];
-  return s.replace(/\d/g, d => set[+d]);
+  const target = !digits || digits === 'latin' ? '0123456789' : (DIGITS[digits] || '0123456789');
+  return s.replace(/[0-9\u0660-\u0669\u06F0-\u06F9]/g, c => {
+    if (c >= '0' && c <= '9') return target[c.charCodeAt(0) - 0x30];
+    if (c >= '\u0660' && c <= '\u0669') return target[c.charCodeAt(0) - 0x0660];
+    return target[c.charCodeAt(0) - 0x06F0];
+  });
 }
 // Split a text into runs. In an RTL locale, Latin/technical terms and numbers become isolated LTR runs.
 export function runsOf(text, locDir, digits, kind = 'text') {
@@ -52,13 +59,14 @@ export function runsOf(text, locDir, digits, kind = 'text') {
     // v1.0.1: trailing sentence punctuation belongs to the RTL text, not to the Latin term ("CRM." -> "CRM" + ".")
     const term = m[0].replace(/[.\-\/&]+$/, '');
     if (!term) { TERM_RE.lastIndex = m.index + 1; continue; }
-    if (m.index > last) runs.push({ text: text.slice(last, m.index), dir: 'rtl', kind });
+    // A numeral inside the RTL text takes the document's digit system too, or a page ends up with two systems
+    if (m.index > last) runs.push({ text: toDigits(text.slice(last, m.index), digits), dir: 'rtl', kind });
     const isNum = /^\d/.test(term);
     runs.push({ text: isNum ? toDigits(term, digits) : term, dir: 'ltr', kind: isNum ? 'number' : 'latin-term', isolate: true });
     last = m.index + term.length;
     TERM_RE.lastIndex = last;
   }
-  if (last < text.length) runs.push({ text: text.slice(last), dir: 'rtl', kind });
+  if (last < text.length) runs.push({ text: toDigits(text.slice(last), digits), dir: 'rtl', kind });
   return runs.filter(r => r.text.length);
 }
 const one = (text, dir, kind, isolate) => ({ text, dir, kind, ...(isolate ? { isolate: true } : {}) });

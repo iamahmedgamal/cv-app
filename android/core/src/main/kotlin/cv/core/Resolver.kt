@@ -46,11 +46,26 @@ object Resolver {
         return if (rtl >= lat) "rtl" else "ltr"
     }
 
+    /**
+     * One digit system per document: every digit set the app can meet - ASCII, Arabic-Indic or Eastern Arabic-Indic -
+     * becomes the document's own set. A numeral typed in the other system is the same numeral, so it is converted rather
+     * than printed beside the rest in a second system, where an Arabic-Indic 5 reads as a zero to a reader expecting 5.
+     *
+     * An identifier is not a numeral: phone, email and URL runs are built without this call, so a phone number stays
+     * dialable and a link stays copyable whatever the document's digit system is.
+     */
     private fun toDigits(s: String, digits: String?): String {
-        if (digits == null || digits == "latin") return s
-        val set = DIGITS[digits] ?: return s
+        val target = if (digits == null || digits == "latin") "0123456789" else DIGITS[digits] ?: "0123456789"
+        if (s.none { it in '0'..'9' || it in '\u0660'..'\u0669' || it in '\u06F0'..'\u06F9' }) return s
         val sb = StringBuilder(s.length)
-        for (c in s) sb.append(if (c in '0'..'9') set[c - '0'] else c)
+        for (c in s) sb.append(
+            when {
+                c in '0'..'9' -> target[c - '0']
+                c in '\u0660'..'\u0669' -> target[c - '\u0660']
+                c in '\u06F0'..'\u06F9' -> target[c - '\u06F0']
+                else -> c
+            }
+        )
         return sb.toString()
     }
 
@@ -70,13 +85,14 @@ object Resolver {
             // v1.0.1: trailing sentence punctuation belongs to the RTL text, not to the Latin term ("CRM." -> "CRM" + ".")
             val term = m.value.trimEnd('.', '-', '/', '&')
             if (term.isEmpty()) { from = m.range.first + 1; continue }
-            if (m.range.first > last) runs.add(run(text.substring(last, m.range.first), "rtl", kind))
+            // A numeral inside the RTL text takes the document's digit system too, or a page ends up with two systems
+            if (m.range.first > last) runs.add(run(toDigits(text.substring(last, m.range.first), digits), "rtl", kind))
             val isNum = term[0] in '0'..'9'
             runs.add(run(if (isNum) toDigits(term, digits) else term, "ltr", if (isNum) "number" else "latin-term", true))
             last = m.range.first + term.length
             from = last
         }
-        if (last < text.length) runs.add(run(text.substring(last), "rtl", kind))
+        if (last < text.length) runs.add(run(toDigits(text.substring(last), digits), "rtl", kind))
         return runs.filter { it.text.isNotEmpty() }
     }
 

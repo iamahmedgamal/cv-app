@@ -1,6 +1,13 @@
 // Human import/restore errors. Port of src/errors.ts.
 package app.cvbuilder.importer
 
+/**
+ * The same 48 sentences exist twice: here, and in the contract catalogs (`contracts/i18n/{en,ar}.json`, the
+ * `import.error.*` keys), which the web lane reads. On Android this copy is the one that ships - [humanError] formats
+ * from [ErrorsData] and never reads the app's own catalogs for these keys - so a wording change belongs here first and
+ * is mirrored to the catalogs afterwards. The two copies are identical in both languages as of this patch; a change to
+ * only one of them is invisible on one of the two platforms.
+ */
 val CATALOGS: Map<String, Map<String, String>> = mapOf("en" to ErrorsData.EN, "ar" to ErrorsData.AR)
 
 /** ImportError.code -> catalog key. */
