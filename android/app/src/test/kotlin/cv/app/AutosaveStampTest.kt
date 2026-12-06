@@ -2,7 +2,7 @@ package cv.app
 
 import cv.core.Edit
 import java.io.File
-import java.time.Duration
+import java.util.concurrent.TimeUnit
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -19,7 +19,7 @@ class AutosaveStampTest {
     private fun awaitSaved(vm: AppViewModel) {
         val deadline = System.currentTimeMillis() + 8000
         while (System.currentTimeMillis() < deadline) {
-            ShadowLooper.idleMainLooper(Duration.ofMillis(450))
+            ShadowLooper.idleMainLooper(450, TimeUnit.MILLISECONDS)
             if (vm.saveState.value == SaveState.SAVED) return
             Thread.sleep(15)
         }
