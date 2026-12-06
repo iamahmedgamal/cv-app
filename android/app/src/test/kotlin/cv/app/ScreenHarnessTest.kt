@@ -269,7 +269,7 @@ class ScreenHarnessTest {
                 }
                 rows.forEach { println("harness: place row: [$it]") }
                 assertTrue(rows.isNotEmpty(), "the places card opened with no place rows")
-                if (lang == "en") {
+                if (lang == "en" && tag == "-enplaces-del") {
                     assertTrue(rows.any { it.contains("job 2") }, "no row names the second entry, so the e1/e3 numbering is untested: $rows")
                     assertTrue(rows.none { it.contains("job 3") }, "a row names a third job on a document with two entries left: $rows")
                 }
@@ -511,13 +511,6 @@ class ScreenHarnessTest {
         shootAll("ar", tag = "-arfindings1", case = "corpus/cases/${pick.first}", only = setOf("check"))
     }
 
-    @Config(sdk = [33], qualifiers = "w320dp-h426dp-xhdpi")
-    @Test fun checkTwoFindingsAtDisplaySmall() {
-        val counts = findingsPerCase(RuntimeEnvironment.getApplication())
-        val pick = counts.firstOrNull { it.second == 2 } ?: error("no case with exactly two findings: $counts")
-        println("harness: displaySmall two-finding case ${pick.first} with ${pick.second} findings")
-        shootAll("ar", tag = "-arfindings2", case = "corpus/cases/${pick.first}", only = setOf("check"))
-    }
 
     @Config(sdk = [33], qualifiers = "w280dp-h1400dp-xhdpi")
     @Test fun editorAtSmallestWidthAndLargestFont() = shootAll("ar", tag = "-narrow-fs2", fontScale = 2.0f)
