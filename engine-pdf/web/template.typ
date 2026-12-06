@@ -332,7 +332,12 @@
     // the raw string under-reports and the box then breaks inside the token
     // measure the boxed text itself: measure() on a link reports no usable width, which is how a token that does not
     // fit kept being treated as fitting
-    let inner = box(text(size: P.contact)[#runstr(c.runs)])
+    // A single Latin token is set in its own LTR box without isolation marks inside it: the marks made a box that
+    // measures 473.23 pt wrap over 3.3 lines in a 493.23 pt row, while the same string without them measured 478.85 pt
+    // and laid out on one line. The marks stay outside the box, where they order the row and not the box's own layout.
+    let isLatin = c.runs.len() == 1 and c.runs.at(0).at("dir", default: "") == "ltr"
+    let inner = if isLatin { box(text(size: P.contact, dir: ltr)[#raw]) } else { box(text(size: P.contact)[#runstr(c.runs)]) }
+    let wrapped = if isLatin { [#"\u{2066}"#inner#"\u{2069}"] } else { inner }
     let w = measure(inner).width
     let body = mk(c, inner)
     if w <= avail {
@@ -358,7 +363,9 @@
   let row = if inlineTotal <= avail {
     inline.enumerate().map(p => if p.at(0) < inline.len() - 1 { [#p.at(1).body#sep] } else { p.at(1).body }).join()
   } else {
-    inline.map(c => c.body).join(h(7pt))
+    // stacked: one item per line, centred, no separators at all. Every item gets the whole row, so nothing is ambiguous
+    // and nothing can dangle - packing items onto shared lines is what made a phone number read as part of an email.
+    inline.map(c => block(width: 100%)[#c.body]).join()
   }
   block(width: 100%, inset: ((if isr { "left" } else { "right" }): inset-end))[
     #row
