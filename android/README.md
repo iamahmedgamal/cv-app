@@ -32,20 +32,26 @@ Pass the properties and they run as before:
 
 ## Signing
 
-**No keystore and no signing.properties are in this repository, on purpose.** A release build
-therefore needs a keystore supplied from outside: put `local-release.jks` and `signing.properties`
-(a `storePassword=` line) in `keystore/` and run `scripts/sign-apk.sh`, or sign with whatever key
-the release line uses. The published APK is signed by certificate
-`e4282569a15673d62c570b054c43c4a9bfe0ce099bece926f8d5973615d17684`; a different key breaks
-updates over an installed copy.
+**The app's release identity is the certificate with SHA-256
+`11c8c454a89d61671a8528f7a73a24e8af786beeddb39a247dff0f625a6787b6`** (SHA-1
+`C0:B5:E2:8C:F6:93:06:EF:A4:DC:6E:2F:55:E7:DD:3A:92:AB:26:D4`), created 2026-12-06 in
+`cv-app-release.jks`, alias `cvapp`, RSA 4096, self-signed, valid 30 years to 2056-11-28. The keystore is not in
+this repository and must not be: it lives outside the repo, and its password is in the vault item "cv-app release
+keystore password (app.cvbuilder.local)". `android/release-signer.sha256` records the certificate.
 
-A spare 4096-bit RSA key (alias `cvapp`, self-signed, valid 30 years) was generated on 2026-12-06 at
-`~/keys/cv-app-release.jks` on the build box, password in the vault item "cv-app release keystore password
-(app.cvbuilder.local)". **It is not the app's identity**: its SHA-1 is
-`C0:B5:E2:8C:F6:93:06:EF:A4:DC:6E:2F:55:E7:DD:3A:92:AB:26:D4` and its SHA-256 does not match the published
-certificate above, so signing a release with it would break updates over every installed copy. The published
-key, whose SHA-256 is `e4282569a15673d62c570b054c43c4a9bfe0ce099bece926f8d5973615d17684`, is the identity and
-its location is a decision for the owner, not something to regenerate here.
+**No keystore and no signing.properties are in this repository, on purpose.** A release build therefore needs a
+keystore supplied from outside: put `local-release.jks` and `signing.properties` (a `storePassword=` line) in
+`keystore/` and run `scripts/sign-apk.sh`, or sign with whatever key the release line uses.
+
+No earlier signing key was recoverable. The first commit of this repo carried a note citing certificate
+`e4282569a15673d62c570b054c43c4a9bfe0ce099bece926f8d5973615d17684`; the private key behind it was not on the
+build machine, not in Drive, not in the vault and not in this repo's history, and a certificate without its key can
+never sign again. So the 2026-12-06 key is the identity, not a fallback.
+
+Consequence, stated rather than discovered later: any cv-app installed before 2026-12-06 was signed with something
+else and will not install over a build signed with this key, so it has to be uninstalled once. Nothing is lost by
+doing that - the app keeps its documents in private local storage and has no server-side copy. The sync transport
+exists in the tree but has no call site yet.
 
 ## Template and fonts
 
