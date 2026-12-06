@@ -35,7 +35,8 @@ class AutosaveStampTest {
         val disk = FileCvStore(File(app.filesDir, "cv"))
         val first = disk.load()!!.cvs.first { it.id == id }
         val firstAt = assertNotNull(first.updatedAtMillis)
-        val versionsBefore = vm.versions(id).size
+        val versionIdsBefore = vm.versions(id).map { it.id }
+        val versionsBefore = versionIdsBefore.size
         assertTrue(versionsBefore > 0, "first save must establish the two-minute version window")
         Thread.sleep(20)
         vm.edit(id) { Edit.renameCv(it, id, "second autosave") }
@@ -44,5 +45,6 @@ class AutosaveStampTest {
         assertEquals("second autosave", second.name)
         assertTrue(assertNotNull(second.updatedAtMillis) > firstAt, "ordinary autosave must move the timestamp within the version window")
         assertEquals(versionsBefore, vm.versions(id).size, "timestamping must not create an extra version snapshot")
+        assertEquals(versionIdsBefore, vm.versions(id).map { it.id }, "existing version identities must survive autosave")
     }
 }
