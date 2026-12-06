@@ -137,6 +137,21 @@ class ScreenHarnessTest {
         return bmp
     }
 
+    /**
+     * Stamp first, then write through a temp name and rename. A refused shot must leave NO file, not a 0-byte one: a
+     * 0-byte png is a file that reads as an artifact to anything globbing the directory, which is the same failure as
+     * an empty frame one layer down. Writing to the target first truncated it before the guard could refuse.
+     */
+    private fun writeFrame(target: File, bmp: Bitmap, label: String) {
+        val stampedBitmap = stamped(bmp, label) // throws before anything on disk is touched
+        val tmp = File(target.parentFile, target.name + ".tmp")
+        tmp.outputStream().use { stampedBitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        if (!tmp.renameTo(target)) {
+            target.delete()
+            if (!tmp.renameTo(target)) throw IllegalStateException("could not write the frame to $target")
+        }
+    }
+
     private fun shootAll(
         lang: String,
         tag: String = "",
@@ -254,8 +269,7 @@ class ScreenHarnessTest {
                     val view = rule.activity.window.decorView
                     val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
                     view.draw(Canvas(bmp))
-                    File("build/harness/$lang$tag").apply { mkdirs() }
-                        .resolve("check-nochecks.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    writeFrame(File("build/harness/$lang$tag").apply { mkdirs() }.resolve("check-nochecks.png"), bmp, "$lang$tag/check-nochecks.png")
                     throw AssertionError("the checks never arrived: Check mode was still showing its waiting or failed state after 30 s", e)
                 }
                 if (jobText.isNotEmpty()) {
@@ -272,7 +286,7 @@ class ScreenHarnessTest {
             val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
             view.draw(Canvas(bmp))
             val f = File(outDir, "$name.png")
-            f.outputStream().use { stamped(bmp, "$lang$tag/$name.png").compress(Bitmap.CompressFormat.PNG, 100, it) }
+            writeFrame(f, bmp, "$lang$tag/$name.png")
             println("harness: ${f.absolutePath} ${bmp.width}x${bmp.height} ${f.length()} bytes")
             assertTrue(f.length() > 1000, "png written for $name")
             if (name == "check" && tag == "-showall") {
@@ -285,7 +299,7 @@ class ScreenHarnessTest {
                 val b4 = Bitmap.createBitmap(v4.width, v4.height, Bitmap.Config.ARGB_8888)
                 v4.draw(Canvas(b4))
                 val f4 = File(outDir, "check-showall.png")
-                f4.outputStream().use { stamped(b4, "$lang$tag/check-showall.png").compress(Bitmap.CompressFormat.PNG, 100, it) }
+                writeFrame(f4, b4, "$lang$tag/check-showall.png")
                 println("harness: ${f4.absolutePath} (Show all on screen)")
             }
             // A frame that does not contain the control is no evidence about the control. The earlier attempt at this
@@ -356,7 +370,7 @@ class ScreenHarnessTest {
                 val bp = Bitmap.createBitmap(vp.width, vp.height, Bitmap.Config.ARGB_8888)
                 vp.draw(Canvas(bp))
                 val fp = File(outDir, "preview.png")
-                fp.outputStream().use { stamped(bp, "$lang$tag/preview.png").compress(Bitmap.CompressFormat.PNG, 100, it) }
+                writeFrame(fp, bp, "$lang$tag/preview.png")
                 println("harness: ${fp.absolutePath} ${bp.width}x${bp.height} ${fp.length()} bytes")
                 assertTrue(fp.length() > 1000, "the preview frame is empty: a failed run left a file that reads as a frame")
             }
