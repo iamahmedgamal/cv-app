@@ -43,16 +43,23 @@ class SyncTest {
         assertEquals(listOf(SyncAction.PullCv("b")), plan.actions.filterIsInstance<SyncAction.PullCv>())
     }
 
-    /** Both sides hold the same CV: the newer change wins, whichever side it is on. */
+    /**
+     * Both sides hold the same CV and have agreed on it before (a base), so this is one CV: the newer change wins,
+     * whichever side it is on. Without a base the two copies have never agreed, and the merge keeps both - see
+     * twoCvsThatShareAnIdAreBothKept.
+     */
     @Test fun newerChangeWinsOnEitherSide() {
-        val local = SyncState(doc(cv("a", "Local name", 200)))
-        val remote = SyncState(doc(cv("a", "Remote name", 100)))
+        val local = SyncState(doc(cv("a", "Local name", 200)), base = mapOf("a" to 100L))
+        val remote = SyncState(doc(cv("a", "Remote name", 100)), base = mapOf("a" to 100L))
         val plan = Sync.merge(local, remote)
         assertEquals("Local name", plan.merged.document.cvs.single().name)
         assertEquals(listOf(SyncAction.PushCv("a")), plan.actions.filterIsInstance<SyncAction.PushCv>())
         assertTrue(plan.actions.filterIsInstance<SyncAction.PullCv>().isEmpty())
 
-        val plan2 = Sync.merge(SyncState(doc(cv("a", "Local name", 100))), SyncState(doc(cv("a", "Remote name", 200))))
+        val plan2 = Sync.merge(
+            SyncState(doc(cv("a", "Local name", 100)), base = mapOf("a" to 100L)),
+            SyncState(doc(cv("a", "Remote name", 200)), base = mapOf("a" to 100L)),
+        )
         assertEquals("Remote name", plan2.merged.document.cvs.single().name)
         assertEquals(listOf(SyncAction.PullCv("a")), plan2.actions.filterIsInstance<SyncAction.PullCv>())
         assertTrue(plan2.actions.filterIsInstance<SyncAction.PushCv>().isEmpty())
@@ -84,6 +91,40 @@ class SyncTest {
             plan.actions.filterIsInstance<SyncAction.PushVersion>().none { it.versionId == -1L },
             "a copy this device dropped must not be pushed to the other one: ${plan.actions}",
         )
+    }
+
+    /**
+     * Two devices each created a CV while offline and both numbered it the same, so the two arrive under one id without
+     * ever having agreed. They are two CVs, not two versions of one: both are kept, and the copy that moves is chosen by
+     * content, so the other device makes the same choice instead of fighting over the id.
+     */
+    @Test fun twoCvsThatShareAnIdAreBothKept() {
+        val plan = Sync.merge(SyncState(doc(cv("cv1", "mine"))), SyncState(doc(cv("cv1", "theirs"))))
+
+        assertEquals(
+            setOf("mine", "theirs"), plan.merged.document.cvs.map { it.name }.toSet(),
+            "one of the two CVs was dropped",
+        )
+        assertEquals(2, plan.merged.document.cvs.size)
+        assertTrue(plan.merged.versions.isEmpty(), "a CV is not a version of another CV: ${plan.merged.versions}")
+
+        val back = Sync.merge(SyncState(doc(cv("cv1", "theirs"))), SyncState(doc(cv("cv1", "mine"))))
+        assertEquals(
+            plan.merged.document.cvs.associate { it.id to it.name },
+            back.merged.document.cvs.associate { it.id to it.name },
+            "the two devices must agree on which copy moves, and to which id",
+        )
+        assertTrue(
+            plan.actions.filterIsInstance<SyncAction.PushCv>().any { it.cvId != "cv1" },
+            "the moved CV has to be pushed under its new id, or the account keeps only one: ${plan.actions}",
+        )
+    }
+
+    /** The same id and the same content were never a conflict: two copies of one CV stay one CV. */
+    @Test fun theSameContentUnderOneIdIsNotDuplicated() {
+        val plan = Sync.merge(SyncState(doc(cv("cv1", "same"))), SyncState(doc(cv("cv1", "same"))))
+        assertEquals(1, plan.merged.document.cvs.size)
+        assertEquals("cv1", plan.merged.document.cvs.single().id)
     }
 
     /** Versions from both sides are unioned by id and capped at ten per CV, newest kept. */

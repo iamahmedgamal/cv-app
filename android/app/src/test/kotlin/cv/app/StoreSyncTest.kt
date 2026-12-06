@@ -271,6 +271,38 @@ class StoreSyncTest {
         assertEquals("second name", nameOf(mirror, cvId), "the edit made on an unmoved clock must reach the account")
     }
 
+    /** A document holding one CV under a chosen id, which is what the old position-based id scheme produced. */
+    private fun docWithCv(id: String, name: String): CvDocument {
+        val d = Edit.emptyDocument("ar", name)
+        return d.copy(cvs = d.cvs.map { it.copy(id = id) })
+    }
+
+    /**
+     * Two collections that already exist on real devices, each holding a CV under the same id because the old scheme
+     * numbered each device's own list. They have never agreed with each other, so they are two CVs and both must
+     * survive, on both devices. This is the case a fix that only stops NEW collisions would have left broken.
+     */
+    @Test fun twoCollectionsThatEachHoldTheSameCvIdKeepBothCvs() {
+        val transport = MapTransport()
+        val remote = DocumentRemoteStore("uid-one", transport)
+        val phone = FileCvStore(dir("phone-sameid"))
+        val tablet = FileCvStore(dir("tablet-sameid"))
+        phone.save(docWithCv("cv1", "on the phone"), null)
+        tablet.save(docWithCv("cv1", "on the tablet"), null)
+
+        sync(phone, remote)
+        sync(tablet, remote)
+        sync(phone, remote)
+
+        for ((device, store) in listOf("phone" to phone, "tablet" to tablet)) {
+            assertEquals(
+                setOf("on the phone", "on the tablet"),
+                store.load()!!.cvs.map { it.name }.toSet(),
+                "the $device lost a CV instead of keeping both",
+            )
+        }
+    }
+
     @Test fun aSettledDeviceStopsWritingAfterTheFirstTick() {
         val transport = MapTransport()
         val remote = DocumentRemoteStore("uid-one", transport)

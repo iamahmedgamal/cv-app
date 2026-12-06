@@ -124,7 +124,21 @@ object Sync {
                         localEdited && !remoteEdited -> { kept += l; actions += SyncAction.PushCv(id) }
                         !localEdited && remoteEdited -> { kept += r; actions += SyncAction.PullCv(id) }
                         !localEdited && !remoteEdited -> kept += l
-                        else -> {
+                        else -> if (baseAt == null && contentOf(l) != contentOf(r)) {
+                            // The two sides never agreed on this id and hold different work under it: each device
+                            // numbered its own list, so "cv1" here and "cv1" on the account are two CVs, not two
+                            // versions of one. Keeping the loser as a version would bury a whole CV inside another
+                            // CV's history, so both are kept. Which one gives up the id is decided by content alone,
+                            // so both devices decide the same way and settle in one tick instead of duelling.
+                            val localKeeps = contentOf(l) <= contentOf(r)
+                            val keeper = if (localKeeps) l else r
+                            val moved = if (localKeeps) r else l
+                            val movedId = movedId(id, contentOf(moved), ids + kept.map { it.id })
+                            kept += keeper
+                            kept += moved.copy(id = movedId)
+                            actions += if (localKeeps) SyncAction.PushCv(id) else SyncAction.PullCv(id)
+                            actions += SyncAction.PushCv(movedId)
+                        } else {
                             // Both sides changed since the last agreement: a real conflict, not clock skew. The newer
                             // copy becomes the CV; the other is kept as a version, because a CV is work someone did
                             // and silently dropping the losing side is the one outcome that makes sync untrustworthy.
@@ -190,6 +204,22 @@ object Sync {
             base = kept.associate { it.id to (it.updatedAtMillis ?: 0L) },
         )
         return SyncPlan(merged, actions)
+    }
+
+    /** Everything about a CV a person would call its content, with the change stamp left out. */
+    private fun contentOf(cv: CvView): String =
+        Codec.json.encodeToString(CvView.serializer(), cv.copy(updatedAtMillis = null))
+
+    /**
+     * A stable id for a CV that has to move off an id another CV keeps. Derived from the content, so every device
+     * computes the same id from the same bytes and they converge instead of duelling on the next tick.
+     */
+    private fun movedId(id: String, content: String, taken: Collection<String>): String {
+        val hash = content.hashCode().toUInt().toString(16)
+        var candidate = "$id~$hash"
+        var n = 2
+        while (candidate in taken) { candidate = "$id~$hash-$n"; n++ }
+        return candidate
     }
 }
 
