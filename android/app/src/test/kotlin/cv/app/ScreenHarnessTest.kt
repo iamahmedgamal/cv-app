@@ -78,14 +78,27 @@ class ScreenHarnessTest {
      */
     private fun stamped(bmp: Bitmap, label: String): Bitmap {
         val dirty = System.getProperty("buildDirty")
-        if (dirty != null && dirty != "0") {
+        val build = System.getProperty("buildStamp")
+        // Absence is not a pass. A frame reading build=UNSTAMPED is the empty-directory failure one layer up: it looks
+        // like evidence and names nothing, and a guard that permits absence is not a guard.
+        if (build.isNullOrBlank()) {
+            throw IllegalStateException("refusing to write an unstamped frame: a frame that does not name the build it came from is not evidence")
+        }
+        if (dirty == null) {
+            throw IllegalStateException("buildStamp without buildDirty: a stamp is only provenance if the tree it was shot from is known clean")
+        }
+        if (dirty != "0") {
             throw IllegalStateException(
                 "refusing to stamp a frame from a dirty tree: buildStamp would name a commit that does not contain the code that drew it",
             )
         }
-        val build = System.getProperty("buildStamp") ?: "build=UNSTAMPED"
-        if (build != "build=UNSTAMPED" && dirty == null) {
-            throw IllegalStateException("buildStamp without buildDirty: a stamp is only provenance if the tree it was shot from is known clean")
+        // "Stamped" and "stamped by this build" are different claims. The stamp is compared against the tree the test is
+        // running in, so a stamp copied from elsewhere - or a build directory left over from an earlier commit - fails
+        // instead of annotating a frame with a commit that did not draw it.
+        val head = ProcessBuilder("git", "rev-parse", "--short", "HEAD")
+            .redirectErrorStream(true).start().inputStream.bufferedReader().use { it.readText() }.trim()
+        if (head.isEmpty() || build != "build=$head") {
+            throw IllegalStateException("the stamp names $build but the tree is at ${head.ifEmpty { "an unknown commit (git rev-parse returned nothing)" }}: a frame must name the commit that drew it")
         }
         val paint = android.graphics.Paint().apply {
             isAntiAlias = true
