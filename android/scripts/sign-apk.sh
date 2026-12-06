@@ -12,4 +12,7 @@ PASS=$(sed -n 's/^storePassword=//p' "$PROPS")
 APK=$HOME/android-sdk/build-tools/33.0.2/apksigner
 "$APK" sign --ks "$KS" --ks-key-alias cvapp --ks-pass "pass:$PASS" --key-pass "pass:$PASS" --min-sdk-version 24 --out "$OUT" "$IN"
 "$APK" verify --print-certs "$OUT" | head -6
+# A signed APK that carries another identity must not leave this script: it would install over nothing and break
+# updates for anyone on the recorded key.
+"$(dirname "$0")/check-signer.sh" "$OUT"
 echo "signed: $OUT"
