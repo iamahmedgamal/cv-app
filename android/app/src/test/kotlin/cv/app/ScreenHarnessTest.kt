@@ -171,12 +171,23 @@ class ScreenHarnessTest {
         theme: String = "light",
         fitDetail: Boolean = false,
         accountState: AccountState = AccountState.SignedOut,
+        withConflictVersion: Boolean = false,
     ) {
         val app = RuntimeEnvironment.getApplication()
         Settings.of(app).uiLang = lang
         val corpus = File(System.getProperty("contractsDir") ?: "../../contracts", case)
         val seeded = doc ?: Codec.parseDocument(corpus.readText())
-        FileCvStore(File(app.filesDir, "cv")).save(seeded, seeded.cvs.first().id)
+        val store = FileCvStore(File(app.filesDir, "cv"))
+        store.save(seeded, seeded.cvs.first().id)
+        if (withConflictVersion) {
+            // A conflict copy the way sync leaves one: the same CV, kept with a reason. Seeded rather than merged here
+            // because this harness does not run a sync; the merge that produces it is proven in StoreSyncTest.
+            val cvOnScreen = seeded.cvs.first()
+            store.replaceVersions(
+                store.allVersions() +
+                    cv.core.CvVersion(-1L, cvOnScreen.id, System.currentTimeMillis(), cvOnScreen, "conflict"),
+            )
+        }
         Engines.pdf = StubPdf(pages, level)
         val vm = AppViewModel(app)
         val fonts = AppFonts(app)
@@ -476,6 +487,16 @@ class ScreenHarnessTest {
             strings.get(lang, f.messageKey, *ps)
         }.distinct()
     }
+
+    /**
+     * The versions screen with a copy kept from a conflict. The card has to say where that copy came from: a version
+     * nobody can explain is the same as losing it, which is the whole reason it is kept.
+     */
+    @Test fun versionsKeptFromAConflictEnglish() =
+        shootAll("en", tag = "-conflict", only = setOf("versions"), withConflictVersion = true)
+
+    @Test fun versionsKeptFromAConflictArabic() =
+        shootAll("ar", tag = "-conflict", only = setOf("versions"), withConflictVersion = true)
 
     @Test fun everyScreenEnglish() = shootAll("en")
 

@@ -26,8 +26,14 @@ data class CvVersion(
     val reason: String? = null,
 )
 
-/** Keeps at most [MAX_VERSIONS] snapshots per CV, newest first. Identical consecutive snapshots are not duplicated. */
-class VersionLog(private val maxVersions: Int = MAX_VERSIONS) {
+/**
+ * Keeps at most [maxVersions] ordinary snapshots per CV and, separately, [maxConflictVersions] conflict snapshots,
+ * newest first. Identical consecutive snapshots are not duplicated.
+ */
+class VersionLog(
+    private val maxVersions: Int = MAX_VERSIONS,
+    private val maxConflictVersions: Int = MAX_CONFLICT_VERSIONS,
+) {
     private val byCv = LinkedHashMap<String, ArrayList<CvVersion>>()
     private var nextId = 1L
 
@@ -36,7 +42,7 @@ class VersionLog(private val maxVersions: Int = MAX_VERSIONS) {
         if (list.firstOrNull()?.cv == cv) return null
         val v = CvVersion(nextId++, cv.id, nowMillis, cv)
         list.add(0, v)
-        while (list.size > maxVersions) list.removeAt(list.size - 1)
+        trim(list)
         return v
     }
     fun list(cvId: String): List<CvVersion> = byCv[cvId]?.toList() ?: emptyList()
@@ -44,10 +50,44 @@ class VersionLog(private val maxVersions: Int = MAX_VERSIONS) {
     fun all(): List<CvVersion> = byCv.values.flatten()
     fun load(versions: List<CvVersion>) {
         byCv.clear()
-        for (v in versions.sortedByDescending { it.id }) byCv.getOrPut(v.cvId) { ArrayList() }.add(v)
+        // Newest first by when the snapshot was taken, not by id: a conflict copy carries a negative id, so sorting by id
+        // would file it below every ordinary save and make the tail look old when it is not.
+        for (v in versions.sortedWith(compareByDescending<CvVersion> { it.savedAtMillis }.thenByDescending { it.id })) {
+            byCv.getOrPut(v.cvId) { ArrayList() }.add(v)
+        }
+        byCv.values.forEach { trim(it) }
         nextId = (versions.maxOfOrNull { it.id } ?: 0L) + 1
     }
-    companion object { const val MAX_VERSIONS = 10 }
+
+    /**
+     * Drops the oldest snapshot of whichever budget is over: ordinary saves keep [maxVersions], conflict copies keep
+     * [maxConflictVersions], and neither can push the other out. The list is newest first, so the tail goes first.
+     */
+    private fun trim(list: MutableList<CvVersion>) {
+        var ordinary = list.count { it.reason == null }
+        var conflicts = list.size - ordinary
+        var i = list.size - 1
+        while (i >= 0) {
+            val v = list[i]
+            val over = if (v.reason == null) ordinary > maxVersions else conflicts > maxConflictVersions
+            if (over) {
+                list.removeAt(i)
+                if (v.reason == null) ordinary-- else conflicts--
+            }
+            i--
+        }
+    }
+
+    companion object {
+        const val MAX_VERSIONS = 10
+
+        /**
+         * Conflict copies get their own budget on top of [MAX_VERSIONS], and it is deliberately separate: keeping the
+         * losing side of an edit must never evict an ordinary save the person made, and a CV that conflicts over and
+         * over must still not grow without limit. Oldest conflict goes first. Do not fold this back into MAX_VERSIONS.
+         */
+        const val MAX_CONFLICT_VERSIONS = 3
+    }
 }
 
 class InMemoryStore(private val clock: () -> Long = { System.currentTimeMillis() }) : CvStore {

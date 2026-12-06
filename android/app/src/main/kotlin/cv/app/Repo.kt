@@ -84,8 +84,13 @@ class FileCvStore(private val dir: File, private val clock: () -> Long = { Syste
         val stamped = doc.copy(cvs = doc.cvs.map { cv ->
             val prior = priorById[cv.id]
             when {
-                prior == null || cv.copy(updatedAtMillis = null) != prior.copy(updatedAtMillis = null) ->
-                    cv.copy(updatedAtMillis = now)
+                prior == null || cv.copy(updatedAtMillis = null) != prior.copy(updatedAtMillis = null) -> {
+                    // Strictly newer than the copy it replaces. A save that lands on the same millisecond as the last
+                    // one - a clock that does not move, or one that steps back - would otherwise read as "not edited"
+                    // to the next merge, and the other device's copy would quietly replace the person's edit.
+                    val was = prior?.updatedAtMillis
+                    cv.copy(updatedAtMillis = if (was == null || now > was) now else was + 1)
+                }
                 else -> cv.copy(updatedAtMillis = prior.updatedAtMillis)
             }
         })

@@ -151,6 +151,78 @@ class StoreSyncTest {
         assertEquals("edited on the phone", nameOf(phone, cvId))
     }
 
+    /**
+     * Four rounds of the same CV being edited on both devices. Conflict copies must hold at three, oldest dropped, and
+     * they must not eat into the ten ordinary versions: this is twelve versions on one CV, which only fits if the two
+     * budgets are separate.
+     */
+    @Test fun repeatedConflictsHoldThreeCopiesWithoutEvictingOrdinaryVersions() {
+        val transport = MapTransport()
+        val remote = DocumentRemoteStore("uid-one", transport)
+        var phoneClock = 3_000_000_000L
+        var tabletClock = 3_000_000_000L
+        val phone = FileCvStore(dir("phone-repeated")) { phoneClock }
+        val tablet = FileCvStore(dir("tablet-repeated")) { tabletClock }
+
+        val created = Edit.emptyDocument("ar", "shared CV")
+        val cvId = created.cvs.single().id
+        // changedCvId is what makes a save leave a version behind, so every save in this test passes it.
+        phone.save(created, cvId)
+        sync(phone, remote)
+        sync(tablet, remote)
+
+        fun rename(store: FileCvStore, name: String) {
+            val d = store.load()!!
+            store.save(d.copy(cvs = d.cvs.map { if (it.id == cvId) it.copy(name = name) else it }), cvId)
+        }
+
+        val losingStamps = mutableListOf<Long>()
+        for (round in 1..4) {
+            phoneClock += 1_000L
+            rename(phone, "phone round $round")
+            losingStamps += phone.load()!!.cvs.first { it.id == cvId }.updatedAtMillis!!
+            tabletClock += 2_000L
+            rename(tablet, "tablet round $round")
+            sync(phone, remote)
+            sync(tablet, remote)
+            sync(phone, remote)
+        }
+
+        val versions = phone.versions(cvId)
+        val conflicts = versions.filter { it.reason == "conflict" }.sortedBy { it.savedAtMillis }
+        val ordinary = versions.filter { it.reason == null }
+
+        assertEquals(3, conflicts.size, "conflict copies must stop at three, got ${conflicts.map { it.id }}")
+        assertEquals(losingStamps.drop(1), conflicts.map { it.savedAtMillis }, "the oldest conflict should be the one dropped")
+        // The phone made five ordinary saves (the create and four renames) and every one of them must still be here:
+        // three conflict copies sitting on top of the list must not push a single ordinary save out.
+        assertTrue(ordinary.size >= 5, "an ordinary save was evicted by a conflict copy: ${ordinary.map { it.id }}")
+    }
+
+    /**
+     * The clock stands still between two saves. The second save is still an edit: without a strictly newer stamp the
+     * next merge reads it as "unchanged" and the account keeps the old copy, which is a silent overwrite by omission.
+     */
+    @Test fun aSaveOnTheSameMillisecondAsTheLastOneIsStillAnEdit() {
+        val transport = MapTransport()
+        val remote = DocumentRemoteStore("uid-one", transport)
+        val frozen = 4_000_000_000L
+        val phone = FileCvStore(dir("phone-frozen")) { frozen }
+
+        val created = Edit.emptyDocument("ar", "first name")
+        phone.save(created, null)
+        sync(phone, remote)
+        val cvId = created.cvs.single().id
+
+        val d = phone.load()!!
+        phone.save(d.copy(cvs = d.cvs.map { if (it.id == cvId) it.copy(name = "second name") else it }), null)
+        sync(phone, remote)
+
+        val mirror = FileCvStore(dir("mirror-frozen"))
+        sync(mirror, remote)
+        assertEquals("second name", nameOf(mirror, cvId), "the edit made on an unmoved clock must reach the account")
+    }
+
     @Test fun aSettledDeviceStopsWritingAfterTheFirstTick() {
         val transport = MapTransport()
         val remote = DocumentRemoteStore("uid-one", transport)

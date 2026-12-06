@@ -70,7 +70,12 @@ object Sync {
      * the two sides do not carry the same timestamp with different content, in which case the local copy wins and is
      * pushed, so the next tick has nothing left to decide.
      */
-    fun merge(local: SyncState, remote: SyncState, maxVersions: Int = VersionLog.MAX_VERSIONS): SyncPlan {
+    fun merge(
+        local: SyncState,
+        remote: SyncState,
+        maxVersions: Int = VersionLog.MAX_VERSIONS,
+        maxConflictVersions: Int = VersionLog.MAX_CONFLICT_VERSIONS,
+    ): SyncPlan {
         val actions = mutableListOf<SyncAction>()
 
         // ---- profile: one object, whole-copy last-writer-wins
@@ -155,9 +160,16 @@ object Sync {
             }
         }
 
+        // Each budget is counted on its own: conflict copies sit on top of the ordinary ten rather than inside it, so
+        // keeping a losing edit never pushes out a save the person made, and a CV that keeps conflicting still stops at
+        // MAX_CONFLICT_VERSIONS. Oldest dropped first within each budget.
         val mergedVersions = allVersions.values
             .groupBy { it.cvId }
-            .flatMap { (_, list) -> list.sortedWith(compareByDescending<CvVersion> { it.savedAtMillis }.thenByDescending { it.id }).take(maxVersions) }
+            .flatMap { (_, list) ->
+                val newestFirst = list.sortedWith(compareByDescending<CvVersion> { it.savedAtMillis }.thenByDescending { it.id })
+                newestFirst.filter { it.reason == null }.take(maxVersions) +
+                    newestFirst.filter { it.reason != null }.take(maxConflictVersions)
+            }
             .sortedWith(compareBy<CvVersion> { it.cvId }.thenBy { it.savedAtMillis }.thenBy { it.id })
 
         val keptVersionKeys = mergedVersions.map { it.cvId to it.id }.toSet()

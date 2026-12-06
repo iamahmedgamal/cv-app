@@ -58,6 +58,34 @@ class SyncTest {
         assertTrue(plan2.actions.filterIsInstance<SyncAction.PushCv>().isEmpty())
     }
 
+    /**
+     * Conflict copies sit outside the ten ordinary ones. Keeping the losing side of an edit must never be able to push
+     * out a save the person actually made, so the two budgets are counted separately.
+     */
+    @Test fun conflictCopiesDoNotCountTowardTheTenOrdinary() {
+        val ordinary = (1L..10L).map { ver(it, "a", it) }
+        val conflict = CvVersion(-99L, "a", 99L, cv("a", "the losing side"), "conflict")
+        val plan = Sync.merge(SyncState(emptyDoc(), ordinary + conflict), SyncState(emptyDoc()))
+        val kept = plan.merged.versions.filter { it.cvId == "a" }
+
+        assertEquals((1L..10L).toSet(), kept.filter { it.reason == null }.map { it.id }.toSet(), "an ordinary save was evicted")
+        assertEquals(listOf(-99L), kept.filter { it.reason == "conflict" }.map { it.id })
+        assertEquals(11, kept.size, "ten ordinary plus the conflict, not ten in total")
+    }
+
+    /** A CV that keeps conflicting holds three copies, newest kept and oldest gone, and nothing dropped is pushed. */
+    @Test fun conflictCopiesCapAtThreeOldestDroppedFirst() {
+        val conflicts = (1L..4L).map { CvVersion(-it, "a", it * 10, cv("a", "loser $it"), "conflict") }
+        val plan = Sync.merge(SyncState(emptyDoc(), conflicts), SyncState(emptyDoc()))
+        val kept = plan.merged.versions.filter { it.cvId == "a" }.sortedBy { it.savedAtMillis }
+
+        assertEquals(listOf(-2L, -3L, -4L), kept.map { it.id })
+        assertTrue(
+            plan.actions.filterIsInstance<SyncAction.PushVersion>().none { it.versionId == -1L },
+            "a copy this device dropped must not be pushed to the other one: ${plan.actions}",
+        )
+    }
+
     /** Versions from both sides are unioned by id and capped at ten per CV, newest kept. */
     @Test fun versionsUnionAndCapAtTenPerCv() {
         val local = SyncState(emptyDoc(), (1L..7L).map { ver(it, "a", it) })
