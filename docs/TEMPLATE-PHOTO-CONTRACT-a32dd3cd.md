@@ -47,6 +47,9 @@ token:
 | academic | none | — | — | always plain |
 | institutional | none by default | square, optional | 20 mm | masthead stays centred |
 
+Centred mastheads with a photo choose their shape by measured fit, not by look: the corner-photo shape is used only when the name fits one line and the contact row fits one line in the width the photo leaves, and the symmetric grid is used otherwise, because a contact row that overlaps the headline is worse than a header that is merely ordinary.
+
+
 ## Crop rules
 
 - Centre crop on the focal point, never a stretch. One edge is `size` mm; the other follows the source

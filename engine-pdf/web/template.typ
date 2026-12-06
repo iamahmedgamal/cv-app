@@ -282,8 +282,14 @@
   let raw = c.runs.map(r => r.text).join()
   // available width of the column this contact sits in (the band panel insets 6 pt each side)
   let avail = page.width - 2 * mx - 12pt
-  let body = if raw.contains(" ") or measure(text(size: P.contact)[#raw]).width <= avail { t } else { break-token-to(raw, P.contact, avail) }
-  if k == "phone" { box(body) } else if k == "email" { link("mailto:" + raw)[#body] } else if k == "url" { link(if raw.starts-with("http") { raw } else { "https://" + raw })[#body] } else { body }
+  // a contact item wider than its column steps the type down before it is ever broken mid-token: an email or a URL
+  // split across lines is unreadable and looks like a bug to the person whose CV it is
+  let fits = raw.contains(" ") or measure(text(size: P.contact)[#raw]).width <= avail
+  let sz = P.contact
+  if not fits { for cand in (P.contact - 0.5pt, P.contact - 1pt, P.contact - 1.5pt, 7pt, 6.5pt, 6pt) { if measure(text(size: cand)[#raw]).width <= avail { sz = cand; fits = true; break } } }
+  let body = if fits { if sz == P.contact { t } else { text(size: sz)[#runstr(c.runs)] } } else { break-token-to(raw, sz, avail) }
+  // every contact item is one box, so a line break can only fall between items and never inside an email or a URL
+  if k == "phone" { box(body) } else if k == "email" { link("mailto:" + raw)[#box(body)] } else if k == "url" { link(if raw.starts-with("http") { raw } else { "https://" + raw })[#box(body)] } else { box(body) }
 }
 #let has-photo = sys.inputs.at("photo", default: "0") == "1"
 #let pdef = (:).at("x", default: none)
@@ -448,6 +454,50 @@
 #set text(font: ("Noto Sans", "Noto Naskh Arabic", "Noto Emoji"), size: body, lang: data.locale, dir: if isr { rtl } else { ltr }, fill: rgb("#1A1A1A"))
 #set par(leading: L(P.lead) - (if lvl >= 1 { 0.08em } else { 0em }), spacing: P.bulletgap * gap, justify: false)
 #let tt-body = if tt-skip { data.sections.at(0).items.map(it => it.lines.map(l => runstr(l.runs)).join(" ")).join(parbreak()) } else { "" }
+// Centred mastheads (classic-1, institutional-1) with a photo. The shape is chosen by measured fit, not by look: a
+// contact row that overlaps the headline is worse than a header that is merely ordinary. The corner shape is used only
+// when the name fits one line AND the contact row fits one line in the width the photo leaves; otherwise the symmetric
+// grid is used, where the text column is narrower on both sides.
+#let masthead-shape = context {
+  let room = page.width - 2 * mx
+  let nameH = measure(block(width: room)[#text(size: L(P.name), weight: "bold")[#runstr(data.header.name)]]).height
+  let nameOne = nameH <= 1.25 * L(P.name)
+  let sepw = measure(text(size: P.contact)[#(if isr { "   \u{2022}   " } else { "   \u{00b7}   " })]).width
+  let cw = 0pt
+  for (i, c) in data.header.contacts.enumerate() {
+    cw += measure(text(size: P.contact)[#runstr(c.runs)]).width
+    if i > 0 { cw += sepw }
+  }
+  if nameOne and cw <= room - (psize + 10pt) { "corner" } else { "grid" }
+}
+#let centred-header = if has-photo {
+  context {
+    let shape = masthead-shape
+    if sys.inputs.at("masthead-probe", default: "0") == "1" { set document(title: "masthead:" + shape) }
+    if shape == "corner" {
+      block(width: 100%)[
+        #place(top + end, photo-box())
+        #align(center)[#masthead-text]
+        #v(0.7 * bl)
+        #block(width: 100%, inset: ((if isr { "left" } else { "right" }): psize + 10pt))[
+          #text(size: P.contact, fill: c333)[#data.header.contacts.map(c => box[#runstr(c.runs)]).join(text(size: P.contact, fill: c333)[#(if isr { "   \u{2022}   " } else { "   \u{00b7}   " })])]
+        ]
+      ]
+    } else {
+      // symmetric grid: the name and headline keep the page centre between two equal photo columns, and the contact row
+      // runs the full text width below them, so a long email is never broken to fit a narrower column
+      block(width: 100%)[
+        #grid(columns: (psize, 1fr, psize), column-gutter: 10pt, align: horizon, none, align(center)[#masthead-text], photo-box())
+        #v(0.7 * bl)
+        #text(size: P.contact, fill: c333)[#contacts-line]
+      ]
+    }
+  }
+} else {
+  [#align(center)[#masthead-text]
+   #v(0.7 * bl)
+   #text(size: P.contact, fill: c333)[#contacts-line]]
+}
 #if tpl == "twotone-1" [
   #block(width: 100%, fill: accent, inset: (x: 6pt, top: calc.max(9pt * pad, 4pt), bottom: calc.max(11pt * pad, 10.5pt)), outset: (x: 6pt), above: 0pt, below: 0pt)[
     #with-photo(masthead)
@@ -462,7 +512,7 @@
 ] else if band-look [
   #banded(with-photo-start(masthead))
 ] else if tpl in ("classic-1", "institutional-1") [
-  #align(center)[#with-photo-centered(masthead)]
+  #centred-header
   #v(4pt)
   #line(length: 100%, stroke: 1pt + accent)
 ] else if side-look [
