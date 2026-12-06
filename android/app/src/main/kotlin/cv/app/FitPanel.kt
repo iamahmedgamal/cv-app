@@ -104,9 +104,12 @@ fun FitPanel(vm: AppViewModel, cvId: String) {
 
 /** "page" / "pages" beside the numeral, in the language's own plural where it has one (Arabic has a dual). */
 private fun pagesWord(env: Env, n: Int): String {
-    val key = when (n) {
-        1 -> "ui.fit.pages.one"
-        2 -> "ui.fit.pages.two"
+    val key = when {
+        n == 1 -> "ui.fit.pages.one"
+        n == 2 -> "ui.fit.pages.two"
+        // Arabic: 3 to 10 takes the plural «صفحات», and 11 and up takes the singular «صفحة» again. Zero takes the
+        // singular too («0 صفحة»), so it routes to many as well rather than falling through to the plural.
+        env.lang == "ar" && (n == 0 || n >= 11) -> "ui.fit.pages.many"
         else -> "ui.fit.pages.other"
     }
     return env.vm.strings.find(env.lang, key) ?: env.t("ui.fit.pages.other")

@@ -78,6 +78,79 @@ fun CheckPanel(vm: AppViewModel, cvId: String, openAts: () -> Unit = {}, onOpenF
     }
 
     /**
+     * A place a person can look, from the path the engine reports: «الخبرة العملية، الوظيفة الأولى، النقطة الثالثة», not
+     * "cvs[0].experience.e1.bullets.b3". An array index and an element id are how the document stores a place, and a person
+     * checking their CV can use neither.
+     *
+     * The entry and the leaf are numbered by where they sit in the document, never by the digits in their ids: a document
+     * that once had three jobs and lost the middle one keeps e1 and e3, and calling the remaining second job «الوظيفة
+     * الثالثة» would be confidently wrong - worse than the raw path, which at least looks like a machine talking. An id
+     * that names nothing in the document leaves the row with its section and stops there.
+     *
+     * What this cannot name it hands to pathLabel, which knows the profile fields and never prints a raw path when it can
+     * help it.
+     */
+    fun placeLabel(p: String): String {
+        val parts = p.substringAfterLast("].", p).split('.').filter { it.isNotEmpty() }
+        val kinds = listOf(
+            "summary", "experience", "education", "projects", "courses", "volunteer",
+            "awards", "certifications", "skills", "languages", "references",
+        )
+        if (parts.firstOrNull() == "sections") {
+            return vm.strings.find(env.lang, "section.${parts.getOrNull(1)}") ?: pathLabel(p)
+        }
+        val kind = kinds.firstOrNull { it == parts.firstOrNull() } ?: return pathLabel(p)
+        val section = vm.strings.find(env.lang, "section.$kind") ?: return pathLabel(p)
+        val items = doc.profile.items(kind)
+        val ids = items.map { it.id }
+        // "skills.items.s2" has no entry, only a list of items; "experience.e3.bullets.b4" has both.
+        val second = parts.getOrNull(1)
+        val entryId = second?.takeIf { it != "items" && it != "bullets" }
+        val leafAt = parts.indexOfFirst { it == "bullets" || it == "items" }
+        val leafIsBullet = leafAt >= 0 && parts[leafAt] == "bullets"
+        val leafId = if (leafAt >= 0) parts.getOrNull(leafAt + 1)?.takeIf { PLACE_ID.matches(it) } else null
+        val leafIds: List<String> = if (leafIsBullet) {
+            (items.firstOrNull { it.id == entryId } as? cv.core.Experience)?.bullets?.map { it.id } ?: emptyList()
+        } else emptyList()
+        // The noun the number counts, and the gender its ordinal has to agree with: «الوظيفة الأولى» and «الدورة الأولى»
+        // are feminine, «المؤهل الأول» and «العنصر الأول» masculine.
+        // The nouns are per kind because Arabic genders them, and the ordinal has to agree: «اللغة» is feminine like
+        // «الوظيفة» and «الجائزة», while «المؤهل» and «العنصر» are masculine. Volunteer and references keep the generic
+        // «العنصر» deliberately, because a volunteer entry can be a role or an organisation and neither word is right.
+        // Note for whoever adds a key-parity test: this catalog holds twenty Arabic-only keys (ui.place.ord.1..10 and
+        // ui.place.ordm.1..10) that English deliberately lacks, because English ordinals are the digit. The sweep in
+        // IcuCatalogPluralTest reads contracts/i18n, not this catalog, so nothing checks parity today; a parity check
+        // added later would delete the ordinals and every Arabic row would quietly fall back to «الوظيفة 1».
+        val noun = when (kind) {
+            "experience" -> "ui.place.entry" to true
+            "education" -> "ui.place.item.education" to false
+            "projects" -> "ui.place.item.projects" to false
+            "courses" -> "ui.place.item.courses" to true
+            "awards" -> "ui.place.item.awards" to true
+            "certifications" -> "ui.place.item.certifications" to true
+            "languages" -> "ui.place.item.languages" to true
+            else -> "ui.place.item" to false
+        }
+        fun ordinal(n: Int, feminine: Boolean): String =
+            vm.strings.find(env.lang, if (feminine) "ui.place.ord.$n" else "ui.place.ordm.$n") ?: n.toString()
+        val entryNo = entryId?.let { x -> ids.indexOf(x).takeIf { it >= 0 }?.plus(1) }
+        // Position first, digits last. "skills.items.s3" has no entry of its own: its leaf is an item of the section, so
+        // the section's own list is the one that knows where it sits. Deleting the second of five skills must leave the
+        // surviving fourth reading «العنصر الثالث», and only an id the document does not hold at all falls back to digits.
+        val leafNo = leafId?.let { x ->
+            val at = if (leafIds.isNotEmpty()) leafIds.indexOf(x) else ids.indexOf(x)
+            if (at >= 0) at + 1 else x.filter { c -> c.isDigit() }.toIntOrNull()
+        }
+        val entry = entryNo?.let { env.t(noun.first, ordinal(it, noun.second)) }
+        // A bullet inside an entry the document no longer has is not a place either: without its entry the number would
+        // point at the section's own first bullet, which is a different place. The row says the section and stops.
+        val leaf = if (entryId == null || entryNo != null) leafNo?.let {
+            if (leafIsBullet) env.t("ui.place.bullet", ordinal(it, true)) else env.t(noun.first, ordinal(it, noun.second))
+        } else null
+        return listOfNotNull(section, entry, leaf).reduce { a, b -> env.t("ui.place.join", a, b) }
+    }
+
+    /**
      * What a finding is about, in words. The engine reports a path, and a path is not a place a person can look: the
      * SECTION_EMPTY finding said "this section is shown but has no content" and named no section at all. The subject is
      * the section's own name when the path points at a section (its override first, then the kind), and the field label
@@ -132,17 +205,34 @@ fun CheckPanel(vm: AppViewModel, cvId: String, openAts: () -> Unit = {}, onOpenF
         // user read before closing the screen. The missing keywords sit beside the count because they are the same kind
         // of thing - work to do - and the missing fields are a list further down.
         SectionBlock {
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(
-                    shown.size.toString(),
-                    style = MaterialTheme.typography.displayMedium,
-                    modifier = Modifier.testTag("check.percent").semantics { contentDescription = findingsCount(env, shown.size) },
-                )
-                Text(
-                    if (shown.size == 1) env.t("ui.check.findings.one") else env.t("ui.check.findings.other"),
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.padding(start = 8.dp, bottom = 6.dp),
-                )
+            val count = shown.size
+            // The word is the language's own plural form, chosen by the number: English has two, Arabic has four. Arabic
+            // also fuses the number into the word for 0, 1 and 2 - «0 ملاحظة», «1 ملاحظة» and «2 ملاحظتان» are all wrong,
+            // and the right forms, «لا ملاحظات», «ملاحظة واحدة» and «ملاحظتان», already carry the number, so a numeral in
+            // front of them says it twice. Above two the numeral comes back and only the word inflects.
+            val fused = env.lang == "ar" && count <= 2
+            Row(
+                verticalAlignment = Alignment.Bottom,
+                // The tag and the spoken sentence live on the row, not on the numeral: the numeral is not composed for
+                // the fused forms, and a test that waits for this tag must not depend on which shape the count took.
+                modifier = Modifier.testTag("check.percent")
+                    // mergeDescendants so the row is one node for a screen reader: without it the description and the two
+                    // texts inside are read one after another ("18 findings", then "18", then "findings").
+                    .semantics(mergeDescendants = true) { contentDescription = findingsCount(env, count) },
+            ) {
+                if (fused) {
+                    // One step down from the numeral's size: measured on the 320dp frames, «ملاحظة واحدة» comes to about
+                    // 550px in a 550px content line, and «لا ملاحظات» fills four fifths of it. A count that fills three
+                    // quarters of the card reads as a sentence, not a number.
+                    Text(env.t("ui.check.findings", count), style = MaterialTheme.typography.displaySmall)
+                } else {
+                    Text(count.toString(), style = MaterialTheme.typography.displayMedium)
+                    Text(
+                        env.t("ui.check.findings", count),
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.padding(start = 8.dp, bottom = 6.dp),
+                    )
+                }
             }
             r.keywordGap?.let { g ->
                 if (g.missing.isNotEmpty()) {
@@ -201,7 +291,7 @@ fun CheckPanel(vm: AppViewModel, cvId: String, openAts: () -> Unit = {}, onOpenF
                     Muted(env.t("ui.check.occurs", g.size))
                     TextButton(
                         { openGroup = if (openGroup == f.id) null else f.id },
-                        Modifier.then(minTouch()),
+                        Modifier.then(minTouch()).testTag("check.places"),
                     ) { Text(if (openGroup == f.id) env.t("ui.check.placesHide") else env.t("ui.check.places", g.size)) }
                     if (openGroup == f.id) {
                         // Each place carries its own fix and its own Copy, because the fix is written for that place: it
@@ -210,7 +300,7 @@ fun CheckPanel(vm: AppViewModel, cvId: String, openAts: () -> Unit = {}, onOpenF
                         for (x in g) {
                             Column(Modifier.fillMaxWidth()) {
                                 ClickRow({ onOpenField(x.path) }) {
-                                    Text(pathLabel(x.path), Modifier.weight(1f))
+                                    Text(placeLabel(x.path), Modifier.weight(1f))
                                     Chevron()
                                 }
                                 res?.second?.get(x.id)?.let { fx ->
@@ -291,6 +381,12 @@ private fun isolate(text: String, uiIsRtl: Boolean): String {
     return if (mixed) "\u2068" + text + "\u2069" else text
 }
 
-/** "18 findings" as one sentence for a screen reader, with the language's own plural. */
-private fun findingsCount(env: Env, n: Int): String =
-    n.toString() + " " + env.t(if (n == 1) "ui.check.findings.one" else "ui.check.findings.other")
+/** "18 findings" as one sentence for a screen reader, with the language's own plural and its fused forms handled. */
+private fun findingsCount(env: Env, n: Int): String {
+    val word = env.t("ui.check.findings", n)
+    // Arabic 0, 1 and 2 say the number inside the word; every other count says it in front.
+    return if (env.lang == "ar" && n <= 2) word else "$n $word"
+}
+
+/** An element id the document itself writes: a letter run and then digits. Anything else names nothing. */
+private val PLACE_ID = Regex("^[A-Za-z]+[0-9]+$")

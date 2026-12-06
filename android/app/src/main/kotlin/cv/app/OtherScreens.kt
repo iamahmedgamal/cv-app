@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
+import cv.core.AtsView
+import cv.core.Docx
 import cv.core.Edit
 import androidx.compose.material3.MaterialTheme
 import cv.core.JsonResumeExport
@@ -79,6 +81,21 @@ fun ExportScreen(vm: AppViewModel, cvId: String, back: () -> Unit) {
     val baseName = cv.name.ifBlank { "cv" }.replace(Regex("[^\\p{L}\\p{N}_-]+"), "_")
     val saveJson = saver("application/json") { JsonResumeExport.export(doc, cvId, cv.locale) }
     val saveMd = saver("text/markdown") { MarkdownExport.export(doc, cvId, cv.locale, (vm.strings.catalogs.get(cv.locale.substringBefore('-')) ?: vm.strings.catalogs.get("en"))) }
+    // Plain text reads the resolved model, not a PDF, so it is the one file that survives a screener's extraction: the
+    // PDF's text layer splits an Arabic lam-alef ligature into separate runs and stores العملاء as اءلالعم
+    // (delivery/ARABIC-PDF-FINDING.md). AtsView is the same text the "what an ATS sees" screen already shows.
+    val saveTxt = saver("text/plain") { AtsView.text(vm.resolved(cvId)) }
+    // The .docx is the export a screening system reads: text stays text, so no Arabic word can be lost to a page's text
+    // layer. Same resolved model as the PDF and the plain-text export, through cv.core.Docx.
+    val saveDocx = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.wordprocessingml.document")) { uri: Uri? ->
+        if (uri != null) try {
+            val r = vm.resolved(cvId)
+            // The photo the page shows, when the CV has one: the same bytes the preview decodes. A photo the store cannot
+            // read is left out rather than written as a broken part, so the file still opens.
+            val photo = r.header.photo?.let { ref -> vm.photos.file(ref)?.let { f -> runCatching { f.readBytes() }.getOrNull() } }
+            ctx.contentResolver.openOutputStream(uri)?.use { it.write(Docx.write(r, photo)) }; msg = env.t("ui.export.saved")
+        } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (t: Throwable) { msg = env.t("ui.export.failed") }
+    }
     Page(env.t("ui.export.title"), back) { pad ->
         ListPage(pad) {
             item { SectionCard {
@@ -124,12 +141,40 @@ fun ExportScreen(vm: AppViewModel, cvId: String, back: () -> Unit) {
                         } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (t: Throwable) { msg = env.t("ui.export.failed") }
                     }
                 }, Modifier.fillMaxWidth(), enabled = !unavailable && other != null)
+                SecondaryButton(env.t("ui.export.docx"), { saveDocx.launch("$baseName.docx") }, Modifier.fillMaxWidth())
                 SecondaryButton(env.t("ui.export.markdown"), { saveMd.launch("$baseName.md") }, Modifier.fillMaxWidth())
                 SecondaryButton(env.t("ui.export.jsonResume"), { saveJson.launch("$baseName.json") }, Modifier.fillMaxWidth())
+                SecondaryButton(env.t("ui.export.text"), { saveTxt.launch("$baseName.txt") }, Modifier.fillMaxWidth())
+                SecondaryButton(env.t("ui.export.copyText"), {
+                    val text = AtsView.text(vm.resolved(cvId))
+                    (ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                        .setPrimaryClip(android.content.ClipData.newPlainText(env.t("ui.export.text"), text))
+                    msg = env.t("ui.export.copied")
+                } }, Modifier.fillMaxWidth())
                 msg?.let { StatusText(it) }
             } }
         }
     }
+}
+
+// A timestamp a person reads at a glance: day first, month in words, digits in 0-9 even on an Arabic screen.
+// The user's rule is day/month/year and never month-first, with Latin digits always; the platform default locale gave
+// "Dec 6, 2026, 1:47 AM" on an Arabic screen, so the locale is passed explicitly and the digits are mapped back.
+private fun stamp(millis: Long, lang: String, seconds: Boolean = false): String {
+    val locale = java.util.Locale.forLanguageTag(lang)
+    // The Arabic comma, not the Latin one: in an RTL line the Latin comma drifts to the wrong side of the year.
+    val sep = if (lang.startsWith("ar")) "\u060C " else ", "
+    val clock = if (seconds) "h:mm:ss a" else "h:mm a"
+    val text = java.text.SimpleDateFormat("d MMMM yyyy" + sep + clock, locale).format(java.util.Date(millis))
+    val b = StringBuilder(text.length)
+    for (c in text) b.append(
+        when {
+            c in '\u0660'..'\u0669' -> '0' + (c - '\u0660')
+            c in '\u06F0'..'\u06F9' -> '0' + (c - '\u06F0')
+            else -> c
+        }
+    )
+    return b.toString()
 }
 
 @Composable
@@ -137,13 +182,17 @@ fun VersionsScreen(vm: AppViewModel, cvId: String, back: () -> Unit) {
     val env = LocalEnv.current
     val tick by vm.versionsTick.collectAsState()
     val list = remember(tick) { vm.versions(cvId) }
+    // Two versions saved in the same minute print the same date line and the same CV name, so the list reads as one card
+    // repeated and only the position tells them apart. When any two share a minute, every card shows seconds, so the
+    // list stays one kind of thing rather than mixing a precise card with an approximate one.
+    val collision = remember(list) { list.groupBy { it.savedAtMillis / 60_000L }.any { it.value.size > 1 } }
     Page(env.t("ui.versions.title"), back) { pad ->
         ListPage(pad) {
             item { Muted(env.t("ui.versions.hint")) }
             if (list.isEmpty()) item { Muted(env.t("ui.versions.empty")) }
             items(list, key = { it.id }) { v ->
                 SectionCard {
-                    RowTitle(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(v.savedAtMillis)))
+                    RowTitle(stamp(v.savedAtMillis, env.lang, collision))
                     Muted(v.cv.name)
                     SecondaryButton(env.t("ui.versions.restore"), { vm.restoreVersion(cvId, v.id); back() })
                 }
@@ -165,10 +214,17 @@ fun SettingsScreen(vm: AppViewModel, go: (Screen) -> Unit, back: () -> Unit) {
                 RowTitle(env.t("ui.settings.theme"))
                 ChipRow(listOf("system", "light", "dark").map { it to env.t("ui.theme.$it") }, theme) { vm.setTheme(it) }
             } }
-            item { SectionCard { ClickRow({ go(Screen.Trash) }) { RowTitle(env.t("ui.trash.title")) } } }
-            item { SectionCard { ClickRow({ go(Screen.Backup) }) { RowTitle(env.t("ui.backup.title")) } } }
-            item { SectionCard { ClickRow({ go(Screen.Privacy) }) { RowTitle(env.t("ui.privacy.title")) } } }
-            item { SectionCard { ClickRow({ go(Screen.About) }) { RowTitle(env.t("ui.about.title")) } } }
+            // Four destinations, one list, with the chevron every other row in the app has. As four separate cards each
+            // holding one line they read as four labels: no chevron, no hint, nothing that says a tap goes anywhere.
+            item { SectionCard {
+                ClickRow({ go(Screen.Trash) }) { RowTitle(env.t("ui.trash.title"), Modifier.weight(1f)); Chevron() }
+                Hairline()
+                ClickRow({ go(Screen.Backup) }) { RowTitle(env.t("ui.backup.title"), Modifier.weight(1f)); Chevron() }
+                Hairline()
+                ClickRow({ go(Screen.Privacy) }) { RowTitle(env.t("ui.privacy.title"), Modifier.weight(1f)); Chevron() }
+                Hairline()
+                ClickRow({ go(Screen.About) }) { RowTitle(env.t("ui.about.title"), Modifier.weight(1f)); Chevron() }
+            } }
         }
     }
 }
@@ -381,7 +437,7 @@ fun ImportScreen(vm: AppViewModel, go: (Screen) -> Unit, back: () -> Unit) {
 fun AtsScreen(vm: AppViewModel, cvId: String, back: () -> Unit) {
     val env = LocalEnv.current
     val doc by vm.doc.collectAsState()
-    val text = remember(doc) { cv.core.AtsView.text(vm.resolved(cvId)) }
+    val text = remember(doc) { AtsView.text(vm.resolved(cvId)) }
     Page(env.t("ui.ats.title"), back) { pad ->
         ListPage(pad) {
             item { SectionCard {
@@ -411,7 +467,7 @@ fun SnapshotsScreen(vm: AppViewModel, cvId: String, back: () -> Unit) {
             items(list, key = { it.id }) { s ->
                 SectionCard {
                     RowTitle(s.name)
-                    Muted(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(s.savedAtMillis)))
+                    Muted(stamp(s.savedAtMillis, env.lang))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SecondaryButton(env.t("ui.versions.restore"), { vm.restoreSnapshot(s.id); back() }, Modifier.weight(1f))
                         SecondaryButton(env.t("ui.common.delete"), { vm.deleteSnapshot(s.id) }, Modifier.weight(1f))
@@ -434,7 +490,7 @@ fun TrashScreen(vm: AppViewModel, back: () -> Unit) {
             items(list, key = { it.id }) { e ->
                 SectionCard {
                     RowTitle(e.cv.name)
-                    Muted(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(e.deletedAt)))
+                    Muted(stamp(e.deletedAt, env.lang))
                     SecondaryButton(env.t("ui.trash.restore"), { vm.restoreFromTrash(e.id) }, Modifier.fillMaxWidth())
                 }
             }

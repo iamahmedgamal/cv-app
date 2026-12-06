@@ -102,14 +102,17 @@ fun ProfileHub(vm: AppViewModel, go: (Screen) -> Unit, back: () -> Unit) {
     Page(env.t("ui.profile.title"), back, actions = { SaveBadge(save) }) { pad ->
         ListPage(pad) {
             item { Muted(env.t("ui.profile.intro")) }
-            item { SectionCard { ClickRow({ go(Screen.ProfilePersonal) }) { RowTitle(env.t("ui.profile.personal")) } } }
-            item { SectionCard { ClickRow({ go(Screen.ProfileList("summary")) }) { RowTitle(env.t("section.summary")) } } }
+            // The chevron is what says the row opens. Without it nine cards carrying a number and no arrow read as a
+            // summary of what you have, not as nine places to edit it.
+            item { SectionCard { ClickRow({ go(Screen.ProfilePersonal) }) { RowTitle(env.t("ui.profile.personal"), Modifier.weight(1f)); Chevron() } } }
+            item { SectionCard { ClickRow({ go(Screen.ProfileList("summary")) }) { RowTitle(env.t("section.summary"), Modifier.weight(1f)); Chevron() } } }
             val kinds = SchemaInfo.itemFields.keys.filter { it != "custom" }
             items(kinds) { k ->
                 SectionCard {
                     ClickRow({ go(Screen.ProfileList(k)) }) {
                         RowTitle(env.t("section.$k"), Modifier.weight(1f))
                         Muted(doc.profile.items(k).size.toString())
+                        Chevron()
                     }
                 }
             }
@@ -117,6 +120,7 @@ fun ProfileHub(vm: AppViewModel, go: (Screen) -> Unit, back: () -> Unit) {
                 SectionCard { ClickRow({ go(Screen.ProfileList("custom/$cid")) }) {
                     RowTitle(doc.cvs.firstNotNullOfOrNull { cv -> cv.sections.firstOrNull { it.id == cid }?.titleOverride?.values?.firstOrNull() } ?: cid, Modifier.weight(1f))
                     Muted(doc.profile.custom[cid]!!.size.toString())
+                    Chevron()
                 } }
             }
         }

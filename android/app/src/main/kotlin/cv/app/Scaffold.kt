@@ -94,10 +94,14 @@ fun ListPage(pad: PaddingValues, content: LazyListScope.() -> Unit) {
 }
 
 @Composable
-fun SaveBadge(state: SaveState) {
+fun SaveBadge(state: SaveState, modifier: Modifier = Modifier) {
     val env = LocalEnv.current
     val key = when (state) { SaveState.SAVING -> "ui.save.saving"; SaveState.SAVED -> "ui.save.saved"; SaveState.FAILED -> "ui.save.failed"; SaveState.IDLE -> null }
+    // One line, always: at the largest system font this text used to wrap to a second line and spill out of the app bar,
+    // over the bar's own edge. It is the only item in the row that can give up width, so the caller weights it and it
+    // ellipsises there, while the page count and the buttons keep their place.
     if (key != null) Text(env.t(key), style = MaterialTheme.typography.labelSmall,
         color = if (state == SaveState.FAILED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 8.dp).semantics { liveRegion = LiveRegionMode.Polite })
+        maxLines = 1, overflow = TextOverflow.Ellipsis,
+        modifier = modifier.padding(horizontal = 8.dp).semantics { liveRegion = LiveRegionMode.Polite })
 }
