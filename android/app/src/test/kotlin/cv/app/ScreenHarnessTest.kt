@@ -3,10 +3,13 @@ package cv.app
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -156,13 +159,27 @@ class ScreenHarnessTest {
             "website" to { WebsiteScreen(vm) {} },
             "backup" to { BackupScreen(vm) {} },
             "import" to { ImportScreen(vm, noGo) {} },
-            // Check mode on its own, with a page count set: this is the surface the findings work is about.
-            "check" to { Box(Modifier.fillMaxSize()) { CheckPanel(vm, cvId) } },
+            // Check mode, framed the way the app frames it: CheckPanel lives inside CvEditor's Page, and a frame shot
+            // outside Page leaves the area below the panel unpainted, so the window shows through and the frame stops
+            // being a picture of the app. That is exactly why check was the one chrome frame the theme did not change.
+            "check" to {
+                val name = vm.doc.value.cvs.firstOrNull { it.id == cvId }?.name ?: ""
+                Page(name, {}) { pad -> Column(Modifier.padding(pad)) { CheckPanel(vm, cvId) } }
+            },
+            // The panel alone, for component-level assertions. It paints the theme background itself: an isolation that
+            // leaves the window showing through claims a colour no composable set. Excluded from the default run by
+            // its `-isolated` suffix and shot by name.
+            "check-panel-isolated" to {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { CheckPanel(vm, cvId) }
+            },
             // The fit panel on its own. In the editor frame it sits below the fold, and it is the app's promise.
             "fit" to { Box(Modifier.fillMaxSize().padding(12.dp)) { FitPanel(vm, cvId) } },
         )
 
-        val shoot = if (only.isEmpty()) screens else screens.filter { it.first in only }
+        // The default run is the app's own screens; an entry that composes differently from the app carries `-isolated`
+        // in its name and is only shot when it is asked for by name. Every entry renders the screen the way the app
+        // renders it, or says in its own name that it does not.
+        val shoot = if (only.isEmpty()) screens.filterNot { it.first.endsWith("-isolated") } else screens.filter { it.first in only }
 
         var current by mutableStateOf<@Composable () -> Unit>({})
         rule.setContent {
@@ -181,7 +198,7 @@ class ScreenHarnessTest {
             // work. This waits for the panel's own content instead of for a stopwatch: a fixed sleep is how the frame
             // came out as a screenshot of the waiting state, looking like a design that had not been drawn yet. If the
             // checks never land the test fails here, which is the answer worth having.
-            if (name == "check") {
+            if (name.startsWith("check")) {
                 try {
                     rule.waitUntil(30_000) {
                         rule.onAllNodes(hasTestTag("check.percent")).fetchSemanticsNodes().isNotEmpty()
