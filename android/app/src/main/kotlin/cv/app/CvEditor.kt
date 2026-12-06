@@ -220,13 +220,25 @@ private fun PersonalFieldRow(label: String, sensitive: Boolean, shown: Boolean, 
             // the first with the strike running between them: at 2x the row read as a rendering fault. The label gets a
             // line height that keeps two lines apart, and vertical padding so the strike of one line never touches the
             // other. The switch stays outside the column, pinned to the end, so a wrapped label never pushes it.
-            Text(
-                (if (sensitive) "\u2022\u00A0" else "") + label,
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    lineHeight = MaterialTheme.typography.bodyLarge.fontSize * 1.4f,
-                ),
-                textDecoration = if (shown) null else TextDecoration.LineThrough,
-            )
+            // The mark is its own text with a real gap, not a bullet glued into the label string: a space or a
+            // non-breaking space inside the string disappears at the bidi boundary, and the mark ended up touching the
+            // word («•الصورة») at every scale, where it reads as part of the label rather than a mark before it.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (sensitive) {
+                    Text(
+                        "\u2022",
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.padding(end = 8.dp),
+                    )
+                }
+                Text(
+                    label,
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        lineHeight = MaterialTheme.typography.bodyLarge.fontSize * 1.4f,
+                    ),
+                    textDecoration = if (shown) null else TextDecoration.LineThrough,
+                )
+            }
         }
         IncludeSwitch(shown, label, onToggle)
     }
