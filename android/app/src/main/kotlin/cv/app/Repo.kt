@@ -60,9 +60,18 @@ class FileCvStore(private val dir: File, private val clock: () -> Long = { Syste
 
     override fun save(doc: CvDocument, changedCvId: String?) {
         val now = clock()
-        // The change time goes on the CV in the same write as the change, so the two can never disagree.
-        val stamped = if (changedCvId != null) Sync.stamp(doc, changedCvId, now) else doc
-        val previous = lastDoc
+        // changedCvId requests a VERSION, not the complete set of changed CVs. Ordinary autosave passes null.
+        // Compare content with disk, ignoring timestamps absent from the view model's editing snapshot.
+        val previous = lastDoc ?: load()
+        val priorById = previous?.cvs?.associateBy { it.id }.orEmpty()
+        val stamped = doc.copy(cvs = doc.cvs.map { cv ->
+            val prior = priorById[cv.id]
+            when {
+                prior == null || cv.copy(updatedAtMillis = null) != prior.copy(updatedAtMillis = null) ->
+                    cv.copy(updatedAtMillis = now)
+                else -> cv.copy(updatedAtMillis = prior.updatedAtMillis)
+            }
+        })
         if (previous != null) {
             val ids = stamped.cvs.map { it.id }.toSet()
             val before = syncMeta()
