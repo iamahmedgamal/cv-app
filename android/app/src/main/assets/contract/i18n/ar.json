@@ -115,5 +115,6 @@
  "import.error.aiFailed": "توقف الاستيراد الذكي قبل أن يكتمل.",
  "import.error.aiFailed.action": "حاول مرة أخرى أو استخدم الاستيراد العادي.",
  "import.error.aiBadShape": "أعاد الاستيراد الذكي نتيجة لا يمكن للتطبيق قراءتها.",
- "import.error.aiBadShape.action": "حاول مرة أخرى أو استخدم الاستيراد العادي."
+ "import.error.aiBadShape.action": "حاول مرة أخرى أو استخدم الاستيراد العادي.",
+ "edu.grade": "التقدير"
 }

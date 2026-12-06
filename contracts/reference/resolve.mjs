@@ -175,7 +175,7 @@ export function resolve(doc, cvId, opts = {}) {
           const ti = [t('degree'), t('field')].filter(Boolean).join(' | '); if (ti) R(ti, 'title');
           const sc = [t('school'), t('location')].filter(Boolean).join(' | '); if (sc) R(sc, 'subtitle');
           if (f('start') || f('end')) { const d = range(it.start, it.end); if (d) lines.push({ role: 'date', runs: [d] }); }
-          const g = t('grade'); if (g) R(g, 'body'); const dt = t('details'); if (dt) R(dt, 'body');
+          const g = t('grade'); if (g) R(T('edu.grade') + ': ' + g, 'body'); const dt = t('details'); if (dt) R(dt, 'body');
         } else if (kind === 'skills') {
           const n = t('name'); if (n) { R(n, 'tag'); const gr = it.group ? t('group') : null; if (gr) lines[lines.length - 1].group = runsOf(gr, D, digits); } // v1.0.44: optional skill group label on the tag line
         } else if (kind === 'languages') {

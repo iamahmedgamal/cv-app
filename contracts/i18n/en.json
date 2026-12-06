@@ -115,5 +115,6 @@
  "import.error.aiFailed": "Smart import stopped before it finished.",
  "import.error.aiFailed.action": "Try again, or use the normal import.",
  "import.error.aiBadShape": "Smart import returned a result the app could not read.",
- "import.error.aiBadShape.action": "Try again, or use the normal import."
+ "import.error.aiBadShape.action": "Try again, or use the normal import.",
+ "edu.grade": "Grade"
 }

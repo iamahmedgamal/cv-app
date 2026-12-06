@@ -233,7 +233,7 @@ object Resolver {
                             val ti = join(tx("degree"), tx("field")); if (ti.isNotEmpty()) r(ti, "title")
                             val sc = join(tx("school"), tx("location")); if (sc.isNotEmpty()) r(sc, "subtitle")
                             if (f("start") || f("end")) range(e.start, e.end)?.let { dr -> lines.add(Line("date", listOf(dr))) }
-                            tx("grade")?.takeIf { s -> s.isNotEmpty() }?.let { s -> r(s, "body") }
+                            tx("grade")?.takeIf { s -> s.isNotEmpty() }?.let { s -> r(t("edu.grade") + ": " + s, "body") }
                             tx("details")?.takeIf { s -> s.isNotEmpty() }?.let { s -> r(s, "body") }
                         }
                         "skills" -> tx("name")?.takeIf { s -> s.isNotEmpty() }?.let { s ->
