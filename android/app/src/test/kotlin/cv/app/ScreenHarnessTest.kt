@@ -83,6 +83,17 @@ class ScreenHarnessTest {
             ProcessBuilder("git", "rev-parse", "--short", "HEAD")
                 .redirectErrorStream(true).start().inputStream.bufferedReader().use { it.readText() }.trim()
         }
+
+        /**
+         * Whether the tree the frames are drawn from actually matches the commit the stamp names, read from git rather
+         * than from the flag passed in. `buildDirty=0` over a tree with uncommitted changes is a claim nobody made, and
+         * it was accepted for a whole run on 2026-12-06: the property was trusted, so the stamp understated the tree.
+         */
+        val TREE_DIRTY: Boolean by lazy {
+            val out = ProcessBuilder("git", "status", "--porcelain", "--untracked-files=all")
+                .redirectErrorStream(true).start().inputStream.bufferedReader().use { it.readText() }.trim()
+            out.isNotEmpty()
+        }
     }
 
     private fun stamped(bmp: Bitmap, label: String): Bitmap {
@@ -96,9 +107,13 @@ class ScreenHarnessTest {
         if (dirty == null) {
             throw IllegalStateException("buildStamp without buildDirty: a stamp is only provenance if the tree it was shot from is known clean")
         }
-        if (dirty != "0") {
+        // The flag is compared against the tree, never trusted on its own. Both lies fail: claiming clean over a dirty
+        // tree understates what drew the frame, and claiming dirty over a clean tree makes a real frame uncitable.
+        val actuallyDirty = TREE_DIRTY
+        if (dirty != if (actuallyDirty) "1" else "0") {
             throw IllegalStateException(
-                "refusing to stamp a frame from a dirty tree: buildStamp would name a commit that does not contain the code that drew it",
+                "buildDirty=$dirty but the tree is ${if (actuallyDirty) "dirty (git status lists changes)" else "clean"}: " +
+                    "the flag is read from the tree, not trusted from the command line - a stamp that disagrees with the tree names a commit that did not draw the frame",
             )
         }
         // "Stamped" and "stamped by this build" are different claims. The stamp is compared against the tree the test is
