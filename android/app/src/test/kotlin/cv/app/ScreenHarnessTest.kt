@@ -630,6 +630,10 @@ class ScreenHarnessTest {
     @Config(sdk = [33], qualifiers = "w360dp-h1400dp-xhdpi")
     @Test fun designPassFitDetails() = shootAll("ar", tag = "-dp-fit-details", pages = 2, level = 3, only = setOf("fit"), fitDetail = true)
 
+    /** The same card with the level at 1 of 3, so the level bar shows a part-filled state rather than all three. */
+    @Config(sdk = [33], qualifiers = "w360dp-h1400dp-xhdpi")
+    @Test fun designPassFitLevelOne() = shootAll("ar", tag = "-dp-fit-l1", pages = 2, level = 1, only = setOf("fit"), fitDetail = true)
+
     @Config(sdk = [33], qualifiers = "w360dp-h1400dp-xhdpi")
     @Test fun designPassCheck() = shootAll("ar", tag = "-dp-check", only = setOf("check"))
 
