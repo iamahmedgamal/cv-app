@@ -73,12 +73,16 @@ class ScreenHarnessTest {
      * which classes it came from.
      */
     private fun stamped(bmp: Bitmap, label: String): Bitmap {
-        if (System.getProperty("buildDirty") == "1") {
+        val dirty = System.getProperty("buildDirty")
+        if (dirty != null && dirty != "0") {
             throw IllegalStateException(
                 "refusing to stamp a frame from a dirty tree: buildStamp would name a commit that does not contain the code that drew it",
             )
         }
         val build = System.getProperty("buildStamp") ?: "build=UNSTAMPED"
+        if (build != "build=UNSTAMPED" && dirty == null) {
+            throw IllegalStateException("buildStamp without buildDirty: a stamp is only provenance if the tree it was shot from is known clean")
+        }
         val paint = android.graphics.Paint().apply {
             isAntiAlias = true
             color = android.graphics.Color.rgb(160, 0, 0)
