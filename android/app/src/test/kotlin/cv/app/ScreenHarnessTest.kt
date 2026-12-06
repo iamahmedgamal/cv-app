@@ -109,6 +109,7 @@ class ScreenHarnessTest {
         doc: cv.core.CvDocument? = null,
         only: Set<String> = emptySet(),
         capturePlaces: Boolean = false,
+        theme: String = "light",
     ) {
         val app = RuntimeEnvironment.getApplication()
         Settings.of(app).uiLang = lang
@@ -167,7 +168,7 @@ class ScreenHarnessTest {
         rule.setContent {
             val d = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(d.density, fontScale)) {
-                AppTheme(vm, fonts, lang, "light") {
+                AppTheme(vm, fonts, lang, theme) {
                     Box(Modifier.fillMaxSize()) { current() }
                 }
             }
@@ -281,6 +282,19 @@ class ScreenHarnessTest {
                     "opening the places produced the same frame: the card did not open",
                 )
                 println("harness: ${f3.absolutePath} (places open)")
+            }
+            // The preview is never an entry in the screens list: eleven frame sets shoot that whole list and a sixteenth
+            // entry would change every one of them. It is captured only when a test names it.
+            if ("preview" in only) {
+                current = { Box(Modifier.fillMaxSize().padding(12.dp)) { CvPreview(vm.resolved(cvId)) } }
+                rule.waitForIdle()
+                val vp = rule.activity.window.decorView
+                val bp = Bitmap.createBitmap(vp.width, vp.height, Bitmap.Config.ARGB_8888)
+                vp.draw(Canvas(bp))
+                val fp = File(outDir, "preview.png")
+                fp.outputStream().use { stamped(bp, "$lang$tag/preview.png").compress(Bitmap.CompressFormat.PNG, 100, it) }
+                println("harness: ${fp.absolutePath} ${bp.width}x${bp.height} ${fp.length()} bytes")
+                assertTrue(fp.length() > 1000, "the preview frame is empty: a failed run left a file that reads as a frame")
             }
         }
     }
@@ -511,6 +525,40 @@ class ScreenHarnessTest {
         shootAll("ar", tag = "-arfindings1", case = "corpus/cases/${pick.first}", only = setOf("check"))
     }
 
+
+    /**
+     * 05s two-finding frame. No corpus case has exactly two findings (the counts are 0, 1 or 18), so this document is
+     * the minimal case plus a first-person summary: the empty experience section and the first-person sentence are the
+     * two problems, and displaySmall is where the count line has the least room.
+     */
+    @Config(sdk = [33], qualifiers = "w320dp-h426dp-xhdpi")
+    @Test fun checkTwoFindingsAtDisplaySmall() {
+        val url = javaClass.classLoader!!.getResource("harness/two-findings.json")
+            ?: error("harness/two-findings.json is missing from the test resources")
+        val doc = Codec.parseDocument(url.readText())
+        val problems = problemCounts(RuntimeEnvironment.getApplication(), doc, "ar")
+        println("harness: displaySmall two-finding doc $problems")
+        check(problems.size >= 2) { "the two-finding fixture yields ${problems.size} problem(s): $problems" }
+        shootAll("ar", tag = "-arfindings2", doc = doc, only = setOf("check"))
+    }
+
+    /**
+     * The Compose preview at two widths in both themes. This is the preview composable, not the block's render: the
+     * block's PDF page needs the arm64 library and stays a device item, so no frame here is a page render and none of
+     * them should be read as one. Every other frame this project has produced is light-only, which is why dark is shot
+     * for real here rather than assumed.
+     */
+    @Config(sdk = [33], qualifiers = "w360dp-h1400dp-xhdpi")
+    @Test fun cvPreviewAt360Light() = shootAll("ar", tag = "-preview-w360-light", only = setOf("preview"), theme = "light")
+
+    @Config(sdk = [33], qualifiers = "w360dp-h1400dp-xhdpi")
+    @Test fun cvPreviewAt360Dark() = shootAll("ar", tag = "-preview-w360-dark", only = setOf("preview"), theme = "dark")
+
+    @Config(sdk = [33], qualifiers = "w430dp-h1400dp-xhdpi")
+    @Test fun cvPreviewAt430Light() = shootAll("ar", tag = "-preview-w430-light", only = setOf("preview"), theme = "light")
+
+    @Config(sdk = [33], qualifiers = "w430dp-h1400dp-xhdpi")
+    @Test fun cvPreviewAt430Dark() = shootAll("ar", tag = "-preview-w430-dark", only = setOf("preview"), theme = "dark")
 
     @Config(sdk = [33], qualifiers = "w280dp-h1400dp-xhdpi")
     @Test fun editorAtSmallestWidthAndLargestFont() = shootAll("ar", tag = "-narrow-fs2", fontScale = 2.0f)
