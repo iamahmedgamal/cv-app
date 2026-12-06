@@ -6,6 +6,7 @@ node_modules/
 *.png
 *.jpg
 !docs/**/*.png
+!docs/**/*.pdf
 .DS_Store
 
 # The five pdf fonts are committed: they are the exact bytes every measured number depends on, and an
