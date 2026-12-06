@@ -82,15 +82,16 @@ fun FitPanel(vm: AppViewModel, cvId: String) {
                 // always full is decoration that competes with the figure. The sentence speaks only when the state is
                 // not the obvious one - "fits on one page" under "1 page" says the same thing twice.
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    // The control comes first, in both states, and the same control closes what it opened: it used to
+                    // appear only when the details were open, and then as a bare "×" at the end of the line where it
+                    // read as punctuation rather than as the way out. The label says which way it goes.
+                    TextButton({ detail = !detail }, Modifier.then(minTouch()).semantics { contentDescription = env.t("ui.fit.detail") }) {
+                        Text(env.t(if (detail) "ui.fit.detailHide" else "ui.fit.detail"))
+                    }
                     if (r.fitReached) {
                         androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                     } else {
                         Text(env.t("ui.export.fitNotReached"), Modifier.weight(1f))
-                    }
-                    // A bare "?" at the end of a sentence reads as punctuation, not as something to press: the
-                    // affordance is a labelled link, and it still sits on the sentence it explains.
-                    TextButton({ detail = !detail }, Modifier.then(minTouch()).semantics { contentDescription = env.t("ui.fit.detail") }) {
-                        Text(if (detail) "\u00D7" else env.t("ui.fit.detail"))
                     }
                 }
                 if (detail) {

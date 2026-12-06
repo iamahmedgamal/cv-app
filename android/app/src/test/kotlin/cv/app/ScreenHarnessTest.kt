@@ -185,8 +185,11 @@ class ScreenHarnessTest {
             // outside Page leaves the area below the panel unpainted, so the window shows through and the frame stops
             // being a picture of the app. That is exactly why check was the one chrome frame the theme did not change.
             "check" to {
-                val name = vm.doc.value.cvs.firstOrNull { it.id == cvId }?.name ?: ""
-                Page(name, {}) { pad -> Column(Modifier.padding(pad)) { CheckPanel(vm, cvId) } }
+                val doc = vm.doc.value
+                val cv = doc.cvs.firstOrNull { it.id == cvId }
+                val localeName = cv?.let { c -> vm.strings.locales.firstOrNull { it.code == c.locale }?.name }
+                val title = cv?.let { c -> cvDisplayTitle(c.name, localeName, doc.profile.personal.headline?.get(c.locale)) } ?: ""
+                Page(title, {}) { pad -> Column(Modifier.padding(pad)) { CheckPanel(vm, cvId) } }
             },
             // The panel alone, for component-level assertions. It paints the theme background itself: an isolation that
             // leaves the window showing through claims a colour no composable set. Excluded from the default run by

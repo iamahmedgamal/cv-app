@@ -211,6 +211,7 @@
  "ui.fit.pages.other": "pages",
  "ui.fit.steps": "Fit level",
  "ui.fit.detail": "Fit details",
+ "ui.fit.detailHide": "Hide details",
  "ui.home.more": "More",
  "ui.check.occurs": "{n, plural, one {Found in 1 place} other {Found in # places}}",
  "ui.check.places": "Show the places ({0})",

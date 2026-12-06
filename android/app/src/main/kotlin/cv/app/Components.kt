@@ -183,6 +183,21 @@ fun ClickRow(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Compo
 }
 
 /**
+ * The name a CV is shown by. Its own name, unless that name is just its language - then the role it targets, because
+ * a list of three CVs all called "Arabic" tells the user nothing about which one went to the bank. The comparison sees
+ * both forms of the language's own name: the catalog carries «العربية» and a user naming a CV after their language types
+ * «عربي», which differs by the definite article and the feminine ending.
+ *
+ * One function, because the home list and the editor's app bar showing the same CV two different names is the bug this
+ * replaces.
+ */
+internal fun cvDisplayTitle(name: String, localeName: String?, role: String?): String {
+    fun bare(t: String) = t.trim().removePrefix("ال").removeSuffix("ة")
+    val namedAfterItsLanguage = bare(name) == bare(localeName ?: "")
+    return name.takeIf { it.isNotBlank() && !namedAfterItsLanguage } ?: role?.takeIf { it.isNotBlank() } ?: name
+}
+
+/**
  * The trailing chevron on a tappable row. material-icons-core here is 1.4 (BOM 2023.06.01) and has no AutoMirrored
  * set, so the icon is flipped by hand: it points right in a left-to-right layout and left in Arabic. Content
  * description is null on purpose: the row is the button and already says what it does.

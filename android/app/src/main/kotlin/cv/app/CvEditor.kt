@@ -68,7 +68,8 @@ fun CvEditorScreen(vm: AppViewModel, cvId: String, go: (Screen) -> Unit, back: (
     // At a large system font the actions row squeezes the CV name in the bar until it reads "…name", which looks
     // broken rather than short. Above 1.3 the export action moves into the overflow menu so the title keeps room.
     val denseBar = LocalDensity.current.fontScale >= 1.3f
-    Page(cv.name, back, actions = {
+    val titleLocaleName = env.vm.strings.locales.firstOrNull { it.code == cv.locale }?.name ?: cv.locale
+    Page(cvDisplayTitle(cv.name, titleLocaleName, doc.profile.personal.headline?.get(cv.locale)), back, actions = {
         val canUndo by vm.canUndo.collectAsState(); val canRedo by vm.canRedo.collectAsState()
         AppIconButton(AppIcons.Undo, env.t("ui.editor.undo"), { if (canUndo) vm.undoEdit() }, enabled = canUndo)
         AppIconButton(AppIcons.Redo, env.t("ui.editor.redo"), { if (canRedo) vm.redoEdit() }, enabled = canRedo)

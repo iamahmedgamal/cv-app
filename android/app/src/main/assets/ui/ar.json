@@ -212,6 +212,7 @@
  "ui.fit.pages.other": "صفحات",
  "ui.fit.steps": "مستوى الضبط",
  "ui.fit.detail": "تفاصيل الضبط",
+ "ui.fit.detailHide": "إخفاء التفاصيل",
  "ui.home.more": "المزيد",
  "ui.check.occurs": "{n, plural, one {وجد في موضع واحد} two {وجد في موضعين} few {وجد في # مواضع} many {وجد في # موضعًا} other {وجد في # موضع}}",
  "ui.check.places": "عرض المواضع ({0})",
