@@ -126,7 +126,7 @@ class ScreenHarnessTest {
         // instead of annotating a frame with a commit that did not draw it.
         val head = HEAD
         if (head.isEmpty() || build != "build=$head") {
-            throw IllegalStateException("the stamp names $build but the tree is at ${head.ifEmpty { "an unknown commit (git rev-parse returned nothing)" }}: a frame must name the commit that drew it")
+            throw IllegalStateException("the stamp names \"$build\" but this tree is at \"build=$head\": a frame must name the commit that drew it")
         }
         val paint = android.graphics.Paint().apply {
             isAntiAlias = true
