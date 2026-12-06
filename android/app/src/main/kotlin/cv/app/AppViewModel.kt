@@ -43,10 +43,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val tokensJson = app.assets.open("contract/tokens.json").bufferedReader().use { it.readText() }
     val tokens: Tokens = Tokens.parse(tokensJson)
     val settings = Settings.of(app)
-    private val root = File(app.filesDir, "cv")
-    val store = FileCvStore(root)
-    private val coverStore = CoverLetterStore(root)
-    val photos = PhotoStore(File(root, "photos"))
+    /** Which local collection is being read, and the order a session change happens in. Guest until a session says otherwise. */
+    private val collections = SessionCollections(LocalCollectionRouter(app.filesDir))
+    private val root: File get() = collections.root
+    val store: FileCvStore get() = collections.cvs
+    private val coverStore: CoverLetterStore get() = collections.covers
+    val photos: PhotoStore get() = collections.photos
 
     private val _doc = MutableStateFlow(store.load() ?: Edit.emptyDocument("ar", strings.get(settings.uiLang, "ui.home.firstCvName")))
     val doc: StateFlow<CvDocument> = _doc.asStateFlow()
@@ -158,8 +160,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun writeDraft(d: CvDocument) { viewModelScope.launch(Dispatchers.IO) { try { cv.core.Draft.write(root, d) } catch (_: Exception) {} } }
 
     // ---- trash (30 days) and named snapshots, app-only files
-    private val trashFile = File(root, "trash.json")
-    private val snapFile = File(root, "snapshots.json")
+    private val trashFile: File get() = File(root, "trash.json")
+    private val snapFile: File get() = File(root, "snapshots.json")
     private val _trash = MutableStateFlow(try { if (trashFile.exists()) HistoryCodec.purge(HistoryCodec.decodeTrash(trashFile.readText()), System.currentTimeMillis()) else emptyList() } catch (_: Exception) { emptyList() })
     val trash: StateFlow<List<TrashedCv>> = _trash.asStateFlow()
     private val _snaps = MutableStateFlow(try { if (snapFile.exists()) HistoryCodec.decodeSnapshots(snapFile.readText()) else emptyList() } catch (_: Exception) { emptyList() })
@@ -200,6 +202,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun dirOf(code: String) = strings.locales.firstOrNull { it.code == code }?.dir ?: "ltr"
 
     /** Apply an edit: state updates at once, disk write is debounced (autosave), a version snapshot is taken at most every 2 minutes per CV. */
+    /**
+     * A verified session changed. The flush into the collection being left is the seam's job; reloading everything
+     * this view model read from the old collection is this method's job, or the previous collection's document stays
+     * on screen under the new session.
+     */
+    fun onSession(verifiedUid: String?) {
+        val changed = collections.switchTo(verifiedUid) { left -> left.save(_doc.value, null) }
+        if (!changed) return
+        _doc.value = collections.cvs.load()
+            ?: Edit.emptyDocument("ar", strings.get(settings.uiLang, "ui.home.firstCvName"))
+        _covers.value = collections.covers.load()
+    }
+
     fun edit(changedCv: String? = null, f: (CvDocument) -> CvDocument) {
         val before = _doc.value
         val next = f(before)
