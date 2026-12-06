@@ -264,12 +264,13 @@ class ScreenHarnessTest {
                 places[0].performClick()
                 rule.waitForIdle()
                 val opened = shot()
-                val rows = rule.onAllNodes(hasTestTag("check.place.row")).fetchSemanticsNodes().map { n ->
+                val rows = rule.onAllNodes(hasTestTag("check.place.row"), useUnmergedTree = true).fetchSemanticsNodes().map { n ->
                     n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.joinToString(" ") { it.text } ?: ""
                 }
                 rows.forEach { println("harness: place row: [$it]") }
                 assertTrue(rows.isNotEmpty(), "the places card opened with no place rows")
                 if (lang == "en") {
+                    assertTrue(rows.any { it.contains("job 2") }, "no row names the second entry, so the e1/e3 numbering is untested: $rows")
                     assertTrue(rows.none { it.contains("job 3") }, "a row names a third job on a document with two entries left: $rows")
                 }
                 val f3 = File(outDir, "check-places.png")
