@@ -26,15 +26,14 @@ for(const d of dirs) for(const f of fs.readdirSync(d).filter(x=>x.endsWith('.res
     let found=false;
     for(let p=0;p<pages.length && !found;p++){
       const lines=pages[p].split('\n').map(l=>l.trim()).filter(Boolean);
-      const i=lines.findIndex(l=>flat(l)===tl);
-      if(i<0) continue;
-      // a masthead role line can read exactly like an entry title; only a match below the first section heading is a head
-      const secTitles=new Set((r.sections||[]).map(sec=>flat((sec.title||{}).text||'')));
-      const firstSec=lines.findIndex(l=>secTitles.has(flat(l)));
-      if(firstSec>=0 && i<firstSec) continue;
+      // a masthead role line can read exactly like an entry title, so take the LAST occurrence on the page: entry heads
+      // come after the masthead, and a section title's casing in the PDF may differ from the resolved text.
+      const hits=lines.map((l,k)=>flat(l)===tl?k:-1).filter(k=>k>=0);
+      if(!hits.length) continue;
+      const i=hits[hits.length-1];
       found=true; entries++;
       let seen=0;
-      for(let k=i+1;k<lines.length;k++){ const f=flat(lines[k]); if(titles.has(f)) break; if(lines[k].includes('\u2022')) seen++; }
+      for(let k=i+1;k<lines.length;k++){ const f=flat(lines[k]); if(titles.has(f) && f!==tl) break; if(lines[k].includes('\u2022')) seen++; }
       if(seen<want){ bad++; if(bad<6) console.error('ORPHANED HEAD',f,t,JSON.stringify(title),'bullets on its page:',seen,'need',want); }
     }
   }
