@@ -117,14 +117,9 @@ class ScreenHarnessTest {
         if (dirty == null) {
             throw IllegalStateException("buildStamp without buildDirty: a stamp is only provenance if the tree it was shot from is known clean")
         }
-        // The flag is compared against the tree, never trusted on its own. Both lies fail: claiming clean over a dirty
-        // tree understates what drew the frame, and claiming dirty over a clean tree makes a real frame uncitable.
-        val actuallyDirty = TREE_DIRTY
-        if (dirty != if (actuallyDirty) "1" else "0") {
-            throw IllegalStateException(
-                "buildDirty=$dirty but the tree is ${if (actuallyDirty) "dirty (git status lists changes)" else "clean"}: " +
-                    "the flag is read from the tree, not trusted from the command line - a stamp that disagrees with the tree names a commit that did not draw the frame",
-            )
+        // A truthful dirty flag still cannot tie uncommitted bytes to a clean commit.
+        if (TREE_DIRTY || dirty != "0") {
+            throw IllegalStateException("refusing to stamp any dirty tree: git must be clean and buildDirty must be 0")
         }
         // "Stamped" and "stamped by this build" are different claims. The stamp is compared against the tree the test is
         // running in, so a stamp copied from elsewhere - or a build directory left over from an earlier commit - fails
