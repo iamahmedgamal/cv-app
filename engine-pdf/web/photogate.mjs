@@ -1,11 +1,16 @@
 // Photo gate: adding a photo must never add a page, the name stays first in the text layer, and the photo is reported shown or dropped.
-import fs from 'node:fs'; import { execFileSync } from 'node:child_process'; import { renderPdf } from './engine.mjs';
+import fs from 'node:fs';
+import path from 'node:path'; import { fileURLToPath } from 'node:url';
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const TREE = path.resolve(HERE, '../..');
+const need = (p, what) => { if (!fs.existsSync(p)) { console.error('FIXTURE MISSING: ' + what + ' not found at ' + p + '\n  This gate used to read a machine-local path and failed silently. Point it at the real file or set the env var named in its usage.'); process.exit(1); } return p; };
+ import { execFileSync } from 'node:child_process'; import { renderPdf } from './engine.mjs';
 import { CASES, requireCases } from './cases.mjs';
 requireCases();
 const TPLS = (process.env.TPLS || 'minimal-1').split(',');
-const C = '/downloads/cvapp/contracts/corpus/expected/';
+const C = (process.env.PHOTOCORPUS || path.join(TREE, 'contracts/corpus/expected')) + '/';
 const cases = (process.env.PCASE || [C + '02-en-experienced.resolved.json', C + '01-ar-experienced.resolved.json'].join(',')).split(',');
-const img = process.env.PHOTO || '/tmp/ph.png';
+const img = need(process.env.PHOTO || path.join(TREE, 'contracts/corpus/photo.jpg'), 'a photo for the photo gate (set PHOTO=<path to a jpg/png>); the tree ships none');
 if (!fs.existsSync(img)) { console.error('no photo at ' + img); process.exit(2); }
 const bytes = new Uint8Array(fs.readFileSync(img)); const format = img.endsWith('.png') ? 'png' : 'jpg';
 let bad = 0, n = 0;

@@ -1,13 +1,19 @@
 // Sidebar gate: rail vs main column. Every word on page 1 sits wholly in one block, the rail carries the contacts,
 // skills and languages it was given, nothing from the main column is painted in the rail band, the rail never runs
 // past the bottom margin, the colour fill hugs the rail band, and the name is still the first word in the text layer.
-import fs from 'node:fs'; import { execFileSync } from 'node:child_process'; import { renderPdf } from './engine.mjs';
+import fs from 'node:fs';
+import path from 'node:path'; import { fileURLToPath } from 'node:url';
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const TREE = path.resolve(HERE, '../..');
+const need = (p, what) => { if (!fs.existsSync(p)) { console.error('FIXTURE MISSING: ' + what + ' not found at ' + p + '\n  This gate used to read a machine-local path and failed silently. Point it at the real file or set the env var named in its usage.'); process.exit(1); } return p; };
+ import { execFileSync } from 'node:child_process'; import { renderPdf } from './engine.mjs';
 import { CASES, requireCases } from './cases.mjs';
 requireCases();
-const T = JSON.parse(fs.readFileSync('/downloads/cvapp/contracts/tokens.json', 'utf8')).templates.items;
+const T = JSON.parse(fs.readFileSync(need(process.env.TOKENS || path.join(TREE, 'contracts/tokens.json'), 'contracts/tokens.json'), 'utf8')).templates.items;
 const MM = 72 / 25.4;
 const looks = (process.env.TPLS || 'sidebar-1,sidebarcolour-1').split(',');
-const cases = (process.env.BCASES || '/tmp/adv2/02-en-experienced.resolved.json,/tmp/adv2/06-ar-multi-page.resolved.json').split(',');
+const cases = (process.env.BCASES || [path.join(HERE, 'cases/02-en-experienced.resolved.json'), path.join(HERE, 'cases/06-ar-multi-page.resolved.json')].join(',')).split(',');
+for (const c of cases) need(c, 'resolved case');
 const txt = l => l.runs.map(r => r.text).join(' ');
 let bad = 0, n = 0;
 for (const cf of cases) for (const t of looks) {

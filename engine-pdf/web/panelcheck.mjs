@@ -1,7 +1,12 @@
 // Panel clearance gate: text inside a header panel must stay inside that panel's fill, at every fit level,
 // with a short and with a five-line summary. Measure: panelcheck.py (panel extent from a column of pure fill,
 // then the lowest white text row above the panel's bottom edge).
-import fs from 'node:fs'; import { execFileSync } from 'node:child_process'; import { renderLevel } from './engine.mjs';
+import fs from 'node:fs';
+import path from 'node:path'; import { fileURLToPath } from 'node:url';
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const TREE = path.resolve(HERE, '../..');
+const need = (p, what) => { if (!fs.existsSync(p)) { console.error('FIXTURE MISSING: ' + what + ' not found at ' + p + '\n  This gate used to read a machine-local path and failed silently. Point it at the real file or set the env var named in its usage.'); process.exit(1); } return p; };
+ import { execFileSync } from 'node:child_process'; import { renderLevel } from './engine.mjs';
 import { CASES, requireCases } from './cases.mjs';
 requireCases();
 const MIN = 1.7; // mm measured by this instrument; 1.5 mm is the contract floor plus 0.2 mm for the pixel
@@ -9,7 +14,7 @@ const MIN = 1.7; // mm measured by this instrument; 1.5 mm is the contract floor
 // independent ink measurement (it read 1.8 where QA's instrument read 1.1 on twotone-1 level 3 long summary).
 // Renamed from CASES: the module imports CASES from cases.mjs, so declaring a second const CASES here is a
 // SyntaxError and this gate could not run at all. The list is still the panel pair, overridable with PCASES.
-const PCASES_LIST = (process.env.PCASES || '/tmp/adv2/06-ar-multi-page.resolved.json,/tmp/adv2/02-en-experienced.resolved.json').split(',');
+const PCASES_LIST = (process.env.PCASES || [path.join(HERE, 'cases/06-ar-multi-page.resolved.json'), path.join(HERE, 'cases/02-en-experienced.resolved.json')].join(',')).split(',');
 const LOOKS = (process.env.TPLS || 'twotone-1').split(',');
 const LONG = 'مدير حساب بخبرة ٥ سنوات في إدارة العملاء لدى Orange Egypt وVodafone، حققت زيادة 25% في الإيرادات باستخدام SQL وC++ وCRM، وخدمت أكثر من ٤٠ حسابًا رئيسيًا بقيمة 3.5 مليون جنيه، وخفضت معدل فقدان العملاء بنسبة 12% خلال عام واحد، وقدت فريقًا من ٨ أشخاص في أربع محافظات.';
 let bad = 0, n = 0; const skip = new Set(); let worst = { mm: 99, at: '' };
