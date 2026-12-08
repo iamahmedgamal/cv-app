@@ -33,25 +33,15 @@ Pass the properties and they run as before:
 ## Signing
 
 **The app's release identity is the certificate with SHA-256
-`11c8c454a89d61671a8528f7a73a24e8af786beeddb39a247dff0f625a6787b6`** (SHA-1
-`C0:B5:E2:8C:F6:93:06:EF:A4:DC:6E:2F:55:E7:DD:3A:92:AB:26:D4`), created 2026-12-06 in
-`cv-app-release.jks`, alias `cvapp`, RSA 4096, self-signed, valid 30 years to 2056-11-28. The keystore is not in
-this repository and must not be: it lives outside the repo, and its password is in the vault item "cv-app release
-keystore password (app.cvbuilder.local)". `android/release-signer.sha256` records the certificate.
+`0f7626f25f47fe6ce57e8da7ddf01879e51cd5860c7e9b4d03a58c1e705c7602`** (SHA-1
+`72:D2:13:55:9B:B3:BE:07:B3:92:7D:65:05:E2:AC:CB:64:5B:A8:F3`), created 2026-12-08, alias `cvapp`, RSA 4096,
+self-signed SHA384withRSA, valid 30 years to 2056-11-30. It supersedes the 2026-12-06 certificate
+`11c8c454...`, whose keystore was never stored anywhere durable and was lost with the build sandbox; no build
+signed with it ever reached a phone, so nothing has to be uninstalled.
 
-**No keystore and no signing.properties are in this repository, on purpose.** A release build therefore needs a
-keystore supplied from outside: put `local-release.jks` and `signing.properties` (a `storePassword=` line) in
-`keystore/` and run `scripts/sign-apk.sh`, or sign with whatever key the release line uses.
-
-No earlier signing key was recoverable. The first commit of this repo carried a note citing certificate
-`e4282569a15673d62c570b054c43c4a9bfe0ce099bece926f8d5973615d17684`; the private key behind it was not on the
-build machine, not in Drive, not in the vault and not in this repo's history, and a certificate without its key can
-never sign again. So the 2026-12-06 key is the identity, not a fallback.
-
-Consequence, stated rather than discovered later: any cv-app installed before 2026-12-06 was signed with something
-else and will not install over a build signed with this key, so it has to be uninstalled once. Nothing is lost by
-doing that - the app keeps its documents in private local storage and has no server-side copy. The sync transport
-exists in the tree but has no call site yet.
+The keystore is not in this repository and must not be. It lives in the vault as **"CV app release keystore
+(base64)"**, and its store/key password plus the alias are in **"CV app release keystore password (alias
+cvapp)"**. `android/release-signer.sha256` records the certificate.
 
 ## Template and fonts
 

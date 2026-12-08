@@ -1,5 +1,10 @@
-# cv-app release signing certificate. This is the app's identity for life: a build signed by any other key will not
+# cv-app release signing certificate. This is the app's identity: a build signed by any other key will not
 # install over it. The keystore itself is not in this repo - see android/README.md, "Signing".
-# Created 2026-12-06 (alias cvapp, RSA 4096, self-signed, valid to 2056-11-28). No earlier key was recoverable.
-sha256 11c8c454a89d61671a8528f7a73a24e8af786beeddb39a247dff0f625a6787b6
-sha1   c0b5e28cf69306efa4dc6e2f55e7dd3a92ab26d4
+#
+# Created 2026-12-08 (alias cvapp, RSA 4096, self-signed SHA384withRSA, valid 2026-12-08 to 2056-11-30).
+# It supersedes the 2026-12-06 certificate 11c8c454... whose keystore was never stored anywhere durable and
+# was lost with the build sandbox. No build signed with that certificate ever reached a phone, so nothing has
+# to be uninstalled. The keystore bytes and its password live in the vault:
+#   "CV app release keystore (base64)" and "CV app release keystore password (alias cvapp)".
+sha256  0f7626f25f47fe6ce57e8da7ddf01879e51cd5860c7e9b4d03a58c1e705c7602
+sha1    72d213559bb3be07b3927d6505e2accb645ba8f3
