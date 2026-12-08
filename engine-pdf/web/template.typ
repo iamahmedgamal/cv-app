@@ -41,7 +41,6 @@
 // v2 look (lane G redesign): per-template numbers. Arabic values differ only where the script needs it.
 #let P = (
   "clean-1": (name: (24pt, 23pt), role: (10pt, 11pt), contact: 8.5pt, sec: (9.5pt, 12pt), track: 0.085em, body: 10.5pt, lead: (0.756em, 0.886em), secgap: 12pt, entrygap: 7pt, bulletgap: 2.6pt, margin: 15),
-  "institutional-1": (name: (20pt, 20pt), role: (10pt, 11pt), contact: 9pt, sec: (9pt, 12pt), track: 0.085em, body: 10pt, lead: (0.786em, 0.916em), secgap: 11pt, entrygap: 10pt, bulletgap: 2.4pt, margin: 18),
   "classic-1": (name: (26pt, 24pt), role: (10pt, 11pt), contact: 8.5pt, sec: (10pt, 12.5pt), track: 0.09em, body: 10.5pt, lead: (0.766em, 0.906em), secgap: 13pt, entrygap: 7.5pt, bulletgap: 2.8pt, margin: 18),
   "compact-1": (name: (20pt, 20pt), role: (8.5pt, 9.5pt), contact: 8pt, sec: (9pt, 11.5pt), track: 0.078em, body: 10pt, lead: (0.736em, 0.836em), secgap: 9pt, entrygap: 5.5pt, bulletgap: 2pt, margin: 14),
   "minimal-1": (name: (22pt, 21pt), role: (10pt, 11pt), contact: 8.5pt, sec: (9.5pt, 12pt), track: 0.085em, body: 10.5pt, lead: (0.836em, 0.966em), secgap: 16pt, entrygap: 13pt, bulletgap: 3pt, margin: 22),
@@ -101,13 +100,13 @@
 #let rail-edge = if isr { "left" } else { "right" }
 // timeline: a 26 mm date rail with a hairline down the page, the role text in the main column. Dates stay text.
 #let tl-look = tpl == "timeline-1"
-#let tl-w = 34mm
+#let tl-w = 26mm
 #let tl-gap = 4mm
 #let tl-ind = tl-w + tl-gap
 #let tl-side = if isr { "right" } else { "left" }
 // tabular: dates in a 30 mm label column beside each role, inside the text column, with an accent rule under each heading
 #let tab-look = tpl == "tabular-1"
-#let lab-w = if tab-look { 38mm } else { tl-w }
+#let lab-w = if tab-look { 30mm } else { tl-w }
 #let lab-gap = if tab-look { 6mm } else { tl-gap }
 #let mx0 = calc.max(12, P.margin + off) * 1mm
 #let mxb = if lvl >= 2 { calc.min(mx0, 12mm) } else { mx0 }
@@ -161,51 +160,30 @@
 #let bl = L(P.lead) - (if lvl >= 1 { 0.08em } else { 0em })
 #let rs(r) = if r.at("isolate", default: false) { "\u{2066}" + r.text + "\u{2069}" } else { r.text }
 #let wa-end = regex("^(|.*\\s)(\u{0648}|\u{05D5}) $")
-#let break-token-to(raw, sz, avail) = {
-  let cs = raw.clusters()
-  let out = ()
-  let i = 0
-  while i < cs.len() {
-    let lo = 1
-    let hi = cs.len() - i
-    while lo < hi {
-      let mid = calc.ceil((lo + hi) / 2)
-      if measure(text(size: sz)[#cs.slice(i, i + mid).join()]).width <= avail { lo = mid } else { hi = mid - 1 }
-    }
-    out.push(cs.slice(i, i + lo).join())
-    i += lo
-  }
-  out.join(linebreak())
-}
 #let runstr(runs) = {
   let out = ()
   let i = 0
   while i < runs.len() {
     let r = runs.at(i)
-    if r.at("isolate", default: false) {
-      let group = ()
-      let rawgroup = ""
-      let more = true
-      while more {
-        let token = runs.at(i)
-        let punct = if i + 1 < runs.len() and runs.at(i + 1).text.match(regex("^[.,;:!?،؛]+$")) != none { runs.at(i + 1).text } else { "" }
-        rawgroup += token.text + punct
-        group.push(text(dir: ltr)[#("\u{2066}" + token.text + punct + "\u{2069}")])
-        i += if punct == "" { 1 } else { 2 }
-        if i + 1 < runs.len() and runs.at(i).text.match(regex("^ *و *$")) != none and runs.at(i + 1).at("isolate", default: false) {
-          rawgroup += runs.at(i).text
-          group.push(runs.at(i).text)
-          i += 1
-        } else { more = false }
+    let t = rs(r)
+    let m = if i + 1 < runs.len() { t.match(wa-end) } else { none }
+    if m == none {
+      out.push(t)
+      i += 1
+    } else {
+      let nx = runs.at(i + 1)
+      out.push(m.captures.at(0))
+      if nx.at("isolate", default: false) {
+        out.push(box(m.captures.at(1) + " " + rs(nx)))
+      } else {
+        let w = nx.text.match(regex("^([^ ]+)( .*)?$"))
+        if w == none { out.push(box(m.captures.at(1) + " " + nx.text)) } else {
+          out.push(box(m.captures.at(1) + " " + w.captures.at(0)))
+          if w.captures.at(1) != none { out.push(w.captures.at(1)) }
+        }
       }
-      out.push(context {
-        let avail = if side-look { 50mm } else { page.width - 2 * mx - 20pt - (if tl-look { tl-ind } else if tab-look { lab-w + lab-gap } else { 0pt }) }
-        let ct = text(dir: if isr { rtl } else { ltr })[#group.join()]
-        if measure(ct).width > avail {
-          box(width: avail)[#text(dir: ltr)[#break-token-to(rawgroup, text.size, avail)]]
-        } else { box(ct) }
-      })
-    } else { out.push(r.text); i += 1 }
+      i += 2
+    }
   }
   out.join()
 }
@@ -215,9 +193,7 @@
   // the first heading under a header panel sits closer to it: the panel already separates the sections
   let sg = band-mul(idx == 1)
   let above = if ab != none { ab } else if wrapped { 0pt } else { (calc.max(P.secgap * gap, floor) + bl) * sg }
-  if tpl == "institutional-1" {
-    block(above: above, below: 4pt * gap, breakable: false, sticky: true, width: 100%, fill: rgb("#F2F2F2"), inset: (x: 5pt, y: 3pt * pad))[#lab]
-  } else if tpl == "classic-1" {
+  if tpl == "classic-1" {
     block(above: above, below: 4pt * gap, breakable: false, sticky: true, width: 100%)[
       #align(center)[#box(stroke: (bottom: 0.8pt + accent), inset: (bottom: if lvl >= 1 { if isr { 2.5pt } else { 1.5pt } } else if isr { 4pt } else { 2pt }))[#lab]]
     ]
@@ -276,20 +252,30 @@
 // Widest-prefix break for a token with no break opportunity (a long URL, email or unbroken address). The characters
 // are untouched: only where the line turns over changes, exactly as a natural wrap would. Used by the rail (50 mm of
 // text) and by the main column's contact line, which is where a 290-character address used to paint past the margin.
+#let break-token-to(raw, sz, avail) = {
+  let cs = raw.clusters()
+  let out = ()
+  let i = 0
+  while i < cs.len() {
+    let lo = 1
+    let hi = cs.len() - i
+    while lo < hi {
+      let mid = calc.ceil((lo + hi) / 2)
+      if measure(text(size: sz)[#cs.slice(i, i + mid).join()]).width <= avail { lo = mid } else { hi = mid - 1 }
+    }
+    out.push(cs.slice(i, i + lo).join())
+    i += lo
+  }
+  out.join(linebreak())
+}
 #let contact(c) = context {
   let k = c.runs.at(0).at("kind", default: "")
   let t = runstr(c.runs)
   let raw = c.runs.map(r => r.text).join()
   // available width of the column this contact sits in (the band panel insets 6 pt each side)
   let avail = page.width - 2 * mx - 12pt
-  // a contact item wider than its column steps the type down before it is ever broken mid-token: an email or a URL
-  // split across lines is unreadable and looks like a bug to the person whose CV it is
-  let fits = raw.contains(" ") or measure(text(size: P.contact)[#raw]).width <= avail
-  let sz = P.contact
-  if not fits { for cand in (P.contact - 0.5pt, P.contact - 1pt, P.contact - 1.5pt, 7pt, 6.5pt, 6pt) { if measure(text(size: cand)[#raw]).width <= avail { sz = cand; fits = true; break } } }
-  let body = if fits { if sz == P.contact { t } else { text(size: sz)[#runstr(c.runs)] } } else { break-token-to(raw, sz, avail) }
-  // every contact item is one box, so a line break can only fall between items and never inside an email or a URL
-  if k == "phone" { box(body) } else if k == "email" { link("mailto:" + raw)[#box(body)] } else if k == "url" { link(if raw.starts-with("http") { raw } else { "https://" + raw })[#box(body)] } else { box(body) }
+  let body = if raw.contains(" ") or measure(text(size: P.contact)[#raw]).width <= avail { t } else { break-token-to(raw, P.contact, avail) }
+  if k == "phone" { box(body) } else if k == "email" { link("mailto:" + raw)[#body] } else if k == "url" { link(if raw.starts-with("http") { raw } else { "https://" + raw })[#body] } else { body }
 }
 #let has-photo = sys.inputs.at("photo", default: "0") == "1"
 #let pdef = (:).at("x", default: none)
@@ -301,78 +287,14 @@
 }
 // photo at the header end of a header row (single-column looks); the masthead keeps its text, the photo sits on the inline-end side in both scripts
 #let with-photo(x) = if has-photo { grid(columns: (1fr, auto), column-gutter: 10pt, x, photo-box()) } else { x }
-// A centred masthead stays centred on the page when a photo is present: the photo column is mirrored by an equal
-// spacer column, so the text column keeps the page's own centre instead of shifting away from the photo.
-#let with-photo-centered(x) = if has-photo { grid(columns: (psize, 1fr, psize), column-gutter: 10pt, align: horizon, none, x, photo-box()) } else { x }
 #let masthead-text = [
 #text(size: L(P.name), weight: "bold", top-edge: "bounds", fill: if reversed { white } else if colour-look { ink } else { accent })[#runstr(data.header.name)]
 #if "headline" in data.header [
   #v(if side-look { 3pt } else { 0.8 * bl })
-  // each headline run is its own line: an Arabic role and an English title must never share a line, and a wrap inside
-  // one of them must not pull the other up beside it
-  #data.header.headline.enumerate().map(p => if p.at(0) == 0 { text(size: L(P.role), fill: if reversed { white } else { ink })[#runstr((p.at(1),))] } else { [#linebreak()#text(size: L(P.role), fill: if reversed { white } else { ink })[#runstr((p.at(1),))]] }).join()
+  #text(size: L(P.role), fill: if reversed { white } else { ink })[#runstr(data.header.headline)]
 ]
 ]
-// Contact row. Measured, not assumed: every item is measured at its real width. A row that fits on one line is set with
-// separators between the items; a row that does not fit is set with plain gaps and no separator glyphs at all, so no line
-// can begin or end with one. An item wider than the row is never shrunk below the contact size and never broken inside a
-// segment: a URL may break after a slash, and an item whose segments still do not fit is dropped rather than half-shown.
-#let contact-row(inset-end: 0pt) = context {
-  let avail = page.width - 2 * mx - inset-end
-  let sepw = measure(text(size: P.contact)[#(if isr { "   \u{2022}   " } else { "   \u{00b7}   " })]).width
-  let mk(c, body) = {
-    let raw = c.runs.map(r => r.text).join()
-    let k = c.runs.at(0).at("kind", default: "")
-    if k == "email" { link("mailto:" + raw)[#box(body)] } else if k == "url" { link(if raw.starts-with("http") { raw } else { "https://" + raw })[#box(body)] } else { box(body) }
-  }
-  let cells = ()
-  for c in data.header.contacts {
-    let raw = c.runs.map(r => r.text).join()
-    // measure the content that will actually be rendered (the boxed, isolated run string), not the raw text: measuring
-    // the raw string under-reports and the box then breaks inside the token
-    // measure the boxed text itself: measure() on a link reports no usable width, which is how a token that does not
-    // fit kept being treated as fitting
-    // A single Latin token is set in its own LTR box without isolation marks inside it: the marks made a box that
-    // measures 473.23 pt wrap over 3.3 lines in a 493.23 pt row, while the same string without them measured 478.85 pt
-    // and laid out on one line. The marks stay outside the box, where they order the row and not the box's own layout.
-    let isLatin = c.runs.len() == 1 and c.runs.at(0).at("dir", default: "") == "ltr"
-    let inner = if isLatin { box(text(size: P.contact, dir: ltr)[#raw]) } else { box(text(size: P.contact)[#runstr(c.runs)]) }
-    let wrapped = if isLatin { [#"\u{2066}"#inner#"\u{2069}"] } else { inner }
-    let w = measure(inner).width
-    let body = mk(c, inner)
-    if w <= avail {
-      cells.push((kind: "inline", w: w, body: body))
-    } else if raw.contains("/") {
-      let segs = raw.split("/")
-      let pieces = ()
-      let acc = ""
-      for (i, sg) in segs.enumerate() {
-        acc = acc + sg
-        if i < segs.len() - 1 { pieces.push(acc + "/"); acc = "" } else if acc != "" { pieces.push(acc) }
-      }
-      if pieces.len() > 1 and pieces.all(x => measure(box(text(size: P.contact)[#x])).width <= avail) {
-        // one block per piece: a linebreak inside a link/box does not break anything, so the pieces are separate blocks
-        cells.push((kind: "block", w: avail, body: pieces.map(x => mk(c, box(text(size: P.contact)[#x])))))
-      }
-    }
-  }
-  let inline = cells.filter(c => c.kind == "inline")
-  let blocks = cells.filter(c => c.kind == "block")
-  let inlineTotal = inline.fold(0pt, (a, c) => a + c.w) + (if inline.len() > 1 { (inline.len() - 1) * sepw } else { 0pt })
-  let sep = text(size: P.contact, fill: c333)[#(if isr { "   \u{2022}   " } else { "   \u{00b7}   " })]
-  let row = if inlineTotal <= avail {
-    inline.enumerate().map(p => if p.at(0) < inline.len() - 1 { [#p.at(1).body#sep] } else { p.at(1).body }).join()
-  } else {
-    // stacked: one item per line, centred, no separators at all. Every item gets the whole row, so nothing is ambiguous
-    // and nothing can dangle - packing items onto shared lines is what made a phone number read as part of an email.
-    inline.map(c => block(width: 100%)[#c.body]).join()
-  }
-  block(width: 100%, inset: ((if isr { "left" } else { "right" }): inset-end))[
-    #row
-    #if blocks.len() > 0 [ #linebreak() #blocks.map(c => c.body.map(b => block(width: 100%)[#b]).join()).join() ]
-  ]
-}
-#let contacts-line = data.header.contacts.map(c => box(contact(c))).join(text(fill: if tpl == "framed-1" or reversed { white } else { muted })[#(if isr { "\u{200f}   •   \u{200f}" } else { "   ·   " })])
+#let contacts-line = data.header.contacts.map(contact).join(text(fill: if tpl == "framed-1" or reversed { white } else { muted })[#(if isr { "   •   " } else { "   ·   " })])
 #let masthead = [
 #masthead-text
 #v(0.7 * bl)
@@ -401,7 +323,7 @@
   }
   let ordered = segs.filter(sg => sg.g == none) + segs.filter(sg => sg.g != none)
   ordered.map(sg => {
-    let kw = sg.items.map(it => box(runstr(it.lines.at(0).runs))).join([#h(4pt)#text(dir: if isr { rtl } else { ltr })[#if isr { "\u{200f}" }·#if isr { "\u{200f}" }]#h(4pt)])
+    let kw = sg.items.map(it => runstr(it.lines.at(0).runs)).join("  ·  ")
     if sg.g == none { block(above: above, below: 0pt)[#text(size: sz, fill: fg)[#kw]] } else {
       block(above: above, below: 0pt, breakable: false)[#text(size: sz, weight: if isr { "regular" } else { "bold" }, fill: fg)[#runstr(sg.label):] #v(bl) #text(size: sz, fill: fg)[#kw]]
     }
@@ -503,9 +425,7 @@
   // the date rail's hairline runs the full text height so it never breaks between entries
   let w = page.width; let h = page.height
   let x = if isr { w - mx - tl-w - tl-gap / 2 } else { mx + tl-w + tl-gap / 2 }
-  // page 1: the rule starts below the masthead, so it never crosses the name, role or contacts
-  let y0 = if here().page() == 1 and query(<tl-start>).len() > 0 { query(<tl-start>).first().location().position().y + 4mm } else { mtop }
-  place(top + left, dx: x, dy: y0, line(length: h - y0 - mbot, angle: 90deg, stroke: 0.5pt + hair))
+  place(top + left, dx: x, dy: mtop, line(length: h - mtop - mbot, angle: 90deg, stroke: 0.5pt + hair))
 } }, foreground: if side-look { context {
   // page 1 only: the rail never repeats on a continuation page, and the main column keeps its x-position there
   if counter(page).get().first() == 1 {
@@ -515,48 +435,6 @@
 #set text(font: ("Noto Sans", "Noto Naskh Arabic", "Noto Emoji"), size: body, lang: data.locale, dir: if isr { rtl } else { ltr }, fill: rgb("#1A1A1A"))
 #set par(leading: L(P.lead) - (if lvl >= 1 { 0.08em } else { 0em }), spacing: P.bulletgap * gap, justify: false)
 #let tt-body = if tt-skip { data.sections.at(0).items.map(it => it.lines.map(l => runstr(l.runs)).join(" ")).join(parbreak()) } else { "" }
-// Centred mastheads (classic-1, institutional-1) with a photo. The shape is chosen by measured fit, not by look: a
-// contact row that overlaps the headline is worse than a header that is merely ordinary. The corner shape is used only
-// when the name fits one line AND the contact row fits one line in the width the photo leaves; otherwise the symmetric
-// grid is used, where the text column is narrower on both sides.
-#let masthead-shape = context {
-  let room = page.width - 2 * mx
-  let nameH = measure(block(width: room)[#text(size: L(P.name), weight: "bold")[#runstr(data.header.name)]]).height
-  let nameOne = nameH <= 1.25 * L(P.name)
-  let sepw = measure(text(size: P.contact)[#(if isr { "   \u{2022}   " } else { "   \u{00b7}   " })]).width
-  let cw = 0pt
-  for (i, c) in data.header.contacts.enumerate() {
-    cw += measure(text(size: P.contact)[#runstr(c.runs)]).width
-    if i > 0 { cw += sepw }
-  }
-  if nameOne and cw <= room - (psize + 10pt) { "corner" } else { "grid" }
-}
-#let centred-header = if has-photo {
-  context {
-    let shape = masthead-shape
-    if sys.inputs.at("masthead-probe", default: "0") == "1" { set document(title: "masthead:" + shape) }
-    if shape == "corner" {
-      block(width: 100%)[
-        #place(top + end, photo-box())
-        #align(center)[#masthead-text]
-        #v(0.7 * bl)
-        #contact-row(inset-end: psize + 10pt)
-      ]
-    } else {
-      // symmetric grid: the name and headline keep the page centre between two equal photo columns, and the contact row
-      // runs the full text width below them, so a long email is never broken to fit a narrower column
-      block(width: 100%)[
-        #grid(columns: (psize, 1fr, psize), column-gutter: 10pt, align: horizon, none, align(center)[#masthead-text], photo-box())
-        #v(0.7 * bl)
-        #contact-row()
-      ]
-    }
-  }
-} else {
-  [#align(center)[#masthead-text]
-   #v(0.7 * bl)
-   #contact-row()]
-}
 #if tpl == "twotone-1" [
   #block(width: 100%, fill: accent, inset: (x: 6pt, top: calc.max(9pt * pad, 4pt), bottom: calc.max(11pt * pad, 10.5pt)), outset: (x: 6pt), above: 0pt, below: 0pt)[
     #with-photo(masthead)
@@ -570,8 +448,8 @@
   #v(2pt * pad)
 ] else if band-look [
   #banded(with-photo-start(masthead))
-] else if tpl in ("classic-1", "institutional-1") [
-  #centred-header
+] else if tpl == "classic-1" [
+  #align(center)[#masthead]
   #v(4pt)
   #line(length: 100%, stroke: 1pt + accent)
 ] else if side-look [
@@ -581,19 +459,14 @@
   #v(4pt * pad)
   #line(length: 100%, stroke: 2pt + accent)
 ] else [#with-photo(masthead)]
-#if tl-look [#box(width: 0pt, height: 0pt)<tl-start>]
 #let entry-ct = (it, ix, s, tl: false) => {
   let emp(x) = { let l = x.lines.find(l => l.role == "subtitle"); if l == none { none } else { l.runs.map(r => r.text).join() } }
   let cont = s.kind == "experience" and ix > 0 and emp(it) != none and emp(s.items.at(ix - 1)) == emp(it)
   let ls0 = it.lines
   // continuation role: the employer line is not repeated (the group already shows it)
   let ls = if cont { ls0.filter(l => l.role != "subtitle") } else { ls0 }
-  // Rule (v1.0.66): an entry head is never left with fewer than two of its bullets on the page it starts on. The
-  // first two bullets are therefore part of the unbreakable head block; the remaining bullets may continue overleaf.
-  // Keeping whole entries together instead would open white gaps at the foot of a page, which reads worse on a CV.
-  let b1 = ls.position(l => l.role == "bullet")
-  let b2 = if b1 == none { none } else { ls.slice(b1 + 1).position(l => l.role == "bullet") }
-  let fb = if b1 == none { ls.len() } else if b2 == none { b1 + 1 } else { b1 + b2 + 2 }
+  let fb = ls.position(l => l.role == "bullet")
+  let fb = if fb == none { ls.len() } else { fb + 1 }
   let head0 = ls.slice(0, calc.min(fb, ls.len()))
   let dtl = if tl or tab-look { head0.find(l => l.role == "date") } else { none }
   let head = if tl or tab-look { head0.filter(l => l.role != "date") } else { head0 }
@@ -632,21 +505,8 @@
     let rld(l) = par(text(size: rbody, fill: muted, { show "\u{2013}": set text(font: "Noto Naskh Arabic"); runstr(l.runs) }))
     let wrap(x, ab) = block(above: ab, below: 0pt, width: 100%, inset: if tab-look { (x: 0pt) } else { ((tl-side): tl-ind) })[#x]
     (
-      context {
-        let date = par(text(size: rbody, fill: muted, { show "\u{2013}": set text(font: "Noto Naskh Arabic"); runstr(dtl.runs) }))
-        if measure(date).width <= lab-w {
-          block(above: abv, below: if rest.len() == 0 { 4pt * gap } else { 0pt }, breakable: false)[
-            #grid(columns: (lab-w, 1fr), column-gutter: lab-gap, align: top, date, headr)]
-        } else {
-          // Dates wider than the rail keep their size and characters, above the main-column head.
-          // Never squeeze them into illegibility or split a range across lines.
-          block(above: abv, below: if rest.len() == 0 { 4pt * gap } else { 0pt }, breakable: false, inset: ((tl-side): lab-w + lab-gap))[
-            #date
-            #v(2pt)
-            #headr
-          ]
-        }
-      },
+      block(above: abv, below: if rest.len() == 0 { 4pt * gap } else { 0pt }, breakable: false)[
+        #grid(columns: (lab-w, 1fr), column-gutter: lab-gap, align: top, block(breakable: false)[#rld(dtl)], headr)],
       if mid.len() > 0 { wrap(block(breakable: true, above: 0pt, below: 0pt)[#rls(mid)], bl + P.bulletgap * gap) },
       if keep > 0 { wrap(block(breakable: false, above: 0pt, below: 4pt * gap)[#rls(end)], bl + P.bulletgap * gap) },
     ).join()
