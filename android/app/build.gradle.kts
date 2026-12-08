@@ -9,7 +9,7 @@ android {
     namespace = "cv.app"
     compileSdk = 33
     defaultConfig {
-        applicationId = "app.cvbuilder.local"
+        applicationId = (project.findProperty("cvPackageId") as String?) ?: "app.cvbuilder.local"
         minSdk = 24
         targetSdk = 33
         versionCode = 1
