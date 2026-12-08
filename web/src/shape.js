@@ -18,10 +18,11 @@ export function tombstoneFields(deletedAtMillis) {
 // Reads what the account holds. Tombstoned CVs are recorded as seen so a later save does not mistake them for new work,
 // and a document that will not decode is skipped rather than thrown: one bad document must not stop a sync.
 export function readAccount(profileFieldsIn, cvDocs) {
-  const seen = new Set();
+  // id -> deletedAtMillis for tombstones, null for a live CV
+  const seen = new Map();
   const cvs = [];
   for (const [id, fields] of cvDocs) {
-    seen.add(id);
+    seen.set(id, fields && fields.deletedAtMillis != null ? fields.deletedAtMillis : null);
     if (!fields || fields.deletedAtMillis != null) continue;
     if (typeof fields.json !== 'string') continue;
     try {
@@ -44,13 +45,20 @@ export function readAccount(profileFieldsIn, cvDocs) {
 export function planSave(document, previouslySeen, now) {
   const writes = [];
   const keep = new Set();
+  const dropped = [];
+  const seen = previouslySeen instanceof Map ? previouslySeen : new Map([...(previouslySeen || [])].map(id => [id, null]));
   if (document.profile) writes.push({ kind: 'profile', fields: profileFields(document.profile, now) });
   for (const cv of document.cvs || []) {
+    // A deleted CV must never come back. If the account holds a tombstone for this id, the local copy only survives when
+    // it was edited after the deletion - otherwise uploading it would resurrect what somebody deliberately deleted.
+    const deletedAt = seen.get(cv.id);
+    if (deletedAt != null && (cv.updatedAtMillis ?? 0) <= deletedAt) { dropped.push(cv.id); continue; }
     keep.add(cv.id);
     writes.push({ kind: 'cv', id: cv.id, fields: cvFields(cv, now) });
   }
-  for (const id of previouslySeen || []) {
-    if (!keep.has(id)) writes.push({ kind: 'cv', id, fields: tombstoneFields(now) });
+  for (const [id, deletedAt] of seen) {
+    if (keep.has(id) || deletedAt != null) continue;
+    writes.push({ kind: 'cv', id, fields: tombstoneFields(now) });
   }
-  return { writes, keep };
+  return { writes, keep, dropped };
 }

@@ -78,10 +78,16 @@ export async function loadRemote(uid) {
 }
 
 export async function saveRemote(uid, document) {
-  const { writes, keep } = planSave(document, previouslySeen, Date.now());
+  const { writes, keep, dropped } = planSave(document, previouslySeen, Date.now());
   for (const w of writes) {
     if (w.kind === 'profile') await setDoc(profileRef(uid), w.fields);
     else await setDoc(cvRef(uid, w.id), w.fields);
   }
-  previouslySeen = keep;
+  // A CV the account deleted while this browser still held it is taken off the screen here: leaving it visible would
+  // invite the person to keep editing something that will never sync again.
+  if (dropped.length && Array.isArray(document.cvs)) {
+    document.cvs = document.cvs.filter(cv => !dropped.includes(cv.id));
+  }
+  previouslySeen = new Map([...keep].map(id => [id, null]));
+  return { dropped };
 }

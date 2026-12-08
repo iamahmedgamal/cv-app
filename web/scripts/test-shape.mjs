@@ -28,6 +28,18 @@ if (!tomb || tomb.fields.deletedAtMillis !== now + 1000) throw new Error('the de
 const afterTombstone = readAccount(profileWrite.fields, [[doc.cvs[0].id, tomb.fields]]);
 if (afterTombstone.document.cvs.length !== 0) throw new Error('a tombstoned CV came back as a CV');
 
+// a tombstone wins over a stale local copy: the deleted CV is not uploaded and is dropped locally
+const tombstoned = readAccount(profileWrite.fields, [[doc.cvs[0].id, { deletedAtMillis: now + 5000 }]]);
+const third = planSave({ ...doc }, tombstoned.seen, now + 6000);
+if (!third.dropped.includes(doc.cvs[0].id)) throw new Error('a tombstoned CV was not dropped from the local document');
+if (third.writes.some(w => w.kind === 'cv' && w.id === doc.cvs[0].id)) throw new Error('a tombstoned CV was uploaded again');
+
+// but a local copy edited after the deletion is a real edit and does go up
+const edited = { ...doc, cvs: [{ ...doc.cvs[0], updatedAtMillis: now + 9000 }] };
+const fourth = planSave(edited, tombstoned.seen, now + 10000);
+if (fourth.dropped.length) throw new Error('an edit made after the deletion must not be dropped');
+if (!fourth.writes.some(w => w.kind === 'cv' && w.id === doc.cvs[0].id)) throw new Error('an edit made after the deletion was not uploaded');
+
 // an empty account is null, not an empty document: a new device must not overwrite what it has with nothing
 const empty = readAccount(null, []);
 if (empty.document !== null) throw new Error('an empty account must read as null');
