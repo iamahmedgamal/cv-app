@@ -29,7 +29,7 @@ class RenderSnapshotTest {
 
     @Test fun everyLookParses() {
         val t = assertNotNull(RenderSnapshot.parse(text))
-        assertEquals(19, t.looks.size, "looks in the template")
+        assertEquals(20, t.looks.size, "looks in the template")
         assertTrue(t.looks.containsKey("clean-1") && t.looks.containsKey("sidebarcolour-1"))
         assertEquals(58.0, t.railWidthMm)
         assertEquals(8.0, t.railGapMm)
@@ -95,7 +95,7 @@ class RenderSnapshotTest {
      */
     @Test fun theTemplateParsesIntoTheTableTheBlockIsBuiltFrom() {
         val t = assertNotNull(RenderSnapshot.parse(text), "template.typ must parse, or no document ever gets a block")
-        assertEquals(19, t.looks.size, "every look in the P table")
+        assertEquals(20, t.looks.size, "every look in the P table")
         assertEquals(58.0, t.railWidthMm, 0.0001); assertEquals(8.0, t.railGapMm, 0.0001); assertEquals(4.0, t.railPadMm, 0.0001)
         assertEquals("8.5pt", t.railBody); assertEquals("8.5pt", t.railContact)
         assertEquals(setOf("band-1", "bandcolour-1", "creative-1"), t.bandLooks)

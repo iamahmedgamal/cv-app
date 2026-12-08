@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "fitLevel": 2,
+  "templateId": "institutional-1",
+  "templateHash": "b6ae604db388",
+  "page": {
+    "width": "210mm",
+    "height": "297mm"
+  },
+  "size": {
+    "name": {
+      "ltr": "20pt",
+      "rtl": "19pt"
+    },
+    "role": {
+      "ltr": "10pt",
+      "rtl": "11pt"
+    },
+    "contact": "9pt",
+    "sec": {
+      "ltr": "9pt",
+      "rtl": "11.5pt"
+    },
+    "track": "0.085em",
+    "body": "10pt",
+    "lead": {
+      "ltr": "0.836em",
+      "rtl": "0.966em"
+    },
+    "secgap": "11pt",
+    "entrygap": "10pt",
+    "bulletgap": "2.4pt"
+  },
+  "margins": {
+    "top": "13mm",
+    "bottom": "13.2mm",
+    "start": "12mm",
+    "end": "12mm"
+  },
+  "rail": {
+    "dropped": true
+  },
+  "accent": "#141414",
+  "inputs": {
+    "footer": false,
+    "dir": "ltr",
+    "fontSizeScale": 1.0
+  }
+}

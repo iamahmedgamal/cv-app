@@ -67,7 +67,7 @@ class RenderBlockFixturesTest {
         )
     }
 
-    /** 19 looks x levels 0-3, from case 02-en-experienced: A4, LTR, normal margins, scale 1.0, accent #141414. */
+    /** 20 looks x levels 0-3, from case 02-en-experienced: A4, LTR, normal margins, scale 1.0, accent #141414. */
     @Test fun theBaseSetMatches() {
         for (look in looks) for (level in 0..3) check("$look.L$level.json", build(look, level))
     }
@@ -97,14 +97,14 @@ class RenderBlockFixturesTest {
         for (look in looks) for (level in intArrayOf(0, 3)) check("rtl/$look.L$level.json", build(look, level, dir = "rtl"))
     }
 
-    /** The set is only evidence if it is complete: 76 + 40 + 6 + 38 + 38, and nothing the template has is missing. */
+    /** The set is only evidence if it is complete: 80 + 40 + 6 + 40 + 40, and nothing the template has is missing. */
     @Test fun everyLookAndLevelIsCovered() {
-        assertEquals(19, looks.size, "the template's look table")
-        assertEquals(76, blocks.listFiles()!!.count { it.isFile && it.name.endsWith(".json") && it.name != "MANIFEST.json" })
+        assertEquals(20, looks.size, "the template's look table")
+        assertEquals(80, blocks.listFiles()!!.count { it.isFile && it.name.endsWith(".json") && it.name != "MANIFEST.json" })
         assertEquals(40, File(blocks, "tokens").listFiles()!!.count { it.isFile })
         assertEquals(6, File(blocks, "stress").listFiles()!!.count { it.isFile })
-        assertEquals(38, File(blocks, "letter").listFiles()!!.count { it.isFile }, "19 looks x levels 0 and 3")
-        assertEquals(38, File(blocks, "rtl").listFiles()!!.count { it.isFile }, "19 looks x levels 0 and 3")
+        assertEquals(40, File(blocks, "letter").listFiles()!!.count { it.isFile }, "20 looks x levels 0 and 3")
+        assertEquals(40, File(blocks, "rtl").listFiles()!!.count { it.isFile }, "20 looks x levels 0 and 3")
         for (look in looks) for (level in 0..3) {
             if (!File(blocks, "$look.L$level.json").exists()) fail("no fixture for $look at level $level")
         }
