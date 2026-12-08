@@ -13,6 +13,8 @@
 html, body {
   margin: 0;
   padding: 0;
+  max-width: 100%;
+  overflow-x: hidden;
   background: var(--wash);
   color: var(--ink);
   -webkit-text-size-adjust: 100%;
@@ -193,7 +195,14 @@ textarea.field-input { resize: vertical; min-height: 64px; }
 .tabs { display: none; }
 
 @media (max-width: 900px) {
-  .layout { grid-template-columns: 1fr; padding: 10px; }
+  /* A phone topbar cannot hold five controls in one row: it wraps instead of pushing the page wider than the screen,
+     which in an RTL page shows as everything shifted off the right edge. */
+  .topbar { flex-wrap: wrap; padding: 8px 10px; gap: 6px; }
+  .brand .tag { display: none; }
+  .actions { flex-wrap: wrap; gap: 4px; }
+  .actions button { padding: 6px 10px; font-size: 13px; }
+  .sync { font-size: 11px; }
+  .layout { grid-template-columns: 1fr; padding: 10px; width: 100%; }
   .tabs { display: flex; gap: 6px; }
   .tab { flex: 1; }
   .tab.active { background: var(--ink); color: #fff; border-color: var(--ink); }
