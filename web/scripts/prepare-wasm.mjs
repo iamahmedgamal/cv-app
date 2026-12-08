@@ -20,3 +20,14 @@ if (gz.length > 25 * 1024 * 1024) {
   console.error('still over the 25 MiB Pages limit');
   process.exit(1);
 }
+
+// The page prints with the engine's own template, so the build copies it in rather than keeping a second copy that can
+// drift: a stale public/template.typ is a page that renders last week's layout while the engine looks up to date.
+const engineTpl = path.join(root, '../engine-pdf/web/template.typ');
+const webTpl = path.join(outDir, 'template.typ');
+const engineBytes = fs.readFileSync(engineTpl);
+const webBytes = fs.existsSync(webTpl) ? fs.readFileSync(webTpl) : null;
+if (!webBytes || !engineBytes.equals(webBytes)) {
+  fs.writeFileSync(webTpl, engineBytes);
+  console.log('template.typ copied from engine-pdf/web');
+}

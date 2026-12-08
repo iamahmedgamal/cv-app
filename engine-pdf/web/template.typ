@@ -59,6 +59,9 @@
   "timeline-1": (name: (22pt, 21pt), role: (10pt, 11pt), contact: 8.5pt, sec: (9.5pt, 12pt), track: 0.085em, body: 10pt, lead: (0.736em, 0.866em), secgap: 12pt, entrygap: 11pt, bulletgap: 2.4pt, margin: 16),
   "tabular-1": (name: (22pt, 21pt), role: (10pt, 11pt), contact: 8.5pt, sec: (9.5pt, 12pt), track: 0.085em, body: 10pt, lead: (0.736em, 0.866em), secgap: 12pt, entrygap: 10pt, bulletgap: 2.4pt, margin: 16),
   "framed-1": (name: (26pt, 24pt), role: (10pt, 11pt), contact: 8.5pt, sec: (10pt, 12.5pt), track: 0.085em, body: 10.5pt, lead: (0.786em, 0.916em), secgap: 12pt, entrygap: 10.5pt, bulletgap: 2.6pt, margin: 16),
+  // institutional-1 is in the tokens registry with its own numbers (18 mm margin, 20 pt name, 10 pt body, 1.5 leading,
+  // 11 pt section gap, 10 pt entry gap); it had no entry here, so every render of it died on P.margin
+  "institutional-1": (name: (20pt, 19pt), role: (10pt, 11pt), contact: 9pt, sec: (9pt, 11.5pt), track: 0.085em, body: 10pt, lead: (0.836em, 0.966em), secgap: 11pt, entrygap: 10pt, bulletgap: 2.4pt, margin: 18),
 ).at(data.templateId, default: none)
 // Level 3 is maximum compression: every look comes down to one dense floor, so a look's roomier defaults cannot cost a page when the user asks for fewer pages. Gaps never exceed the clean-1 values and leading never exceeds it either; the 1em floor above headings still applies on top.
 #let P = if lvl >= 3 { (
@@ -222,6 +225,11 @@
       #if no == none { lab } else { [#no #h(6pt) #lab] }
       #v(if isr { 2pt } else { 0pt })
       #line(length: 100%, stroke: 0.6pt + hair)
+    ]
+  } else if tpl == "institutional-1" {
+    // Europass structure: the heading sits in a tinted bar that runs the full text width
+    block(above: above, below: 4pt * gap, breakable: false, sticky: true, width: 100%, fill: rgb("#F2F2F2"), inset: (x: 5pt, y: (if isr { 3.5pt } else { 2.5pt }) * pad))[
+      #text(size: sz, weight: "bold", fill: ink, tracking: if isr { 0pt } else { P.track })[#if isr { t } else { smallcaps(t) }]
     ]
   } else if tpl == "bandcolour-1" {
     block(above: above, below: 4pt * gap, breakable: false, sticky: true, width: 100%)[
@@ -452,6 +460,14 @@
   #align(center)[#masthead]
   #v(4pt)
   #line(length: 100%, stroke: 1pt + accent)
+] else if tpl == "institutional-1" [
+  // centred masthead, the photo above it in the header centre, closed by a heavy rule over a hairline
+  #if has-photo [#block(width: 100%, above: 0pt, below: 5pt * pad)[#align(center, photo-box())]]
+  #align(center)[#masthead]
+  #v(4pt)
+  #line(length: 100%, stroke: 1pt + accent)
+  #v(if lvl >= 1 { 1pt } else { 2pt })
+  #line(length: 100%, stroke: 0.4pt + hair)
 ] else if side-look [
   #masthead-text
 ] else if tpl == "magazine-1" [
