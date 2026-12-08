@@ -6,6 +6,7 @@ import { APP_NAME } from './brand.js';
 import { loadDoc, saveDoc, blankDoc, currentCv, SECTION_KINDS, uid } from './doc.js';
 import { resolve } from './resolve.generated.js';
 import { preview, pdf, warmUp } from './engine.js';
+import { watchAuth, signIn, signOutNow, loadRemote, saveRemote, OWNER_EMAIL } from './firebase.js';
 
 const TEMPLATES = Object.entries(tokensJson.templates.items).map(([id, t]) => ({ id, colour: t.colour || '#141414', family: t.family }));
 const PRESETS = ['international', 'experienced', 'fresh-graduate', 'service-worker', 'no-personal-data', 'custom'];
@@ -46,6 +47,10 @@ const cvId = doc.cvs[0].id;
 let uiLang = (localStorage.getItem('cv-studio.ui') || (currentCv(doc, cvId).locale === 'ar' ? 'ar' : 'en'));
 let lastPdf = null;
 let lastPages = 0;
+let user = null;
+let syncState = 'local';
+let remoteTimer = 0;
+let adopting = false;
 const t = (k) => (UI[uiLang] && UI[uiLang][k]) || UI.en[k] || k;
 
 // ---------------------------------------------------------------- tiny DOM helper
@@ -68,6 +73,82 @@ const cv = () => currentCv(doc, cvId);
 function touch() {
   saveDoc(doc);
   schedulePreview();
+  if (user && !adopting) queueRemote();
+}
+
+// ---------------------------------------------------------------- sync
+function queueRemote() {
+  clearTimeout(remoteTimer);
+  syncState = 'saving';
+  paintSync();
+  remoteTimer = setTimeout(async () => {
+    try {
+      await saveRemote(user.uid, doc);
+      syncState = 'synced';
+    } catch (err) {
+      syncState = 'error';
+      console.warn('sync failed', err.message);
+    }
+    paintSync();
+  }, 1200);
+}
+
+function paintSync() {
+  const el = document.getElementById('sync');
+  if (!el) return;
+  const label = {
+    local: uiLang === 'ar' ? 'على الجهاز' : 'on this device',
+    saving: uiLang === 'ar' ? 'بيحفظ…' : 'saving…',
+    synced: uiLang === 'ar' ? 'متزامن' : 'synced',
+    error: uiLang === 'ar' ? 'المزامنة وقعت' : 'sync failed',
+  }[syncState] || '';
+  el.textContent = label;
+  el.dataset.kind = syncState === 'error' ? 'error' : syncState === 'synced' ? 'ok' : '';
+  const btn = document.getElementById('account');
+  if (btn) btn.textContent = user ? (uiLang === 'ar' ? 'خروج' : 'Sign out') : (uiLang === 'ar' ? 'دخول بـGoogle' : 'Sign in');
+}
+
+function adoptRemote(remote) {
+  adopting = true;
+  const normalized = { ...remote, cvs: remote.cvs || [] };
+  for (const k of Object.keys(doc)) delete doc[k];
+  Object.assign(doc, normalized);
+  saveDoc(doc);
+  adopting = false;
+  rerender();
+  schedulePreview();
+}
+
+async function initAuth() {
+  watchAuth(async (u) => {
+    user = u;
+    if (!u) { syncState = 'local'; paintSync(); return; }
+    syncState = 'saving'; paintSync();
+    try {
+      const remote = await loadRemote(u.uid);
+      if (remote && remote.cvs && remote.cvs.length) {
+        // The account is the source of truth when it already holds a CV: a new device signs in and gets its work back.
+        adoptRemote(remote);
+        syncState = 'synced';
+      } else {
+        await saveRemote(u.uid, doc);
+        syncState = 'synced';
+      }
+    } catch (err) {
+      syncState = 'error';
+      console.warn('load failed', err.message);
+    }
+    paintSync();
+  });
+}
+
+async function accountClick() {
+  try {
+    if (user) { await signOutNow(); return; }
+    await signIn();
+  } catch (err) {
+    setStatus(String(err.message || err), 'error');
+  }
 }
 
 // ---------------------------------------------------------------- field binding
@@ -323,7 +404,9 @@ function shell() {
     h('header', { class: 'topbar' },
       h('div', { class: 'brand' }, h('span', { class: 'mark' }, APP_NAME), h('span', { class: 'tag' }, 'v0.1.0-local')),
       h('div', { class: 'actions' },
-        h('button', { class: 'ghost', onclick: () => { uiLang = uiLang === 'ar' ? 'en' : 'ar'; localStorage.setItem('cv-studio.ui', uiLang); rerender(); } }, uiLang === 'ar' ? 'English' : 'العربية'),
+        h('span', { id: 'sync', class: 'sync' }, ''),
+        h('button', { id: 'account', class: 'ghost', onclick: accountClick }, uiLang === 'ar' ? 'دخول بـGoogle' : 'Sign in'),
+        h('button', { class: 'ghost', onclick: () => { uiLang = uiLang === 'ar' ? 'en' : 'ar'; localStorage.setItem('cv-studio.ui', uiLang); rerender(); paintSync(); } }, uiLang === 'ar' ? 'English' : 'العربية'),
         h('button', { id: 'download', class: 'primary', disabled: true, onclick: download }, t('download')),
         h('button', { class: 'ghost', onclick: () => { if (confirm(t('confirmReset'))) { const fresh = blankDoc(); Object.assign(doc, fresh); touch(); rerender(); } } }, t('reset')))),
     h('main', { class: 'layout' },
@@ -345,4 +428,5 @@ function showPanel(e, name) {
 
 shell();
 warmUp().then(() => schedulePreview()).catch(err => setStatus(`engine: ${err.message}`, 'error'));
+initAuth();
 

@@ -40,6 +40,10 @@ body { min-height: 100vh; }
 
 .actions { display: flex; align-items: center; gap: 8px; }
 
+.sync { font-size: 12px; color: var(--muted); }
+.sync[data-kind="ok"] { color: #0f7a4a; }
+.sync[data-kind="error"] { color: #b42318; }
+
 button {
   font: inherit;
   cursor: pointer;

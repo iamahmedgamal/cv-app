@@ -11,7 +11,8 @@
   "license": "ISC",
   "devDependencies": {
     "puppeteer-core": "^26.0.0",
-    "vite": "^8.4.2"
+    "vite": "^8.4.2",
+    "wrangler": "^4.171.1"
   },
   "dependencies": {
     "@myriaddreamin/typst-ts-renderer": "^0.7.0",
