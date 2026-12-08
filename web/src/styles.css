@@ -185,6 +185,10 @@ textarea.field-input { resize: vertical; min-height: 64px; }
 .bullet-row { display: flex; gap: 6px; align-items: start; }
 .bullet-row .field { flex: 1; margin: 0; }
 
+.photo-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.photo-thumb { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; border: 1px solid var(--line); }
+.file-input { font-size: 13px; max-width: 100%; }
+
 .tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px; }
 .tpl {
   display: flex; align-items: center; gap: 7px;

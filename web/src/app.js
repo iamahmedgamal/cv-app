@@ -39,7 +39,7 @@ const UI = {
   en: {
     dir: 'ltr', edit: 'Edit', preview: 'Preview', download: 'Download PDF', personal: 'Personal details', summary: 'Summary',
     experience: 'Experience', education: 'Education', skills: 'Skills', languages: 'Languages', courses: 'Courses',
-    sections: 'Section order and visibility', settings: 'CV settings', name: 'Name', headline: 'Headline', cvName: 'اسم السيرة (اسم الملف)',
+    sections: 'ترتيب الأقسام وإظهارها', settings: 'إعدادات السيرة', name: 'الاسم', headline: 'المسمى الوظيفي', cvName: 'اسم السيرة (اسم الملف)', photo: 'الصورة',
     cvName: 'CV name (file name)',
     email: 'Email', phone: 'Phone', city: 'City', country: 'Country', link: 'Link (LinkedIn etc.)',
     birthDate: 'Date of birth', nationality: 'Nationality', maritalStatus: 'Marital status', militaryStatus: 'Military service',
@@ -209,6 +209,41 @@ function fitRow(label) {
   return h('label', { class: 'field' }, h('span', { class: 'field-label' }, label), sel);
 }
 
+// A photo the browser can actually print: the file is shrunk to 512 px and re-encoded, so the document stays small
+// enough to sync and the template gets an image it can place, not a multi-megabyte upload.
+async function shrink(file, max = 512) {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/jpeg', 0.85);
+}
+
+function photoField(personal) {
+  const current = personal.photo;
+  const isData = typeof current === 'string' && current.startsWith('data:image/');
+  const input = h('input', { type: 'file', accept: 'image/*', class: 'file-input' });
+  input.addEventListener('change', async () => {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    try {
+      personal.photo = await shrink(file);
+      touch();
+      rerender();
+    } catch (err) {
+      setStatus(String(err.message || err), 'error');
+    }
+  });
+  return h('div', { class: 'field' },
+    h('span', { class: 'field-label' }, t('photo')),
+    h('div', { class: 'photo-row' },
+      isData ? h('img', { class: 'photo-thumb', src: current, alt: '' }) : null,
+      input,
+      isData ? h('button', { class: 'ghost', onclick: () => { delete personal.photo; touch(); rerender(); } }, t('remove')) : null));
+}
+
 function templatePicker() {
   const c = cv();
   return h('div', { class: 'field' },
@@ -283,7 +318,9 @@ function editor() {
         { value: '', label: '—' }, { value: 'completed', label: 'completed' }, { value: 'postponed', label: 'postponed' },
         { value: 'exempt', label: 'exempt' }]),
       ltRow(t('drivingLicense'), personal, 'drivingLicense'),
+      photoField(personal),
       h('div', { class: 'toggles' },
+        fieldToggle('personal.photo', t('photo'), false),
         fieldToggle('personal.birthDate', t('birthDate'), false),
         fieldToggle('personal.nationality', t('nationality'), false),
         fieldToggle('personal.maritalStatus', t('maritalStatus'), false),

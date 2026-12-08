@@ -54,11 +54,29 @@ export function warmUp() {
   return ready;
 }
 
-async function compile(compiler, data, level, foot, format) {
+// The template draws the photo from a file at /photo.img and only when sys.inputs.photo is "1" (the resolver decides
+// visibility in header.photo). A data URL in the document is decoded and mounted as that file; anything else, such as
+// the app's own blob: reference, leaves the template with no photo rather than a broken image.
+function photoBytes(resolved) {
+  const p = resolved && resolved.header && resolved.header.photo;
+  if (typeof p !== 'string' || !p.startsWith('data:image/')) return null;
+  const bin = atob(p.slice(p.indexOf(',') + 1));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+
+async function compile(compiler, data, level, foot, format, photo) {
+  try {
+    if (photo) compiler.mapShadow('/photo.img', photo);
+    else compiler.unmapShadow('/photo.img');
+  } catch {
+    /* nothing mounted to unmount */
+  }
   const out = await compiler.compile({
     mainFilePath: '/template.typ',
     root: '/',
-    inputs: { data, level: String(level), foot: String(foot) },
+    inputs: { data, level: String(level), foot: String(foot), photo: photo ? '1' : '0' },
     format,
     diagnostics: 'unix',
   });
@@ -85,12 +103,13 @@ async function layout(compiler, renderer, resolved, level) {
 export async function preview(resolved, container, { target = 1 } = {}) {
   const { compiler, renderer } = await warmUp();
   const data = JSON.stringify(resolved);
+  const photo = photoBytes(resolved);
   const countAt = async (level) => {
     const probe = document.createElement('div');
     probe.style.cssText = 'position:absolute;left:-9999px;top:0;width:600px;visibility:hidden';
     document.body.append(probe);
     try {
-      return await draw(renderer, probe, await compile(compiler, data, level, 0, FORMAT_VECTOR));
+      return await draw(renderer, probe, await compile(compiler, data, level, 0, FORMAT_VECTOR, photo));
     } finally {
       probe.remove();
     }
@@ -109,17 +128,18 @@ export async function preview(resolved, container, { target = 1 } = {}) {
     if (!pick.reached) pick = { level: best, reached: false };
   }
 
-  let pages = await draw(renderer, container, await compile(compiler, data, pick.level, 0, FORMAT_VECTOR));
-  if (pages > 1) pages = await draw(renderer, container, await compile(compiler, data, pick.level, 1, FORMAT_VECTOR));
+  let pages = await draw(renderer, container, await compile(compiler, data, pick.level, 0, FORMAT_VECTOR, photo));
+  if (pages > 1) pages = await draw(renderer, container, await compile(compiler, data, pick.level, 1, FORMAT_VECTOR, photo));
   return { pages, level: pick.level, reached: pick.reached, natural, target };
 }
 
 export async function pdf(resolved, { level = 0 } = {}) {
   const { compiler } = await warmUp();
   const data = JSON.stringify(resolved);
-  let bytes = await compile(compiler, data, level, 0, FORMAT_PDF);
+  const photo = photoBytes(resolved);
+  let bytes = await compile(compiler, data, level, 0, FORMAT_PDF, photo);
   const text = new TextDecoder('latin1').decode(bytes);
   const pages = (text.match(/\/Type\s*\/Page[^s]/g) || []).length;
-  if (pages > 1) bytes = await compile(compiler, data, level, 1, FORMAT_PDF);
+  if (pages > 1) bytes = await compile(compiler, data, level, 1, FORMAT_PDF, photo);
   return bytes;
 }
