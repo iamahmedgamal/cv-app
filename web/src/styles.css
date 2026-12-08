@@ -1,0 +1,198 @@
+:root {
+  --ink: #141414;
+  --muted: #6b6b73;
+  --line: #e2e2e6;
+  --paper: #ffffff;
+  --wash: #f5f5f7;
+  --radius: 12px;
+  font-family: "Noto Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--wash);
+  color: var(--ink);
+  -webkit-text-size-adjust: 100%;
+}
+
+body { min-height: 100vh; }
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+}
+
+.brand { display: flex; align-items: baseline; gap: 8px; }
+.brand .mark { font-weight: 700; font-size: 17px; letter-spacing: -0.01em; }
+.brand .tag { font-size: 11px; color: var(--muted); }
+
+.actions { display: flex; align-items: center; gap: 8px; }
+
+button {
+  font: inherit;
+  cursor: pointer;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  padding: 8px 13px;
+  transition: background 120ms ease, border-color 120ms ease, opacity 120ms ease;
+}
+button:hover { border-color: #c9c9d0; }
+button:disabled { opacity: 0.45; cursor: default; }
+button.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+button.primary:hover { background: #000; }
+button.ghost { background: transparent; border-color: transparent; color: var(--muted); padding: 6px 8px; }
+button.ghost:hover { background: var(--wash); color: var(--ink); }
+button.add {
+  margin-top: 8px;
+  width: 100%;
+  border-style: dashed;
+  color: var(--muted);
+  background: transparent;
+}
+button.add.small { width: auto; padding: 4px 10px; font-size: 13px; }
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(360px, 460px) minmax(0, 1fr);
+  gap: 14px;
+  padding: 14px;
+  align-items: start;
+}
+
+.panel { min-width: 0; }
+
+.editor-panel { max-height: calc(100vh - 90px); overflow-y: auto; padding-inline-end: 4px; }
+
+.preview-panel {
+  position: sticky;
+  top: 66px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: calc(100vh - 90px);
+}
+
+.preview-head { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; }
+#status[data-kind="error"] { color: #b42318; }
+#status[data-kind="ok"] { color: #0f7a4a; }
+
+.pages {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 4px;
+  border-radius: var(--radius);
+  background: transparent;
+}
+/* The renderer also mounts a selectable text layer, positioned in page pixels. The preview scales the canvas to the
+   panel width, so that layer no longer lines up with the pixels and reads as duplicate text: the preview is the image,
+   and the text lives in the downloaded PDF. */
+.pages [class*="typst-content"] { display: none !important; }
+/* The renderer lays each page out itself: an absolutely positioned wrapper with the scale that fits the panel. So the
+   preview does not size the canvas, it only gives the pages their paper and their spacing. */
+.pages .typst-page {
+  position: relative;
+  margin-bottom: 14px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(20, 20, 20, 0.08), 0 8px 24px rgba(20, 20, 20, 0.06);
+}
+.pages canvas { display: block; }
+
+.card {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px 15px 16px;
+  margin-bottom: 12px;
+}
+
+.card h2 {
+  margin: 0 0 12px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px; }
+.field-label { font-size: 12px; color: var(--muted); }
+
+.field-input {
+  font: inherit;
+  font-size: 14px;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fcfcfd;
+  color: var(--ink);
+  width: 100%;
+  min-width: 0;
+}
+.field-input:focus { outline: 2px solid #14141420; border-color: #b9b9c2; background: #fff; }
+textarea.field-input { resize: vertical; min-height: 64px; }
+
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pair .field { margin-bottom: 0; }
+
+.entry {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 11px 12px;
+  margin-bottom: 10px;
+  background: #fdfdfe;
+}
+.entry-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.entry-index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  background: var(--wash);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.bullets { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.bullet-row { display: flex; gap: 6px; align-items: start; }
+.bullet-row .field { flex: 1; margin: 0; }
+
+.toggles { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink); }
+
+.section-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.section-list li { display: flex; align-items: center; gap: 8px; }
+.section-list .section-name { flex: 1; font-size: 14px; }
+
+.tabs { display: none; }
+
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; padding: 10px; }
+  .tabs { display: flex; gap: 6px; }
+  .tab { flex: 1; }
+  .tab.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .layout[data-panel="editor"] .preview-panel { display: none; }
+  .layout[data-panel="preview"] .editor-panel { display: none; }
+  .layout[data-panel="preview"] { display: flex; flex-direction: column; }
+  .preview-panel { position: static; height: auto; }
+  .pages { max-height: 74vh; }
+  .editor-panel { max-height: none; overflow: visible; }
+  .pair { grid-template-columns: 1fr; }
+}

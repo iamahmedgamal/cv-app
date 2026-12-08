@@ -1,0 +1,348 @@
+// The web editor. One document, one resolver, one engine: the editor writes the same document the Android app holds,
+// resolve.generated.js turns it into the resolved document the template prints, and engine.js compiles that to the
+// PDF shown in the preview and handed to the user on download.
+import tokensJson from '../../contracts/tokens.json';
+import { APP_NAME } from './brand.js';
+import { loadDoc, saveDoc, blankDoc, currentCv, SECTION_KINDS, uid } from './doc.js';
+import { resolve } from './resolve.generated.js';
+import { preview, pdf, warmUp } from './engine.js';
+
+const TEMPLATES = Object.entries(tokensJson.templates.items).map(([id, t]) => ({ id, colour: t.colour || '#141414', family: t.family }));
+const PRESETS = ['international', 'experienced', 'fresh-graduate', 'service-worker', 'no-personal-data', 'custom'];
+
+const UI = {
+  ar: {
+    dir: 'rtl', edit: 'تحرير', preview: 'معاينة', download: 'نزّل PDF', personal: 'البيانات الشخصية', summary: 'الملخص',
+    experience: 'الخبرة', education: 'التعليم', skills: 'المهارات', languages: 'اللغات', courses: 'الدورات',
+    sections: 'ترتيب الأقسام وإظهارها', settings: 'إعدادات السيرة', name: 'الاسم', headline: 'المسمى الوظيفي',
+    email: 'البريد', phone: 'الهاتف', city: 'المدينة', country: 'البلد', link: 'رابط (LinkedIn مثلًا)',
+    birthDate: 'تاريخ الميلاد', nationality: 'الجنسية', maritalStatus: 'الحالة الاجتماعية', militaryStatus: 'الخدمة العسكرية',
+    drivingLicense: 'رخصة القيادة', title: 'المسمى', company: 'الشركة', location: 'المكان', start: 'من', end: 'إلى',
+    bullets: 'المهام والإنجازات', degree: 'الدرجة', field: 'التخصص', school: 'الجامعة', grade: 'التقدير',
+    skillName: 'المهارة', level: 'المستوى', courseName: 'الدورة', provider: 'الجهة', date: 'التاريخ',
+    add: 'إضافة', remove: 'حذف', template: 'القالب', preset: 'نوع السيرة', locale: 'لغة السيرة', digits: 'الأرقام',
+    dateFormat: 'صيغة التاريخ', fontScale: 'حجم الخط', show: 'إظهار', hide: 'إخفاء', up: 'أعلى', down: 'أسفل',
+    rendering: 'بيجهّز المعاينة…', pages: 'صفحة', empty: 'لسه فاضي', ready: 'المعاينة جاهزة',
+    arField: 'عربي', enField: 'English', newCv: 'سيرة جديدة', reset: 'ابدأ من جديد', confirmReset: 'هتمسح كل حاجة مكتوبة. متأكد؟',
+  },
+  en: {
+    dir: 'ltr', edit: 'Edit', preview: 'Preview', download: 'Download PDF', personal: 'Personal details', summary: 'Summary',
+    experience: 'Experience', education: 'Education', skills: 'Skills', languages: 'Languages', courses: 'Courses',
+    sections: 'Section order and visibility', settings: 'CV settings', name: 'Name', headline: 'Headline',
+    email: 'Email', phone: 'Phone', city: 'City', country: 'Country', link: 'Link (LinkedIn etc.)',
+    birthDate: 'Date of birth', nationality: 'Nationality', maritalStatus: 'Marital status', militaryStatus: 'Military service',
+    drivingLicense: 'Driving licence', title: 'Title', company: 'Company', location: 'Location', start: 'From', end: 'To',
+    bullets: 'Responsibilities and results', degree: 'Degree', field: 'Field', school: 'School', grade: 'Grade',
+    skillName: 'Skill', level: 'Level', courseName: 'Course', provider: 'Provider', date: 'Date',
+    add: 'Add', remove: 'Remove', template: 'Template', preset: 'CV type', locale: 'CV language', digits: 'Digits',
+    dateFormat: 'Date format', fontScale: 'Text size', show: 'Show', hide: 'Hide', up: 'Up', down: 'Down',
+    rendering: 'Rendering the preview…', pages: 'pages', empty: 'Nothing yet', ready: 'Preview ready',
+    arField: 'عربي', enField: 'English', newCv: 'New CV', reset: 'Start over', confirmReset: 'This clears everything you typed. Sure?',
+  },
+};
+
+const doc = loadDoc();
+const cvId = doc.cvs[0].id;
+let uiLang = (localStorage.getItem('cv-studio.ui') || (currentCv(doc, cvId).locale === 'ar' ? 'ar' : 'en'));
+let lastPdf = null;
+let lastPages = 0;
+const t = (k) => (UI[uiLang] && UI[uiLang][k]) || UI.en[k] || k;
+
+// ---------------------------------------------------------------- tiny DOM helper
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'value') el.value = v;
+    else if (k === 'checked') el.checked = !!v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2).toLowerCase(), v);
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const kid of kids.flat(4)) if (kid !== null && kid !== undefined && kid !== false) el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  return el;
+}
+
+const cv = () => currentCv(doc, cvId);
+
+function touch() {
+  saveDoc(doc);
+  schedulePreview();
+}
+
+// ---------------------------------------------------------------- field binding
+function bindString(input, obj, key) {
+  input.value = obj[key] ?? '';
+  input.addEventListener('input', () => { obj[key] = input.value; touch(); });
+  return input;
+}
+
+function bindLt(input, obj, key, lang) {
+  obj[key] = obj[key] || {};
+  input.value = obj[key][lang] ?? '';
+  input.addEventListener('input', () => { obj[key][lang] = input.value; touch(); });
+  return input;
+}
+
+// A localized field: two inputs, Arabic and English, side by side. The document stores both and the resolver picks
+// the one the CV's language asks for, so switching the CV to Arabic never loses the English text.
+function ltRow(label, obj, key, { multiline = false, showUnd = false } = {}) {
+  const make = (lang) => {
+    const tag = multiline ? 'textarea' : 'input';
+    const el = h(tag, { class: 'field-input', rows: multiline ? 3 : null, dir: lang === 'ar' ? 'rtl' : 'ltr', placeholder: lang === 'ar' ? t('arField') : t('enField') });
+    return bindLt(el, obj, key, lang);
+  };
+  return h('label', { class: 'field' },
+    h('span', { class: 'field-label' }, label),
+    h('div', { class: 'pair' }, make('ar'), make('en')),
+    showUnd ? null : null);
+}
+
+function strRow(label, obj, key, { type = 'text', placeholder = '' } = {}) {
+  return h('label', { class: 'field' },
+    h('span', { class: 'field-label' }, label),
+    bindString(h('input', { class: 'field-input', type, placeholder }), obj, key));
+}
+
+function selectRow(label, obj, key, options) {
+  const sel = h('select', { class: 'field-input' },
+    options.map(o => h('option', { value: o.value, selected: (obj[key] ?? '') === o.value }, o.label)));
+  sel.addEventListener('change', () => { obj[key] = sel.value; touch(); rerender(); });
+  return h('label', { class: 'field' }, h('span', { class: 'field-label' }, label), sel);
+}
+
+// ---------------------------------------------------------------- repeatable groups
+function group(title, items, factory, blank) {
+  return h('section', { class: 'card' },
+    h('h2', {}, title),
+    items.map((item, i) => h('div', { class: 'entry' },
+      h('div', { class: 'entry-head' },
+        h('span', { class: 'entry-index' }, String(i + 1)),
+        h('button', { class: 'ghost', onclick: () => { items.splice(i, 1); touch(); rerender(); } }, t('remove'))),
+      factory(item, i))),
+    h('button', { class: 'add', onclick: () => { items.push(blank()); touch(); rerender(); } }, `+ ${t('add')}`));
+}
+
+// ---------------------------------------------------------------- editor
+function editor() {
+  const d = doc;
+  const c = cv();
+  const P = d.profile;
+  const personal = P.personal;
+  const fieldToggle = (path, label, dflt) => {
+    c.fields = c.fields || {};
+    const cur = c.fields[path] && typeof c.fields[path].visible === 'boolean' ? c.fields[path].visible : dflt;
+    const box = h('input', { type: 'checkbox', checked: cur });
+    box.addEventListener('change', () => {
+      c.fields[path] = { ...(c.fields[path] || {}), visible: box.checked };
+      touch(); schedulePreview();
+    });
+    return h('label', { class: 'toggle' }, box, h('span', {}, label));
+  };
+
+  const bulletList = (entry) => h('div', { class: 'bullets' },
+    entry.bullets.map((b, bi) => h('div', { class: 'bullet-row' },
+      ltRow('', b, 'text', { multiline: true }),
+      h('button', { class: 'ghost', onclick: () => { entry.bullets.splice(bi, 1); touch(); rerender(); } }, '×'))),
+    h('button', { class: 'add small', onclick: () => { entry.bullets.push({ id: uid('b'), text: { ar: '', en: '' } }); touch(); rerender(); } }, `+ ${t('add')}`));
+
+  return [
+    h('section', { class: 'card' },
+      h('h2', {}, t('personal')),
+      ltRow(t('name'), personal, 'fullName'),
+      ltRow(t('headline'), personal, 'headline'),
+      strRow(t('email'), personal, 'email', { type: 'email' }),
+      strRow(t('phone'), personal, 'phone', { type: 'tel' }),
+      ltRow(t('city'), personal, 'city'),
+      ltRow(t('country'), personal, 'country'),
+      strRow(t('link'), personal.links[0], 'url', { placeholder: 'linkedin.com/in/…' }),
+      strRow(t('birthDate'), personal, 'birthDate', { type: 'date' }),
+      ltRow(t('nationality'), personal, 'nationality'),
+      selectRow(t('maritalStatus'), personal, 'maritalStatus', [
+        { value: '', label: '—' }, { value: 'single', label: 'single' }, { value: 'married', label: 'married' },
+        { value: 'divorced', label: 'divorced' }, { value: 'widowed', label: 'widowed' }]),
+      selectRow(t('militaryStatus'), personal, 'militaryStatus', [
+        { value: '', label: '—' }, { value: 'completed', label: 'completed' }, { value: 'postponed', label: 'postponed' },
+        { value: 'exempt', label: 'exempt' }]),
+      ltRow(t('drivingLicense'), personal, 'drivingLicense'),
+      h('div', { class: 'toggles' },
+        fieldToggle('personal.birthDate', t('birthDate'), false),
+        fieldToggle('personal.nationality', t('nationality'), false),
+        fieldToggle('personal.maritalStatus', t('maritalStatus'), false),
+        fieldToggle('personal.militaryStatus', t('militaryStatus'), true),
+        fieldToggle('personal.drivingLicense', t('drivingLicense'), false))),
+
+    h('section', { class: 'card' }, h('h2', {}, t('summary')), ltRow('', P, 'summary', { multiline: true })),
+
+    group(t('experience'), P.experience, (e) => [
+      ltRow(t('title'), e, 'title'),
+      h('label', { class: 'field' }, h('span', { class: 'field-label' }, t('company')),
+        bindLt(h('input', { class: 'field-input' }), e, 'company', 'und')),
+      ltRow(t('location'), e, 'location'),
+      h('div', { class: 'pair' },
+        strRow(t('start'), e, 'start', { type: 'month' }),
+        strRow(t('end'), e, 'end', { type: 'month' })),
+      h('span', { class: 'field-label' }, t('bullets')),
+      bulletList(e),
+    ], () => ({ id: uid('e'), title: { ar: '', en: '' }, company: { und: '' }, location: { ar: '', en: '' }, start: '', end: '', bullets: [{ id: uid('b'), text: { ar: '', en: '' } }] })),
+
+    group(t('education'), P.education, (e) => [
+      ltRow(t('degree'), e, 'degree'),
+      ltRow(t('field'), e, 'field'),
+      ltRow(t('school'), e, 'school'),
+      h('div', { class: 'pair' },
+        strRow(t('start'), e, 'start', { type: 'month' }),
+        strRow(t('end'), e, 'end', { type: 'month' })),
+      ltRow(t('grade'), e, 'grade'),
+    ], () => ({ id: uid('d'), degree: { ar: '', en: '' }, field: { ar: '', en: '' }, school: { ar: '', en: '' }, start: '', end: '', grade: { ar: '', en: '' } })),
+
+    group(t('skills'), P.skills, (s) => [
+      h('label', { class: 'field' }, h('span', { class: 'field-label' }, t('skillName')),
+        bindLt(h('input', { class: 'field-input' }), s, 'name', 'und')),
+    ], () => ({ id: uid('s'), name: { und: '' } })),
+
+    group(t('languages'), P.languages, (l) => [
+      ltRow(t('level'), l, 'name'),
+      selectRow(t('level'), l, 'level', [
+        { value: '', label: '—' }, { value: 'native', label: 'native' }, { value: 'fluent', label: 'fluent' },
+        { value: 'advanced', label: 'advanced' }, { value: 'intermediate', label: 'intermediate' },
+        { value: 'basic', label: 'basic' }]),
+    ], () => ({ id: uid('l'), name: { ar: '', en: '' }, level: '' })),
+
+    group(t('courses'), P.courses, (c2) => [
+      ltRow(t('courseName'), c2, 'name'),
+      h('label', { class: 'field' }, h('span', { class: 'field-label' }, t('provider')),
+        bindLt(h('input', { class: 'field-input' }), c2, 'provider', 'und')),
+      strRow(t('date'), c2, 'date', { type: 'month' }),
+    ], () => ({ id: uid('c'), name: { ar: '', en: '' }, provider: { und: '' }, date: '' })),
+
+    h('section', { class: 'card' },
+      h('h2', {}, t('sections')),
+      h('ul', { class: 'section-list' }, c.sections.slice().sort((a, b) => a.order - b.order).map((s) => {
+        const box = h('input', { type: 'checkbox', checked: s.visible !== false });
+        box.addEventListener('change', () => { s.visible = box.checked; touch(); schedulePreview(); });
+        return h('li', {},
+          box, h('span', { class: 'section-name' }, s.kind),
+          h('button', { class: 'ghost', onclick: () => { s.order -= 1.5; normalizeOrders(); touch(); rerender(); } }, '↑'),
+          h('button', { class: 'ghost', onclick: () => { s.order += 1.5; normalizeOrders(); touch(); rerender(); } }, '↓'));
+      }))),
+
+    h('section', { class: 'card' },
+      h('h2', {}, t('settings')),
+      selectRow(t('template'), c, 'templateId', TEMPLATES.map(x => ({ value: x.id, label: x.id }))),
+      selectRow(t('preset'), c, 'preset', PRESETS.map(p => ({ value: p, label: p }))),
+      selectRow(t('locale'), c, 'locale', [
+        { value: 'ar', label: 'العربية' }, { value: 'en', label: 'English' }, { value: 'fr', label: 'Français' },
+        { value: 'de', label: 'Deutsch' }, { value: 'es', label: 'Español' }, { value: 'tr', label: 'Türkçe' }]),
+      selectRow(t('digits'), c.style, 'digits', [
+        { value: 'latin', label: '0123456789' }, { value: 'arabic-indic', label: '٠١٢٣٤٥٦٧٨٩' }]),
+      selectRow(t('dateFormat'), c.style, 'dateFormat', [
+        { value: 'MMM YYYY', label: 'Jan 2024' }, { value: 'MM/YYYY', label: '01/2024' }, { value: 'YYYY', label: '2024' }]),
+      h('label', { class: 'field' }, h('span', { class: 'field-label' }, t('fontScale')),
+        (() => {
+          const r = h('input', { type: 'range', min: '0.85', max: '1.15', step: '0.05', value: String(c.style.fontSizeScale ?? 1) });
+          r.addEventListener('input', () => { c.style.fontSizeScale = Number(r.value); touch(); });
+          return r;
+        })())),
+  ];
+}
+
+function normalizeOrders() {
+  cv().sections.sort((a, b) => a.order - b.order).forEach((s, i) => { s.order = i; });
+}
+
+// ---------------------------------------------------------------- preview
+let previewTimer = 0;
+let rendering = false;
+let pending = false;
+
+function pagesLabel(n) {
+  if (uiLang === 'ar') return `${n} ${n === 1 ? 'صفحة' : 'صفحات'}`;
+  return `${n} ${n === 1 ? 'page' : 'pages'}`;
+}
+
+function setStatus(text, kind = '') {
+  const el = document.getElementById('status');
+  if (el) { el.textContent = text; el.dataset.kind = kind; }
+}
+
+function schedulePreview() {
+  clearTimeout(previewTimer);
+  setStatus(t('rendering'));
+  previewTimer = setTimeout(doRender, 450);
+}
+
+async function doRender() {
+  if (rendering) { pending = true; return; }
+  rendering = true;
+  try {
+    const resolved = resolve(doc, cv().id);
+    const host = document.getElementById('pages');
+    const { pages } = await preview(resolved, host, { level: 0 });
+    lastPages = pages;
+    setStatus(pagesLabel(pages), 'ok');
+    document.getElementById('download')?.removeAttribute('disabled');
+  } catch (err) {
+    setStatus(String(err.message || err), 'error');
+  } finally {
+    rendering = false;
+    if (pending) { pending = false; schedulePreview(); }
+  }
+}
+
+async function download() {
+  const btn = document.getElementById('download');
+  btn?.setAttribute('disabled', '');
+  setStatus(t('rendering'));
+  try {
+    lastPdf = await pdf(resolve(doc, cv().id), { level: 0 });
+    const name = (cv().name || 'cv').replace(/[^\p{L}\p{N}._-]+/gu, '-');
+    const url = URL.createObjectURL(new Blob([lastPdf], { type: 'application/pdf' }));
+    const a = h('a', { href: url, download: `${name}.pdf` });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 8000);
+    setStatus(`${pagesLabel(lastPages)} · ${Math.round(lastPdf.length / 1024)} KB`, 'ok');
+  } catch (err) {
+    setStatus(String(err.message || err), 'error');
+  } finally {
+    btn?.removeAttribute('disabled');
+  }
+}
+
+// ---------------------------------------------------------------- shell
+function rerender() {
+  const host = document.getElementById('editor');
+  host.replaceChildren(...editor());
+  document.documentElement.lang = uiLang;
+  document.documentElement.dir = UI[uiLang].dir;
+}
+
+function shell() {
+  const app = document.getElementById('app');
+  app.replaceChildren(
+    h('header', { class: 'topbar' },
+      h('div', { class: 'brand' }, h('span', { class: 'mark' }, APP_NAME), h('span', { class: 'tag' }, 'v0.1.0-local')),
+      h('div', { class: 'actions' },
+        h('button', { class: 'ghost', onclick: () => { uiLang = uiLang === 'ar' ? 'en' : 'ar'; localStorage.setItem('cv-studio.ui', uiLang); rerender(); } }, uiLang === 'ar' ? 'English' : 'العربية'),
+        h('button', { id: 'download', class: 'primary', disabled: true, onclick: download }, t('download')),
+        h('button', { class: 'ghost', onclick: () => { if (confirm(t('confirmReset'))) { const fresh = blankDoc(); Object.assign(doc, fresh); touch(); rerender(); } } }, t('reset')))),
+    h('main', { class: 'layout' },
+      h('div', { class: 'tabs' },
+        h('button', { class: 'tab active', 'data-panel': 'editor', onclick: (e) => showPanel(e, 'editor') }, t('edit')),
+        h('button', { class: 'tab', 'data-panel': 'preview', onclick: (e) => showPanel(e, 'preview') }, t('preview'))),
+      h('section', { id: 'editor', class: 'panel editor-panel' }),
+      h('aside', { class: 'panel preview-panel' },
+        h('div', { class: 'preview-head' }, h('span', { id: 'status' }, t('rendering'))),
+        h('div', { id: 'pages', class: 'pages', title: t('preview') }))));
+  rerender();
+}
+
+function showPanel(e, name) {
+  const root = document.querySelector('.layout');
+  root.dataset.panel = name;
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.panel === name));
+}
+
+shell();
+warmUp().then(() => schedulePreview()).catch(err => setStatus(`engine: ${err.message}`, 'error'));
+
