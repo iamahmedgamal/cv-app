@@ -40,6 +40,21 @@ export function readAccount(profileFieldsIn, cvDocs) {
   return { document: { profile, cvs }, seen };
 }
 
+// Signing in must not throw away work made while signed out, and must not let an old local copy overwrite a newer one on
+// the account. Union by id; when both sides have the same CV, the one edited more recently wins.
+export function mergeOnSignIn(local, remote) {
+  const byId = new Map();
+  for (const cv of (remote && remote.cvs) || []) byId.set(cv.id, cv);
+  for (const cv of (local && local.cvs) || []) {
+    const held = byId.get(cv.id);
+    if (!held || (cv.updatedAtMillis ?? 0) > (held.updatedAtMillis ?? 0)) byId.set(cv.id, cv);
+  }
+  return {
+    profile: (remote && remote.profile) || (local && local.profile) || null,
+    cvs: [...byId.values()],
+  };
+}
+
 // What to write: the profile document, one document per CV, and a tombstone for every CV the account had and this
 // document no longer has (a deletion made here). Returns the writes so the caller only performs them.
 export function planSave(document, previouslySeen, now) {

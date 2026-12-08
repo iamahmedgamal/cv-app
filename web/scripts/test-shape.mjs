@@ -1,7 +1,7 @@
 // No network: proves the mapping the web writes is the mapping the app reads (android/core FirestoreShape) and that a
 // deletion becomes a tombstone instead of vanishing.
 import fs from 'node:fs';
-import { readAccount, planSave } from '../src/shape.js';
+import { readAccount, planSave, mergeOnSignIn } from '../src/shape.js';
 
 const doc = JSON.parse(fs.readFileSync(new URL('../../contracts/corpus/cases/01-ar-experienced.json', import.meta.url), 'utf8'));
 const now = 1767225600000;
@@ -39,6 +39,18 @@ const edited = { ...doc, cvs: [{ ...doc.cvs[0], updatedAtMillis: now + 9000 }] }
 const fourth = planSave(edited, tombstoned.seen, now + 10000);
 if (fourth.dropped.length) throw new Error('an edit made after the deletion must not be dropped');
 if (!fourth.writes.some(w => w.kind === 'cv' && w.id === doc.cvs[0].id)) throw new Error('an edit made after the deletion was not uploaded');
+
+// signing in keeps work made while signed out, and the newer copy wins when both sides have the same CV
+const localDoc = { profile: doc.profile, cvs: [{ ...doc.cvs[0], id: 'local-only', name: 'made signed out' }] };
+const remoteDoc = { profile: doc.profile, cvs: [{ ...doc.cvs[0], id: 'account-only' }] };
+const merged = mergeOnSignIn(localDoc, remoteDoc);
+const ids = merged.cvs.map(c => c.id).sort();
+if (JSON.stringify(ids) !== JSON.stringify(['account-only', 'local-only'])) throw new Error('sign-in lost a CV: ' + JSON.stringify(ids));
+const sameId = mergeOnSignIn(
+  { profile: null, cvs: [{ ...doc.cvs[0], updatedAtMillis: 200 }] },
+  { profile: null, cvs: [{ ...doc.cvs[0], updatedAtMillis: 100, name: 'older on the account' }] },
+);
+if (sameId.cvs[0].updatedAtMillis !== 200) throw new Error('an older copy on the account overwrote a newer local edit');
 
 // an empty account is null, not an empty document: a new device must not overwrite what it has with nothing
 const empty = readAccount(null, []);
