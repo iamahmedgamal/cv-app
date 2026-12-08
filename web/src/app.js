@@ -6,7 +6,7 @@ import { APP_NAME } from './brand.js';
 import { loadDoc, saveDoc, blankDoc, currentCv, SECTION_KINDS, uid } from './doc.js';
 import { resolve } from './resolve.generated.js';
 import { preview, pdf, warmUp } from './engine.js';
-import { watchAuth, signIn, signOutNow, loadRemote, saveRemote, OWNER_EMAIL } from './firebase.js';
+import { watchAuth, signIn, signOutNow, loadRemote, saveRemote, finishRedirect, OWNER_EMAIL } from './firebase.js';
 
 const TEMPLATES = Object.entries(tokensJson.templates.items).map(([id, t]) => ({ id, colour: t.colour || '#141414', family: t.family }));
 const PRESETS = ['international', 'experienced', 'fresh-graduate', 'service-worker', 'no-personal-data', 'custom'];
@@ -122,6 +122,11 @@ function adoptRemote(remote) {
 
 async function initAuth() {
   watchAuth(async (u) => {
+    if (u && u.email !== OWNER_EMAIL) {
+      setStatus(uiLang === 'ar' ? `البناء ده بيدخل ${OWNER_EMAIL} بس` : `this build signs in ${OWNER_EMAIL} only`, 'error');
+      await signOutNow();
+      return;
+    }
     user = u;
     if (!u) { syncState = 'local'; paintSync(); return; }
     syncState = 'saving'; paintSync();
@@ -445,5 +450,5 @@ function showPanel(e, name) {
 
 shell();
 warmUp().then(() => schedulePreview()).catch(err => setStatus(`engine: ${err.message}`, 'error'));
-initAuth();
+finishRedirect().catch(err => setStatus(String(err.message || err), 'error')).finally(initAuth);
 
