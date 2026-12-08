@@ -11,6 +11,16 @@ import { watchAuth, signIn, signOutNow, loadRemote, saveRemote, finishRedirect, 
 const TEMPLATES = Object.entries(tokensJson.templates.items).map(([id, t]) => ({ id, colour: t.colour || '#141414', family: t.family }));
 const PRESETS = ['international', 'experienced', 'fresh-graduate', 'service-worker', 'no-personal-data', 'custom'];
 
+// The ids are the engine's names, not a person's. A picker that reads "sidebarcolour-1" asks the user to learn the
+// registry; these labels say what the look is.
+const TEMPLATE_LABELS = {
+  band: 'Band', bandcolour: 'Band colour', boldheaders: 'Bold headers', cards: 'Cards', classic: 'Classic',
+  clean: 'Clean', compact: 'Compact', creative: 'Creative', executive: 'Executive', framed: 'Framed',
+  institutional: 'Institutional', magazine: 'Magazine', marker: 'Marker', minimal: 'Minimal', organised: 'Organised',
+  sidebar: 'Sidebar', sidebarcolour: 'Sidebar colour', tabular: 'Tabular', timeline: 'Timeline', twotone: 'Two tone',
+};
+const templateLabel = (id) => TEMPLATE_LABELS[id.replace(/-\d+$/, '')] || id.replace(/-\d+$/, '').replace(/^./, c => c.toUpperCase());
+
 const UI = {
   ar: {
     dir: 'rtl', edit: 'تحرير', preview: 'معاينة', download: 'نزّل PDF', personal: 'البيانات الشخصية', summary: 'الملخص',
@@ -29,7 +39,8 @@ const UI = {
   en: {
     dir: 'ltr', edit: 'Edit', preview: 'Preview', download: 'Download PDF', personal: 'Personal details', summary: 'Summary',
     experience: 'Experience', education: 'Education', skills: 'Skills', languages: 'Languages', courses: 'Courses',
-    sections: 'Section order and visibility', settings: 'CV settings', name: 'Name', headline: 'Headline',
+    sections: 'Section order and visibility', settings: 'CV settings', name: 'Name', headline: 'Headline', cvName: 'اسم السيرة (اسم الملف)',
+    cvName: 'CV name (file name)',
     email: 'Email', phone: 'Phone', city: 'City', country: 'Country', link: 'Link (LinkedIn etc.)',
     birthDate: 'Date of birth', nationality: 'Nationality', maritalStatus: 'Marital status', militaryStatus: 'Military service',
     drivingLicense: 'Driving licence', title: 'Title', company: 'Company', location: 'Location', start: 'From', end: 'To',
@@ -198,6 +209,19 @@ function fitRow(label) {
   return h('label', { class: 'field' }, h('span', { class: 'field-label' }, label), sel);
 }
 
+function templatePicker() {
+  const c = cv();
+  return h('div', { class: 'field' },
+    h('span', { class: 'field-label' }, t('template')),
+    h('div', { class: 'tpl-grid' }, TEMPLATES.map(tpl => {
+      const on = c.templateId === tpl.id;
+      const btn = h('button', { class: `tpl${on ? ' on' : ''}`, title: tpl.id, onclick: () => { c.templateId = tpl.id; touch(); rerender(); } },
+        h('span', { class: 'dot', style: `background:${tpl.colour}` }),
+        h('span', { class: 'tpl-name' }, templateLabel(tpl.id)));
+      return btn;
+    })));
+}
+
 function selectRow(label, obj, key, options) {
   const sel = h('select', { class: 'field-input' },
     options.map(o => h('option', { value: o.value, selected: (obj[key] ?? '') === o.value }, o.label)));
@@ -323,7 +347,9 @@ function editor() {
 
     h('section', { class: 'card' },
       h('h2', {}, t('settings')),
-      selectRow(t('template'), c, 'templateId', TEMPLATES.map(x => ({ value: x.id, label: x.id }))),
+      templatePicker(),
+      h('label', { class: 'field' }, h('span', { class: 'field-label' }, t('cvName')),
+        bindString(h('input', { class: 'field-input', placeholder: t('cvName') }), c, 'name')),
       selectRow(t('preset'), c, 'preset', PRESETS.map(p => ({ value: p, label: p }))),
       selectRow(t('locale'), c, 'locale', [
         { value: 'ar', label: 'العربية' }, { value: 'en', label: 'English' }, { value: 'fr', label: 'Français' },
