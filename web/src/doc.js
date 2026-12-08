@@ -51,13 +51,33 @@ export function blankDoc() {
 
 const KEY = 'cv-studio.document.v1';
 
+// A stored document can predate a field, or come from somewhere that never had one (a corpus case, an import). Every
+// CV gets the objects the editor and the resolver read, so a missing style block is a default, not a crash.
+export function normalizeDoc(doc) {
+  for (const cv of doc.cvs) {
+    cv.style = cv.style || {};
+    cv.style.dateFormat = cv.style.dateFormat || 'MMM YYYY';
+    cv.style.digits = cv.style.digits || 'latin';
+    if (typeof cv.style.fontSizeScale !== 'number') cv.style.fontSizeScale = 1;
+    cv.fields = cv.fields || {};
+    cv.preset = cv.preset || 'international';
+    cv.locale = cv.locale || 'en';
+    cv.templateId = cv.templateId || 'clean-1';
+    cv.name = cv.name || 'CV';
+    if (!Array.isArray(cv.sections) || !cv.sections.length) {
+      cv.sections = SECTION_KINDS.map((kind, i) => ({ id: kind, kind, visible: true, order: i }));
+    }
+  }
+  return doc;
+}
+
 export function loadDoc() {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return blankDoc();
     const doc = JSON.parse(raw);
     if (!doc || doc.schemaVersion !== 1 || !doc.cvs || !doc.cvs.length) return blankDoc();
-    return doc;
+    return normalizeDoc(doc);
   } catch {
     return blankDoc();
   }

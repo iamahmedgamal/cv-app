@@ -1,0 +1,13 @@
+import puppeteer from 'puppeteer-core';
+import fs from 'node:fs';
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox','--disable-dev-shm-usage'] });
+const p = await b.newPage();
+p.on('pageerror', e => console.log('[pageerror]', e.message.slice(0,400)));
+p.on('console', m => { if (m.type() === 'error') console.log('[err]', m.text().slice(0,400)); });
+await p.goto('http://localhost:4173/', { waitUntil: 'domcontentloaded' });
+await p.evaluate(d => localStorage.setItem('cv-studio.document.v1', d), fs.readFileSync('/tmp/ar.json','utf8'));
+await p.reload({ waitUntil: 'domcontentloaded' });
+await new Promise(r => setTimeout(r, 25000));
+console.log('STATUS:', await p.$eval('#status', e => e.textContent));
+console.log('CANVAS:', await p.$$eval('#pages canvas', els => els.length));
+await b.close();

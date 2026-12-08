@@ -90,7 +90,11 @@ button.add.small { width: auto; padding: 4px 10px; font-size: 13px; }
 #status[data-kind="error"] { color: #b42318; }
 #status[data-kind="ok"] { color: #0f7a4a; }
 
+/* The pages are laid out in page coordinates, not in the editor's reading direction: an RTL editor would otherwise
+   anchor every page to its right edge and push the scaled page out of the panel. The CV inside the canvas keeps its
+   own direction. */
 .pages {
+  direction: ltr;
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
@@ -106,6 +110,7 @@ button.add.small { width: auto; padding: 4px 10px; font-size: 13px; }
    preview does not size the canvas, it only gives the pages their paper and their spacing. */
 .pages .typst-page {
   position: relative;
+  margin-inline: auto;
   margin-bottom: 14px;
   border-radius: 6px;
   overflow: hidden;
