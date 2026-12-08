@@ -9,7 +9,9 @@ PROPS=keystore/signing.properties
 [ -f "$KS" ] || { echo "missing $KS"; exit 1; }
 [ -f "$IN" ] || { echo "missing $IN"; exit 1; }
 PASS=$(sed -n 's/^storePassword=//p' "$PROPS")
-APK=$HOME/android-sdk/build-tools/33.0.2/apksigner
+# apksigner comes from whichever build-tools this box actually has (the sandbox rebuild installs 33.0.1).
+APK="${APKSIGNER:-$(ls -d "${ANDROID_HOME:-$HOME/sdk}"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)}"
+[ -x "$APK" ] || { echo "no apksigner under ${ANDROID_HOME:-$HOME/sdk}/build-tools"; exit 1; }
 "$APK" sign --ks "$KS" --ks-key-alias cvapp --ks-pass "pass:$PASS" --key-pass "pass:$PASS" --min-sdk-version 24 --out "$OUT" "$IN"
 "$APK" verify --print-certs "$OUT" | head -6
 # A signed APK that carries another identity must not leave this script: it would install over nothing and break
