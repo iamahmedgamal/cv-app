@@ -1,0 +1,14 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Every document lives under the signed-in user's own uid. This is the line that stops one account from reading or
+    // writing another account's CVs: the request must be authenticated AND its uid must equal the path's uid.
+    match /users/{uid}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+    // Nothing outside a user's own tree is reachable at all.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
