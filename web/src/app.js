@@ -7,6 +7,7 @@ import { loadDoc, saveDoc, blankDoc, currentCv, SECTION_KINDS, uid } from './doc
 import { resolve } from './resolve.generated.js';
 import { preview, pdf, warmUp } from './engine.js';
 import { watchAuth, signIn, signOutNow, loadRemote, saveRemote, finishRedirect, OWNER_EMAIL } from './firebase.js';
+import { mergeOnSignIn } from './shape.js';
 
 const TEMPLATES = Object.entries(tokensJson.templates.items).map(([id, t]) => ({ id, colour: t.colour || '#141414', family: t.family }));
 const PRESETS = ['international', 'experienced', 'fresh-graduate', 'service-worker', 'no-personal-data', 'custom'];
@@ -144,8 +145,11 @@ async function initAuth() {
     try {
       const remote = await loadRemote(u.uid);
       if (remote && remote.cvs && remote.cvs.length) {
-        // The account is the source of truth when it already holds a CV: a new device signs in and gets its work back.
-        adoptRemote(remote);
+        // Signing in merges rather than replaces: a CV written here while signed out must not vanish because the account
+        // already held one, and an older copy on the account must not overwrite a newer edit made on this device.
+        adoptRemote(mergeOnSignIn(doc, remote));
+        await saveRemote(u.uid, doc);
+        saveDoc(doc);
         syncState = 'synced';
       } else {
         await saveRemote(u.uid, doc);
