@@ -66,9 +66,32 @@ function photoBytes(resolved) {
   return bytes;
 }
 
+// Photo size is a property of the look, not one number for every look: contracts/tokens.json gives each template its own
+// sizeMm (this map mirrors it, and engine.mjs keeps the same table), and a photo never adds a page. So the document is
+// laid out without the photo first, then the photo is tried at the look's own size and shrunk until it costs no page,
+// exactly as the app's engine does. Printing every look at a flat 22 mm was why the same CV came out at two sizes.
+const PHOTO_DEFAULT_MM = 22;
+const PHOTO_MM = {
+  'clean-1': 22, 'sidebar-1': 26, 'band-1': 24, 'timeline-1': 20, 'minimal-1': 18, 'executive-1': 24,
+  'creative-1': 24, 'compact-1': 18, 'classic-1': 20, 'institutional-1': 20, 'organised-1': 20,
+  'bandcolour-1': 24, 'sidebarcolour-1': 26, 'boldheaders-1': 20, 'twotone-1': 22, 'magazine-1': 22,
+  'cards-1': 20, 'tabular-1': 20, 'marker-1': 20, 'framed-1': 22,
+};
+const photoDefaultMm = tpl => PHOTO_MM[tpl] ?? PHOTO_DEFAULT_MM;
+
+// The sizes to try, largest first: the look's own size, then three millimetres down twice, then the 14 mm floor.
+function photoSizes(resolved, photo) {
+  if (!photo) return [];
+  const def = (resolved.style && resolved.style.photoSizeMm) || photoDefaultMm(resolved.templateId);
+  const shape = (resolved.style && resolved.style.photoShape) || 'default';
+  return [def, def - 3, def - 6, 14]
+    .filter((s, i, a) => s >= 14 && a.indexOf(s) === i)
+    .map(sizeMm => ({ bytes: photo, sizeMm, shape }));
+}
+
 async function compile(compiler, data, level, foot, format, photo) {
   try {
-    if (photo) compiler.mapShadow('/photo.img', photo);
+    if (photo) compiler.mapShadow('/photo.img', photo.bytes);
     else compiler.unmapShadow('/photo.img');
   } catch {
     /* nothing mounted to unmount */
@@ -76,7 +99,10 @@ async function compile(compiler, data, level, foot, format, photo) {
   const out = await compiler.compile({
     mainFilePath: '/template.typ',
     root: '/',
-    inputs: { data, level: String(level), foot: String(foot), photo: photo ? '1' : '0' },
+    inputs: {
+      data, level: String(level), foot: String(foot), photo: photo ? '1' : '0',
+      psize: String(photo ? photo.sizeMm : PHOTO_DEFAULT_MM), pshape: photo ? photo.shape : 'default',
+    },
     format,
     diagnostics: 'unix',
   });
@@ -104,12 +130,12 @@ export async function preview(resolved, container, { target = 1 } = {}) {
   const { compiler, renderer } = await warmUp();
   const data = JSON.stringify(resolved);
   const photo = photoBytes(resolved);
-  const countAt = async (level) => {
+  const countAt = async (level, p = null) => {
     const probe = document.createElement('div');
     probe.style.cssText = 'position:absolute;left:-9999px;top:0;width:600px;visibility:hidden';
     document.body.append(probe);
     try {
-      return await draw(renderer, probe, await compile(compiler, data, level, 0, FORMAT_VECTOR, photo));
+      return await draw(renderer, probe, await compile(compiler, data, level, 0, FORMAT_VECTOR, p));
     } finally {
       probe.remove();
     }
@@ -128,18 +154,30 @@ export async function preview(resolved, container, { target = 1 } = {}) {
     if (!pick.reached) pick = { level: best, reached: false };
   }
 
-  let pages = await draw(renderer, container, await compile(compiler, data, pick.level, 0, FORMAT_VECTOR, photo));
-  if (pages > 1) pages = await draw(renderer, container, await compile(compiler, data, pick.level, 1, FORMAT_VECTOR, photo));
-  return { pages, level: pick.level, reached: pick.reached, natural, target };
+  // the fit level was chosen on the text alone; the photo then takes the largest size that keeps that page count
+  const bare = pick.level === 0 ? natural : await countAt(pick.level);
+  let chosen = null;
+  for (const p of photoSizes(resolved, photo)) {
+    if ((await countAt(pick.level, p)) <= bare) { chosen = p; break; }
+  }
+  let pages = await draw(renderer, container, await compile(compiler, data, pick.level, 0, FORMAT_VECTOR, chosen));
+  if (pages > 1) pages = await draw(renderer, container, await compile(compiler, data, pick.level, 1, FORMAT_VECTOR, chosen));
+  return { pages, level: pick.level, reached: pick.reached, natural, target, photoSizeMm: chosen ? chosen.sizeMm : null };
 }
 
 export async function pdf(resolved, { level = 0 } = {}) {
   const { compiler } = await warmUp();
   const data = JSON.stringify(resolved);
   const photo = photoBytes(resolved);
-  let bytes = await compile(compiler, data, level, 0, FORMAT_PDF, photo);
-  const text = new TextDecoder('latin1').decode(bytes);
-  const pages = (text.match(/\/Type\s*\/Page[^s]/g) || []).length;
-  if (pages > 1) bytes = await compile(compiler, data, level, 1, FORMAT_PDF, photo);
+  const pageCount = (b) => (new TextDecoder('latin1').decode(b).match(/\/Type\s*\/Page[^s]/g) || []).length;
+  let bytes = await compile(compiler, data, level, 0, FORMAT_PDF, null);
+  const bare = pageCount(bytes);
+  let chosen = null;
+  for (const p of photoSizes(resolved, photo)) {
+    const candidate = await compile(compiler, data, level, 0, FORMAT_PDF, p);
+    if (pageCount(candidate) <= bare) { chosen = p; bytes = candidate; break; }
+  }
+  const pages = pageCount(bytes);
+  if (pages > 1) bytes = await compile(compiler, data, level, 1, FORMAT_PDF, chosen);
   return bytes;
 }
