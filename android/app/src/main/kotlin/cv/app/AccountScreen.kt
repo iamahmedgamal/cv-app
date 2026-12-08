@@ -19,7 +19,7 @@ import cv.core.AccountState
  * the client. The harness shoots it with a fake controller so the states are proven before the provider exists.
  */
 @Composable
-fun AccountScreen(controller: AccountController, back: () -> Unit) {
+fun AccountScreen(vm: AppViewModel, controller: AccountController, back: () -> Unit) {
     val env = LocalEnv.current
     // The controller is the source of truth. This only re-reads it after an action, so the screen never invents a state
     // it was not told, and Unknown stays on screen while the app is still asking.
@@ -48,7 +48,15 @@ fun AccountScreen(controller: AccountController, back: () -> Unit) {
                             s.account.email?.let { Muted(it) }
                         }
                     }
-                    item { Muted(env.t("ui.account.syncNote")) }
+                    // A claimed collection may be uploaded; until the person says yes here, nothing leaves the phone.
+                    val uid = s.account.id
+                    val claimed = vm.maySync(uid)
+                    item { Muted(env.t(if (claimed) "ui.account.syncOn" else "ui.account.syncNote")) }
+                    if (!claimed) {
+                        item {
+                            PrimaryButton(env.t("ui.account.syncEnable"), { vm.enableSync(uid) }, Modifier.fillMaxWidth())
+                        }
+                    }
                     item {
                         SecondaryButton(env.t("ui.account.signOut"), { controller.signOut(); state = controller.state() }, Modifier.fillMaxWidth())
                     }

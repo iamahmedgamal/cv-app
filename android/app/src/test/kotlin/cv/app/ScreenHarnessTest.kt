@@ -394,7 +394,7 @@ class ScreenHarnessTest {
         // The account screen is not in the screens list either: it has no provider yet, so the app cannot reach it, and
         // it is shot with a fake controller so its states are proven before the client exists.
         if ("account" in only) {
-                current = { AccountScreen(ShownAccount(accountState), {}) }
+                current = { AccountScreen(vm, ShownAccount(accountState), {}) }
                 rule.waitForIdle()
                 val va = rule.activity.window.decorView
                 val ba = Bitmap.createBitmap(va.width, va.height, Bitmap.Config.ARGB_8888)

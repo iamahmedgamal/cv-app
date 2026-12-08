@@ -1,0 +1,35 @@
+// No network: proves the mapping the web writes is the mapping the app reads (android/core FirestoreShape) and that a
+// deletion becomes a tombstone instead of vanishing.
+import fs from 'node:fs';
+import { readAccount, planSave } from '../src/shape.js';
+
+const doc = JSON.parse(fs.readFileSync(new URL('../../contracts/corpus/cases/01-ar-experienced.json', import.meta.url), 'utf8'));
+const now = 1767225600000;
+
+// first save: everything the document holds goes up
+const first = planSave(doc, new Set(), now);
+const profileWrite = first.writes.find(w => w.kind === 'profile');
+if (!profileWrite || JSON.parse(profileWrite.fields.json).cvs) throw new Error('profile write must carry the profile only');
+const cvWrites = first.writes.filter(w => w.kind === 'cv');
+if (cvWrites.length !== doc.cvs.length) throw new Error(`expected ${doc.cvs.length} cv writes, got ${cvWrites.length}`);
+
+// read it back the way the app does
+const read = readAccount(profileWrite.fields, cvWrites.map(w => [w.id, w.fields]));
+if (!read.document) throw new Error('nothing came back');
+if (read.document.cvs.length !== doc.cvs.length) throw new Error('cv count changed on the way back');
+if (read.document.cvs[0].name !== doc.cvs[0].name) throw new Error('a CV name changed on the way back');
+if (JSON.stringify(read.document.profile) !== JSON.stringify(doc.profile)) throw new Error('the profile changed on the way back');
+
+// a CV deleted here becomes a tombstone, and a tombstoned CV does not come back as a CV
+const shrunk = { ...doc, cvs: doc.cvs.slice(1) };
+const second = planSave(shrunk, read.seen, now + 1000);
+const tomb = second.writes.find(w => w.kind === 'cv' && w.id === doc.cvs[0].id);
+if (!tomb || tomb.fields.deletedAtMillis !== now + 1000) throw new Error('the deletion did not become a tombstone');
+const afterTombstone = readAccount(profileWrite.fields, [[doc.cvs[0].id, tomb.fields]]);
+if (afterTombstone.document.cvs.length !== 0) throw new Error('a tombstoned CV came back as a CV');
+
+// an empty account is null, not an empty document: a new device must not overwrite what it has with nothing
+const empty = readAccount(null, []);
+if (empty.document !== null) throw new Error('an empty account must read as null');
+
+console.log('shape ok: profile +', doc.cvs.length, 'cv(s) round trip, deletion tombstones, empty account is null');

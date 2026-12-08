@@ -243,5 +243,7 @@
  "ui.account.syncNote": "You are signed in. Your CVs are still on this phone only. Photos are not uploaded.",
  "ui.account.signOut": "Sign out",
  "ui.account.failed": "Sign-in did not work. Try again.",
- "ui.account.retry": "Try again"
+ "ui.account.retry": "Try again",
+ "ui.account.syncEnable": "Save my CVs to my account",
+ "ui.account.syncOn": "Your CVs are synced to your account and stay on this phone too. Photos are not uploaded."
 }

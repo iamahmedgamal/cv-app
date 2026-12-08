@@ -351,6 +351,38 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * guest collection is never relabelled by a session change. When it does not permit the upload this returns false
      * and touches nothing, not the remote and not the screen.
      */
+    /** This device's collection ownership. Metadata only until the person says yes; the sync tick asks it first. */
+    private val ownership = LocalOwnershipStore(app.filesDir)
+
+    /** The app shell sets this to build the signed-in account's remote store. Null means this build has no transport. */
+    var remoteFor: ((String) -> RemoteStore)? = null
+
+    /** True when this device's CVs belong to [uid] and may be uploaded to it. */
+    fun maySync(uid: String?): Boolean = ownership.read().permitsUpload(uid)
+
+    /** The person's yes: from here on this device's collection belongs to [uid] and may be uploaded to it. */
+    fun enableSync(uid: String) {
+        ownership.claim(uid, explicitConsent = true)
+        syncInBackground(uid)
+    }
+
+    /** One sync tick against the account, on a worker thread. Returns false when there is nothing to sync with or no consent. */
+    suspend fun syncNow(uid: String?): Boolean {
+        val factory = remoteFor ?: return false
+        if (uid == null) return false
+        return syncOnce(factory(uid), uid, ownership.read())
+    }
+
+    private var syncScope: kotlinx.coroutines.CoroutineScope? = null
+
+    /** Fire a tick without blocking the caller. The tick itself refuses to upload without a claimed owner. */
+    fun syncInBackground(uid: String?) {
+        if (uid == null || remoteFor == null) return
+        val scope = syncScope ?: kotlinx.coroutines.CoroutineScope(
+            kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).also { syncScope = it }
+        scope.launch { runCatching { syncNow(uid) } }
+    }
+
     suspend fun syncOnce(remote: RemoteStore, authenticatedUid: String?, ownership: SyncOwnership): Boolean {
         if (!ownership.permitsUpload(authenticatedUid)) return false
         // What the person typed lives in memory until the autosave debounce fires. A merge that read the store first

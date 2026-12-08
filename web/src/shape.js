@@ -1,0 +1,56 @@
+// The Firestore shape, kept pure so it can be tested without a network: the phone reads users/{uid}/meta/profile for the
+// profile and one document per CV at users/{uid}/cvs/{cvId}, each carrying the object as a JSON string. This module turns
+// a document into those fields and back, and decides which CV paths need a tombstone.
+
+export function profileFields(profile, changedAtMillis) {
+  if (!profile) return null;
+  return { json: JSON.stringify(profile), changedAtMillis };
+}
+
+export function cvFields(cv, updatedAtMillis) {
+  return { json: JSON.stringify(cv), updatedAtMillis: cv.updatedAtMillis ?? updatedAtMillis };
+}
+
+export function tombstoneFields(deletedAtMillis) {
+  return { deletedAtMillis };
+}
+
+// Reads what the account holds. Tombstoned CVs are recorded as seen so a later save does not mistake them for new work,
+// and a document that will not decode is skipped rather than thrown: one bad document must not stop a sync.
+export function readAccount(profileFieldsIn, cvDocs) {
+  const seen = new Set();
+  const cvs = [];
+  for (const [id, fields] of cvDocs) {
+    seen.add(id);
+    if (!fields || fields.deletedAtMillis != null) continue;
+    if (typeof fields.json !== 'string') continue;
+    try {
+      const cv = JSON.parse(fields.json);
+      if (cv && cv.id === id) cvs.push(cv);
+    } catch {
+      /* skipped on purpose */
+    }
+  }
+  let profile = null;
+  if (profileFieldsIn && typeof profileFieldsIn.json === 'string') {
+    try { profile = JSON.parse(profileFieldsIn.json); } catch { profile = null; }
+  }
+  if (!profile && cvs.length === 0) return { document: null, seen };
+  return { document: { profile, cvs }, seen };
+}
+
+// What to write: the profile document, one document per CV, and a tombstone for every CV the account had and this
+// document no longer has (a deletion made here). Returns the writes so the caller only performs them.
+export function planSave(document, previouslySeen, now) {
+  const writes = [];
+  const keep = new Set();
+  if (document.profile) writes.push({ kind: 'profile', fields: profileFields(document.profile, now) });
+  for (const cv of document.cvs || []) {
+    keep.add(cv.id);
+    writes.push({ kind: 'cv', id: cv.id, fields: cvFields(cv, now) });
+  }
+  for (const id of previouslySeen || []) {
+    if (!keep.has(id)) writes.push({ kind: 'cv', id, fields: tombstoneFields(now) });
+  }
+  return { writes, keep };
+}

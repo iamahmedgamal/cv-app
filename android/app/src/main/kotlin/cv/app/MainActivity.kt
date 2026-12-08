@@ -3,6 +3,7 @@ package cv.app
 import android.os.Bundle
 import androidx.activity.result.contract.ActivityResultContracts
 import cv.core.AccountController
+import cv.core.AccountState
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -37,7 +38,16 @@ class MainActivity : ComponentActivity() {
         // leaves the device until a transport has a call site, and FirestoreTransport has none.
         val controller = GoogleAccountController(this) { intent -> accountResult.launch(intent) }
         accounts = controller
+        // The transport has a call site now: sign-in alone changes nothing, a claimed collection plus a tick is what
+        // moves a CV. The tick asks the ownership store first, so an unclaimed device never uploads.
+        vm.remoteFor = { uid ->
+            cv.core.DocumentRemoteStore(uid, FirestoreTransport(com.google.firebase.firestore.FirebaseFirestore.getInstance()))
+        }
         vm.observeSessions(controller)
+        controller.observe { state ->
+            val uid = (state as? AccountState.SignedIn)?.account?.id
+            if (uid != null && vm.maySync(uid)) vm.syncInBackground(uid)
+        }
         val accountController: AccountController = controller
         val fonts = AppFonts(this)
         setContent {
@@ -55,7 +65,7 @@ fun Root(vm: AppViewModel, accounts: AccountController) {
     fun back() { if (stack.size > 1) stack = stack.dropLast(1) }
     BackHandler(stack.size > 1) { back() }
     when (val s = stack.last()) {
-        Screen.Account -> AccountScreen(accounts, ::back)
+        Screen.Account -> AccountScreen(vm, accounts, ::back)
         Screen.Home -> HomeScreen(vm, ::go)
         Screen.Profile -> ProfileHub(vm, ::go, ::back)
         Screen.ProfilePersonal -> PersonalEditor(vm, ::back)
