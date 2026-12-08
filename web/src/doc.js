@@ -59,6 +59,7 @@ export function normalizeDoc(doc) {
     cv.style.dateFormat = cv.style.dateFormat || 'MMM YYYY';
     cv.style.digits = cv.style.digits || 'latin';
     if (typeof cv.style.fontSizeScale !== 'number') cv.style.fontSizeScale = 1;
+    if (typeof cv.style.fitTarget !== 'number') cv.style.fitTarget = 1;
     cv.fields = cv.fields || {};
     cv.preset = cv.preset || 'international';
     cv.locale = cv.locale || 'en';

@@ -6,7 +6,6 @@
 // document and the same template, so the page breaks they saw are the page breaks they get.
 import { createTypstCompiler } from '@myriaddreamin/typst.ts/compiler';
 import { createTypstRenderer, loadFonts } from '@myriaddreamin/typst.ts';
-import compilerWasmUrl from '@myriaddreamin/typst-ts-web-compiler/pkg/typst_ts_web_compiler_bg.wasm?url';
 import rendererWasmUrl from '@myriaddreamin/typst-ts-renderer/pkg/typst_ts_renderer_bg.wasm?url';
 
 const FONT_FILES = [
@@ -18,6 +17,17 @@ const FONT_FILES = [
 ];
 
 const base = import.meta.env.BASE_URL;
+
+// The compiler wasm ships gzipped: 27 MiB raw is over the host's per-file limit, 11 MiB gzipped is not. If the host
+// already served it with Content-Encoding: gzip the browser has decompressed it, so the header decides.
+async function loadCompilerModule() {
+  const res = await fetch(`${base}typst-compiler.wasm.gz`);
+  if (!res.ok) throw new Error(`compiler wasm ${res.status}`);
+  const encoded = (res.headers.get('content-encoding') || '').toLowerCase().includes('gzip');
+  if (encoded) return new Uint8Array(await res.arrayBuffer());
+  const stream = res.body.pipeThrough(new DecompressionStream('gzip'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
 const fontUrls = FONT_FILES.map(f => `${base}fonts/${f}`);
 
 const FORMAT_VECTOR = 0;
@@ -31,7 +41,7 @@ function build() {
     if (!res.ok) throw new Error(`template.typ ${res.status}`);
     const source = await res.text();
     const compiler = createTypstCompiler();
-    await compiler.init({ getModule: () => compilerWasmUrl, beforeBuild: [loadFonts(fontUrls)] });
+    await compiler.init({ getModule: () => loadCompilerModule(), beforeBuild: [loadFonts(fontUrls)] });
     compiler.addSource('/template.typ', source);
     const renderer = createTypstRenderer();
     await renderer.init({ getModule: () => rendererWasmUrl });
@@ -70,15 +80,38 @@ async function layout(compiler, renderer, resolved, level) {
   return { data, vector };
 }
 
-export async function preview(resolved, container, { level = 0 } = {}) {
+// The fit rule is the app's (engine.mjs chooseFit / Kotlin FitParityTest): the natural layout wins when it already
+// fits, otherwise the first tighter level that fits, and when none fits, the tightest level that helped at all.
+export async function preview(resolved, container, { target = 1 } = {}) {
   const { compiler, renderer } = await warmUp();
-  const { data, vector } = await layout(compiler, renderer, resolved, level);
-  let pages = await draw(renderer, container, vector);
-  if (pages > 1) {
-    const withFooter = await compile(compiler, data, level, 1, FORMAT_VECTOR);
-    pages = await draw(renderer, container, withFooter);
+  const data = JSON.stringify(resolved);
+  const countAt = async (level) => {
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:absolute;left:-9999px;top:0;width:600px;visibility:hidden';
+    document.body.append(probe);
+    try {
+      return await draw(renderer, probe, await compile(compiler, data, level, 0, FORMAT_VECTOR));
+    } finally {
+      probe.remove();
+    }
+  };
+
+  const natural = await countAt(0);
+  let pick = { level: 0, reached: natural <= target };
+  if (!pick.reached) {
+    let best = 0;
+    let bestPages = natural;
+    for (let level = 1; level <= 3; level++) {
+      const pages = await countAt(level);
+      if (pages <= target) { pick = { level, reached: true }; break; }
+      if (pages < bestPages) { best = level; bestPages = pages; }
+    }
+    if (!pick.reached) pick = { level: best, reached: false };
   }
-  return { pages };
+
+  let pages = await draw(renderer, container, await compile(compiler, data, pick.level, 0, FORMAT_VECTOR));
+  if (pages > 1) pages = await draw(renderer, container, await compile(compiler, data, pick.level, 1, FORMAT_VECTOR));
+  return { pages, level: pick.level, reached: pick.reached, natural, target };
 }
 
 export async function pdf(resolved, { level = 0 } = {}) {

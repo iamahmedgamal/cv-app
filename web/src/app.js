@@ -47,6 +47,7 @@ const cvId = doc.cvs[0].id;
 let uiLang = (localStorage.getItem('cv-studio.ui') || (currentCv(doc, cvId).locale === 'ar' ? 'ar' : 'en'));
 let lastPdf = null;
 let lastPages = 0;
+let lastLevel = 0;
 let user = null;
 let syncState = 'local';
 let remoteTimer = 0;
@@ -185,6 +186,13 @@ function strRow(label, obj, key, { type = 'text', placeholder = '' } = {}) {
     bindString(h('input', { class: 'field-input', type, placeholder }), obj, key));
 }
 
+function fitRow(label) {
+  const c = cv();
+  const sel = h('select', { class: 'field-input' }, [1, 2, 9].map(n => h('option', { value: String(n), selected: Number(c.style.fitTarget || 1) === n }, n === 9 ? (uiLang === 'ar' ? 'من غير ضغط' : 'no squeezing') : n === 1 ? (uiLang === 'ar' ? 'صفحة واحدة' : 'one page') : (uiLang === 'ar' ? 'صفحتين' : 'two pages'))));
+  sel.addEventListener('change', () => { c.style.fitTarget = Number(sel.value); touch(); schedulePreview(); });
+  return h('label', { class: 'field' }, h('span', { class: 'field-label' }, label), sel);
+}
+
 function selectRow(label, obj, key, options) {
   const sel = h('select', { class: 'field-input' },
     options.map(o => h('option', { value: o.value, selected: (obj[key] ?? '') === o.value }, o.label)));
@@ -317,6 +325,7 @@ function editor() {
         { value: 'de', label: 'Deutsch' }, { value: 'es', label: 'Español' }, { value: 'tr', label: 'Türkçe' }]),
       selectRow(t('digits'), c.style, 'digits', [
         { value: 'latin', label: '0123456789' }, { value: 'arabic-indic', label: '٠١٢٣٤٥٦٧٨٩' }]),
+      fitRow(uiLang === 'ar' ? 'تثبيت عدد الصفحات' : 'Fit to pages'),
       selectRow(t('dateFormat'), c.style, 'dateFormat', [
         { value: 'MMM YYYY', label: 'Jan 2024' }, { value: 'MM/YYYY', label: '01/2024' }, { value: 'YYYY', label: '2024' }]),
       h('label', { class: 'field' }, h('span', { class: 'field-label' }, t('fontScale')),
@@ -336,6 +345,13 @@ function normalizeOrders() {
 let previewTimer = 0;
 let rendering = false;
 let pending = false;
+
+function fitLabel({ pages, level, reached, natural }) {
+  const base = pagesLabel(pages);
+  if (!level) return base;
+  if (reached) return `${base} · ${uiLang === 'ar' ? 'مضغوط لمستوى' : 'fit level'} ${level}`;
+  return `${base} · ${uiLang === 'ar' ? `مش ممكن تنزل تحت ${natural}` : `cannot fit under ${natural}`}`;
+}
 
 function pagesLabel(n) {
   if (uiLang === 'ar') return `${n} ${n === 1 ? 'صفحة' : 'صفحات'}`;
@@ -359,9 +375,10 @@ async function doRender() {
   try {
     const resolved = resolve(doc, cv().id);
     const host = document.getElementById('pages');
-    const { pages } = await preview(resolved, host, { level: 0 });
+    const { pages, level, reached, natural } = await preview(resolved, host, { target: cv().style.fitTarget || 1 });
     lastPages = pages;
-    setStatus(pagesLabel(pages), 'ok');
+    lastLevel = level;
+    setStatus(fitLabel({ pages, level, reached, natural }), reached ? 'ok' : 'warn');
     document.getElementById('download')?.removeAttribute('disabled');
   } catch (err) {
     setStatus(String(err.message || err), 'error');
