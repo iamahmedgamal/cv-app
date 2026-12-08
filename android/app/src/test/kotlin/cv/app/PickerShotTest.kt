@@ -88,7 +88,9 @@ class PickerShotTest {
         // withheld on purpose - its tile stays out until a full sweep and a promoted build - so the expectation is the
         // registry minus that one. Naming it is the point: a look that vanishes from the picker without this set
         // changing fails, and so does one that appears without being removed from it.
-        val withheld = setOf("institutional-1")
+        // institutional-1 used to be absent from the template's table, so the picker withheld it by simply not drawing
+        // it. It has its own look now, so nothing is withheld.
+        val withheld = emptySet<String>()
         kotlin.test.assertEquals(withheld, registry.filterNot { it in drawn }.toSet(), "the picker withholds exactly the looks named here")
         kotlin.test.assertEquals(registry.filterNot { it in withheld }.toSet(), drawn.toSet(), "picker draws every registry look except the withheld ones")
         kotlin.test.assertEquals(registry.count { it !in withheld }, drawn.size, "no duplicates or extras")
