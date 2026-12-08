@@ -73,6 +73,11 @@ tasks.withType<Test>().configureEach {
     // JNI smoke test: load the x86_64 host build of libcvtypst. -PnativeSoDir=<dir holding libcvtypst.so>
     (project.findProperty("nativeSoDir") as String?)?.let { systemProperty("java.library.path", it) }
     (project.findProperty("contractsDir") as String?)?.let { systemProperty("contractsDir", it) }
+    // The screenshot harness refuses to write a frame that does not name the commit that drew it. Those two values have to
+    // reach the test JVM, not the Gradle JVM: -D on the command line stops at Gradle, which is why the harness could never
+    // run here. Pass -PbuildStamp="build=<short sha>" -PbuildDirty=0 on a clean tree.
+    (project.findProperty("buildStamp") as String?)?.let { systemProperty("buildStamp", it) }
+    (project.findProperty("buildDirty") as String?)?.let { systemProperty("buildDirty", it) }
     (project.findProperty("importFixturesDir") as String?)?.let { systemProperty("importFixturesDir", it) }
     (project.findProperty("buildStamp") as String?)?.let { systemProperty("buildStamp", it) }
     (project.findProperty("buildDirty") as String?)?.let { systemProperty("buildDirty", it) }
