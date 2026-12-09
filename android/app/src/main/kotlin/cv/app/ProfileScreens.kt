@@ -1,6 +1,7 @@
 package cv.app
 import android.util.Base64
 import cv.core.PhotoRef
+import cv.core.PhotoShrink
 
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -174,15 +175,16 @@ fun PersonalEditor(vm: AppViewModel, back: () -> Unit) {
     }
 }
 
-/** Decode, scale to at most 512 px on the long side and re-encode JPEG so backups stay small. */
+/** Decode, scale to the shared target size (PhotoShrink: 640 px on the long side) and re-encode JPEG so the document stays small. */
 fun downscale(bytes: ByteArray): ByteArray {
     val bmp = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return bytes
-    val s = 512f / maxOf(bmp.width, bmp.height).coerceAtLeast(1)
-    val out = if (s < 1f) android.graphics.Bitmap.createScaledBitmap(bmp, (bmp.width * s).toInt().coerceAtLeast(1), (bmp.height * s).toInt().coerceAtLeast(1), true) else bmp
+    val (tw, th) = PhotoShrink.target(bmp.width, bmp.height)
+    val out = if (tw != bmp.width || th != bmp.height) android.graphics.Bitmap.createScaledBitmap(bmp, tw, th, true) else bmp
     val bos = java.io.ByteArrayOutputStream()
-    out.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, bos)
+    out.compress(android.graphics.Bitmap.CompressFormat.JPEG, PhotoShrink.QUALITY, bos)
     return bos.toByteArray()
 }
+
 
 @Composable
 fun ProfileList(vm: AppViewModel, key: String, go: (Screen) -> Unit, back: () -> Unit) {
