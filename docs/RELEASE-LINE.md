@@ -31,13 +31,19 @@ Publishing the app later means switching this to In production, and nothing else
 
 ## Signing
 
-The release APK is `app-release-signed.apk`, signed by `scripts/sign-apk.sh` with the identity in
-`release-signer.sha256` (`0f7626f2...`), and `scripts/check-signer.sh` refuses to let anything else out.
-The keystore and its password are in the vault, not here.
+**Corrected 2026-12-09:** this section used to name `scripts/sign-apk.sh`, `release-signer.sha256` and
+`scripts/check-signer.sh`. None of those files exists in this repository, and `android/app/build.gradle.kts` has no
+`signingConfig`, so no Gradle task here produces a signed release APK.
+
+What exists on the build box: two keystores, `android/keystore/local-release.jks` and
+`android/keystore/cv-app-release.jks`. Their passwords are not in the sandbox vault (it holds the Cloudflare token and
+three GitHub tokens only), so a build here can produce an **unsigned** release APK and nothing more. Signing it needs
+the keystore password supplied through the vault, or the signing step done on a machine that has it.
 
 ## Still open on this line
 
-- Firestore security rules for `rafeeq-cv` are not written down in this repo. No real CV should be uploaded
-  until owner-only rules exist.
+- ~~Firestore security rules for `rafeeq-cv` are not written down in this repo.~~ Written, deployed to `rafeeq-cv` and
+  re-read from the server after publishing (`firestore.rules` at `e3701e6`), with 7/7 emulator tests in `rules-tests/`.
+  A deleted account's marker cannot be deleted or nulled and only the wipe may delete documents.
 - Sign-in, sync and the PDF export have not been exercised on a phone in this tree. A release build that
   installs is not the same claim as a sign-in that works.
