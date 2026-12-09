@@ -68,7 +68,10 @@ fun CvEditorScreen(vm: AppViewModel, cvId: String, go: (Screen) -> Unit, back: (
     DisposableEffect(cvId) { onDispose { vm.snapshotNow(cvId) } }
     // At a large system font the actions row squeezes the CV name in the bar until it reads "…name", which looks
     // broken rather than short. Above 1.3 the export action moves into the overflow menu so the title keeps room.
-    val denseBar = LocalDensity.current.fontScale >= 1.3f
+    // A narrow screen crowds the bar the same way a large font does: the actions row took every dp and the CV's own
+    // name was squeezed out of the title entirely at 320dp, so the bar never said which CV was open. Width counts now,
+    // not only font scale.
+    val denseBar = LocalDensity.current.fontScale >= 1.3f || androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 380
     val titleLocaleName = env.vm.strings.locales.firstOrNull { it.code == cv.locale }?.name ?: cv.locale
     Page(cvDisplayTitle(cv.name, titleLocaleName, doc.profile.personal.headline?.get(cv.locale)), back, actions = {
         val canUndo by vm.canUndo.collectAsState(); val canRedo by vm.canRedo.collectAsState()
@@ -81,12 +84,15 @@ fun CvEditorScreen(vm: AppViewModel, cvId: String, go: (Screen) -> Unit, back: (
         // case the harness can draw, "999 pages" fits whole and the badge beside it is what gives up the width. This
         // Ellipsis is not a guard anything today reaches; it is here so a future longer label degrades to "..." rather
         // than to a clipped number, which would read as a wrong one.
-        if (pageCount != null) Text(env.t("ui.prev.pages", pageCount), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // The page count is a fact worth keeping, but not at the price of the title: on a narrow bar it moves into the
+        // overflow menu, where it still reads, instead of pushing the CV's name off the bar.
+        if (pageCount != null && !denseBar) Text(env.t("ui.prev.pages", pageCount), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         SaveBadge(save, Modifier.weight(1f, fill = false), dense = denseBar)
         if (!denseBar) AppIconButton(AppIcons.Doc, env.t("ui.export.title"), { go(Screen.Export(cvId)) })
         Box {
             AppIconButton(AppIcons.MoreVert, env.t("ui.common.more"), { menu = true })
             DropdownMenu(menu, { menu = false }) {
+                if (denseBar && pageCount != null) DropdownMenuItem(text = { Text(env.t("ui.prev.pages", pageCount)) }, onClick = {}, enabled = false)
                 if (denseBar) DropdownMenuItem(text = { Text(env.t("ui.export.title")) }, onClick = { menu = false; go(Screen.Export(cvId)) })
                 DropdownMenuItem(text = { Text(env.t("ui.versions.title")) }, onClick = { menu = false; go(Screen.Versions(cvId)) })
                 DropdownMenuItem(text = { Text(env.t("ui.snapshots.title")) }, onClick = { menu = false; go(Screen.Snapshots(cvId)) })
