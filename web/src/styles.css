@@ -219,6 +219,10 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--ink); }
 }
 .empty-hint strong { color: var(--ink); font-size: 14px; }
 .empty-hint[hidden] { display: none; }
+/* The one action a hint offers reads as a button, not as another line of text. */
+.empty-hint button { align-self: flex-start; margin-top: 8px; padding: 6px 12px; border: 1px solid var(--line);
+  border-radius: 8px; background: #fff; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+.empty-hint button:hover { border-color: var(--ink); }
 
 .tabs { display: none; }
 

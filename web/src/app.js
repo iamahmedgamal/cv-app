@@ -236,9 +236,12 @@ function ltRow(label, obj, key, { multiline = false, showUnd = false } = {}) {
     const el = h(tag, { class: 'field-input', rows: multiline ? 3 : null, dir: lang === 'ar' ? 'rtl' : 'ltr', placeholder: lang === 'ar' ? t('arField') : t('enField') });
     return bindLt(el, obj, key, lang);
   };
+  // The CV's own language leads: an English CV puts the English box first, so the box under the cursor is the one the
+  // page prints. The other language stays beside it, and switching the CV language never loses either text.
+  const order = cv().locale === 'ar' ? ['ar', 'en'] : ['en', 'ar'];
   return h('label', { class: 'field' },
     h('span', { class: 'field-label' }, label),
-    h('div', { class: 'pair' }, make('ar'), make('en')),
+    h('div', { class: 'pair' }, ...order.map(make)),
     showUnd ? null : null);
 }
 
@@ -478,6 +481,36 @@ function setStatus(text, kind = '') {
   if (el) { el.textContent = text; el.dataset.kind = kind; }
 }
 
+// A CV prints in one language. When the fields for that language are empty but the other language holds the text, the
+// page comes out blank with nothing to explain it, so the editor says why and offers the switch in one click.
+const blankResolved = (r) => !(r.header && r.header.name && r.header.name[0] && r.header.name[0].text) && (r.sections || []).length === 0;
+
+function langMismatch() {
+  const c = cv();
+  const other = c.locale === 'ar' ? 'en' : 'ar';
+  const probe = { ...doc, cvs: doc.cvs.map(x => (x.id === c.id ? { ...x, locale: other } : x)) };
+  try { return blankResolved(resolve(probe, c.id)) ? null : other; } catch (err) { return null; }
+}
+
+function paintLangHint(resolved, empty) {
+  const box = document.getElementById('lang-hint');
+  if (!box) return;
+  const other = empty || !blankResolved(resolved) ? null : langMismatch();
+  box.hidden = !other;
+  if (!other) return;
+  const cur = cv().locale;
+  const name = (l) => (l === 'ar' ? 'العربية' : 'English');
+  box.querySelector('strong').textContent = uiLang === 'ar'
+    ? `السيرة دي متظبطة على ${name(cur)} وحقول ${name(cur)} فاضية.`
+    : `This CV prints in ${name(cur)}, and its ${name(cur)} fields are empty.`;
+  box.querySelector('span').textContent = uiLang === 'ar'
+    ? `النص اللي كتبته موجود في حقول ${name(other)}، عشان كده الصفحة بتطلع فاضية.`
+    : `Your text is in the ${name(other)} fields, so the page comes out blank.`;
+  const btn = box.querySelector('button');
+  btn.textContent = uiLang === 'ar' ? `حوّل السيرة لـ${name(other)}` : `Switch this CV to ${name(other)}`;
+  btn.onclick = () => { cv().locale = other; saveDoc(doc); rerender(); schedulePreview(); };
+}
+
 function schedulePreview() {
   clearTimeout(previewTimer);
   setStatus(t('rendering'));
@@ -498,6 +531,7 @@ async function doRender() {
     const empty = cvIsEmpty();
     const hint = document.getElementById('empty-hint');
     if (hint) hint.hidden = !empty;
+    paintLangHint(resolved, empty);
     setStatus(empty ? '' : fitLabel({ pages, level, reached, natural }), empty ? '' : (reached ? 'ok' : 'warn'));
     const btn = document.getElementById('download');
     if (btn) { if (empty) btn.setAttribute('disabled', ''); else btn.removeAttribute('disabled'); }
@@ -560,6 +594,10 @@ function shell() {
           h('span', {}, uiLang === 'ar'
             ? 'لسه مفيش حاجة مكتوبة. ابدأ بالبيانات الشخصية من تبويب «تحرير»، والمعاينة هتتحدّث لوحدها.'
             : 'Nothing written yet. Start with your personal details in the Edit tab; the preview updates by itself.')),
+        h('div', { id: 'lang-hint', class: 'empty-hint', hidden: true },
+          h('strong', {}, ''),
+          h('span', {}, ''),
+          h('button', { class: 'ghost', type: 'button' }, '')),
         h('div', { id: 'pages', class: 'pages', title: t('preview') }))));
   rerender();
 }
