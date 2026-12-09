@@ -17,6 +17,15 @@ object FirestoreShape {
     fun cvPath(uid: String, cvId: String) = "users/$uid/cvs/$cvId"
     fun versionPath(uid: String, cvId: String, versionId: Long) = "users/$uid/cvs/$cvId/versions/$versionId"
 
+    /**
+     * The deletion marker. A profile document carrying nothing but this field means the account was deleted; it holds
+     * no content, and it is written before any other destructive step and never removed.
+     */
+    fun deletionMarker(atMillis: Long): Map<String, Any?> = mapOf("deletedAtMillis" to atMillis)
+
+    /** When the account was deleted, or null if it was not. Checked before a profile is decoded. */
+    fun deletedAt(doc: Map<String, Any?>?): Long? = (doc?.get("deletedAtMillis") as? Number)?.toLong()
+
     fun profileDocument(profile: Profile, changedAtMillis: Long): Map<String, Any?> = mapOf(
         "json" to Codec.json.encodeToString(Profile.serializer(), profile),
         "changedAtMillis" to changedAtMillis,

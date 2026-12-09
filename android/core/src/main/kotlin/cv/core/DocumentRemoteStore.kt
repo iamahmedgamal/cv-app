@@ -8,11 +8,13 @@ interface DocumentTransport {
 }
 
 /** Per-user remote adapter. A tombstone stays at the CV path so an offline old copy cannot resurrect it. */
-class DocumentRemoteStore(private val uid: String, private val transport: DocumentTransport) : RemoteStore {
+class DocumentRemoteStore(private val uid: String, private val transport: DocumentTransport) : RemoteStore, AccountWipe {
     init { require(uid.isNotBlank() && '/' !in uid) }
     private fun id(value: String): String { require(value.isNotBlank() && '/' !in value); return value }
     override fun load(): SyncState {
         val profileData = transport.get(FirestoreShape.profilePath(uid))
+        // A deleted account reads as deleted before anything else is decoded, so no device can act on it.
+        FirestoreShape.deletedAt(profileData)?.let { throw AccountDeletedException(it) }
         val profile = FirestoreShape.profileFrom(profileData)
         // A missing profile is a new account; an existing undecodable profile is NOT an empty account.
         require(profileData == null || profile != null) { "remote profile cannot be decoded" }
@@ -46,4 +48,25 @@ class DocumentRemoteStore(private val uid: String, private val transport: Docume
         FirestoreShape.cvPath(uid, id(cvId)), mapOf("deletedAtMillis" to deletedAtMillis))
     override fun pushVersion(version: CvVersion) = transport.put(
         FirestoreShape.versionPath(uid, id(version.cvId), version.id), FirestoreShape.versionDocument(version))
+
+    // ---- account wipe: physical deletion, not tombstones. A tombstone would keep the account's content alive.
+    override fun markDeleted(atMillis: Long) {
+        transport.put(FirestoreShape.profilePath(uid), FirestoreShape.deletionMarker(atMillis))
+    }
+
+    override fun listCvIds(): List<String> = transport.list("users/$uid/cvs").keys.toList()
+
+    override fun listVersionIds(cvId: String): List<Long> =
+        transport.list("users/$uid/cvs/${id(cvId)}/versions").keys.mapNotNull { it.toLongOrNull() }
+
+    override fun deleteCvDocument(cvId: String) = delete(FirestoreShape.cvPath(uid, id(cvId)))
+
+    override fun deleteVersionDocument(cvId: String, versionId: Long) =
+        delete(FirestoreShape.versionPath(uid, id(cvId), versionId))
+
+    private fun delete(path: String) {
+        val deletable = transport as? DeletionTransport
+            ?: throw UnsupportedOperationException("this transport cannot delete documents")
+        deletable.delete(path)
+    }
 }
