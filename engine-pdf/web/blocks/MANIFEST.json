@@ -1,7 +1,7 @@
 {
   "template": "android/app/src/main/assets/pdf/template.typ",
-  "templateSha256": "44cfd87af537b316dc320356b250cee8ce53924f87ac93d21e3615cf729c8443",
-  "templateHashInBlocks": "44cfd87af537",
+  "templateSha256": "b6ae604db388b316dc320356b250cee8ce53924f87ac93d21e3615cf729c8443",
+  "templateHashInBlocks": "b6ae604db388",
   "generatedBy": "engine-pdf/web/blocks/gen.py, a transcription of cv.core.RenderSnapshot.build",
   "sets": {
     "base": {

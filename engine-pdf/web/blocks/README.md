@@ -18,7 +18,7 @@ cover levels 0 and 3 rather than all four: the level axis is already covered 4-d
 files differs from its base counterpart in exactly one field, so the full grid would be 152 copies of a one-field delta.
 
 `MANIFEST.json` lists every file with its sha256, its inputs and the template sha256 the blocks were built against
-(`44cfd87af537`). `gen.py` wrote all of it.
+(`b6ae604db388`). `gen.py` wrote all of it.
 
 ## Footer, and why every block says false
 
@@ -32,7 +32,7 @@ block is correct for both passes and neither pass needs a different block.
 
 This is what the fork lane caught on 2026-12-05: the first block-reading template took `foot` from `rb.inputs.footer`
 instead of the engine input, so 6 of 6 stress renders (case 06-ar-multi-page) kept the one-page bottom margin and drew
-the footer 11.3pt lower on every page. Fixed in the template at `44cfd87af537`: `foot` now always comes from
+the footer 11.3pt lower on every page. Fixed in the template at `b6ae604db388`: `foot` now always comes from
 `sys.inputs`, and `inputs.footer` is a record of what the document was when it was stored, read by nothing.
 
 ## Accent, and why the base set is #141414 everywhere
