@@ -31,14 +31,17 @@ Publishing the app later means switching this to In production, and nothing else
 
 ## Signing
 
-**Corrected 2026-12-09:** this section used to name `scripts/sign-apk.sh`, `release-signer.sha256` and
-`scripts/check-signer.sh`. None of those files exists in this repository, and `android/app/build.gradle.kts` has no
-`signingConfig`, so no Gradle task here produces a signed release APK.
+The release APK is signed by `android/scripts/sign-apk.sh` with the identity recorded in
+`android/release-signer.sha256` (SHA-256 `0f7626f2...`, SHA-1 `72:d2:13:55...`, `CN=CV App, O=iJimmy, C=EG`), and
+`android/scripts/check-signer.sh` refuses to let any other identity out. Verified 2026-12-09: both
+`android/keystore/local-release.jks` and `android/keystore/cv-app-release.jks` hold that same certificate under the
+alias `cvapp` (both 4278 bytes, dated 2026-12-08 02:13), and the store password is in
+`android/keystore/signing.properties`, which is gitignored.
 
-What exists on the build box: two keystores, `android/keystore/local-release.jks` and
-`android/keystore/cv-app-release.jks`. Their passwords are not in the sandbox vault (it holds the Cloudflare token and
-three GitHub tokens only), so a build here can produce an **unsigned** release APK and nothing more. Signing it needs
-the keystore password supplied through the vault, or the signing step done on a machine that has it.
+`android/app/build.gradle.kts` has no `signingConfig` on purpose: Gradle builds `app-release-unsigned.apk` and the
+script signs it afterwards, so the signing step is visible instead of implicit. A debug build is signed by the debug
+key instead (SHA-1 `1e:8c:02:a4...`, the fingerprint registered in Firebase), which is why a debug APK signs in but is
+not a release artifact.
 
 ## Still open on this line
 
