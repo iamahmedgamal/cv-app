@@ -91,6 +91,11 @@ for (let s = 0; s < counts.sections; s++) {
   await press('remove', label, `(() => { const e = document.querySelectorAll('#editor > section.card')[${s}].querySelector('.entry .entry-head .ghost'); e.scrollIntoView({block:'center'}); e.click(); return true; })()`);
 }
 
+// a control with no text and no accessible name is invisible to a screen reader
+const unnamed = await page.evaluate(() => [...document.querySelectorAll('#app button, #app input, #app select')]
+  .filter(el => !(el.textContent || '').trim() && !el.getAttribute('aria-label') && !el.getAttribute('title') && el.type !== 'text' && el.type !== 'email' && el.type !== 'tel' && el.type !== 'date' && el.type !== 'month' && el.type !== 'range' && el.type !== 'file')
+  .map(el => el.tagName.toLowerCase() + (el.className ? '.' + String(el.className).split(' ')[0] : '')));
+
 await browser.close();
 const dead = results.filter(r => r.pressed !== false && r.hit === true && !r.changed);
-console.log(JSON.stringify({ lang, counts, total: results.length, dead, errors: [...new Set(errors)] }, null, 1));
+console.log(JSON.stringify({ lang, counts, total: results.length, dead, unnamed, errors: [...new Set(errors)] }, null, 1));
