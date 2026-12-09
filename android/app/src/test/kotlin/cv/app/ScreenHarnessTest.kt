@@ -334,6 +334,22 @@ class ScreenHarnessTest {
                 }
                 rule.waitForIdle()
             }
+            // The save badge is live state and composition effects start writes, so a wait at the top of the loop can
+            // pass before the write this frame would catch has begun. Settle it immediately before the draw and require
+            // the settled state twice: the English frame kept its "Saving…" badge through a single clean read.
+            run {
+                val deadline = System.currentTimeMillis() + 10_000
+                while (System.currentTimeMillis() < deadline) {
+                    rule.waitForIdle()
+                    if (vm.saveState.value != SaveState.SAVING) {
+                        Thread.sleep(150)
+                        rule.waitForIdle()
+                        if (vm.saveState.value != SaveState.SAVING) return@run
+                    } else {
+                        Thread.sleep(80)
+                    }
+                }
+            }
             val view = rule.activity.window.decorView
             val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
             view.draw(Canvas(bmp))
