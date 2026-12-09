@@ -24,6 +24,9 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -172,6 +175,7 @@ class ScreenHarnessTest {
         fitDetail: Boolean = false,
         accountState: AccountState = AccountState.SignedOut,
         withConflictVersion: Boolean = false,
+        confirmDeleteFrame: Boolean = false,
     ) {
         val app = RuntimeEnvironment.getApplication()
         Settings.of(app).uiLang = lang
@@ -403,12 +407,25 @@ class ScreenHarnessTest {
                 writeFrame(fa, ba, "$lang$tag/account.png")
                 println("harness: ${fa.absolutePath} ${ba.width}x${ba.height} ${fa.length()} bytes")
                 assertTrue(fa.length() > 1000, "the account frame is empty: a failed run left a file that reads as a frame")
+                if (confirmDeleteFrame) {
+                    // The confirm dialog is the last thing between a tap and a real account being wiped, and it lives in
+                    // its own window: the activity's decorView does not contain it, so it is captured from the dialog
+                    // node itself. Without this frame the one irreversible screen in the app has no picture at all.
+                    rule.onNode(hasText(vm.t("ui.account.delete"))).performClick()
+                    rule.waitForIdle()
+                    val img = rule.onNode(isDialog()).captureToImage().asAndroidBitmap()
+                    val fd = File(outDir, "account-delete.png")
+                    writeFrame(fd, img, "$lang$tag/account-delete.png")
+                    println("harness: ${fd.absolutePath} ${img.width}x${img.height} ${fd.length()} bytes")
+                    assertTrue(fd.length() > 1000, "the delete-confirm frame is empty: the dialog was not captured")
+                }
             }
         // The artifact assertion. A test that can pass while producing nothing turns "not run" into "green", and nobody
         // looks again: it is checked here, after every write, outside the loop that decides what gets written.
         val expected = shoot.map { it.first } + listOfNotNull(
             if ("preview" in only) "preview" else null,
             if ("account" in only) "account" else null,
+            if (confirmDeleteFrame) "account-delete" else null,
             if (capturePlaces) "check-places" else null,
             if (tag == "-showall") "check-showall" else null,
         )
@@ -798,6 +815,17 @@ class ScreenHarnessTest {
     /** The real-width control at the app's own 320dp and the largest font: the label fits, so nothing is clipped. */
     @Test fun editorPageCountAtTheHarnessWidthLargestFont() =
         shootAll("en", tag = "-pages999-w320", fontScale = 2.0f, pages = 999, only = setOf("editor"))
+
+    // The delete-confirm dialog, in both UI languages, on the signed-in account screen it is reached from.
+    @Test fun accountDeleteConfirmArabic() = shootAll(
+        "ar", tag = "-account-del", only = setOf("account"), confirmDeleteFrame = true,
+        accountState = AccountState.SignedIn(Account("u1", "ahmed@example.com", "أحمد جمال")),
+    )
+
+    @Test fun accountDeleteConfirmEnglish() = shootAll(
+        "en", tag = "-account-del", only = setOf("account"), confirmDeleteFrame = true,
+        accountState = AccountState.SignedIn(Account("u1", "ahmed@example.com", "Ahmed Gamal")),
+    )
 
     @Test fun accountScreenSignedOut() = shootAll("ar", tag = "-account", only = setOf("account"))
 
