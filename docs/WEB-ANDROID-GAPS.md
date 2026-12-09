@@ -22,13 +22,16 @@ Read from the code on 2026-12-09: the web editor (`web/src/app.js`) and the Andr
 - Font size scale is a slider in the web settings; Android has the value in the style but no control for it.
 - Nothing else. The web editor is a subset of the Android app apart from that slider.
 
-## Different between the two, and this one matters
+## The photo, fixed on 2026-12-09
 
-- **The photo.** The web shrinks a chosen photo and stores it inside the document as a `data:image/...` URL. Android
-  stores a reference into a photo store on the device (`vm.photos.put(downscale(bytes))`), and nothing in the Kotlin
-  code reads a `data:` URL. So a photo added on the web is not a photo the phone can print, and a photo added on the
-  phone is not one the web can print. This is a sync defect, not a cosmetic one: it shows up as a CV that loses its
-  photo depending on which device you open it on. Found by reading both clients; not yet tested end to end.
+Both clients now write the photo into the document as a `data:image/...;base64` URL, so it travels with the CV through
+sync and prints on either client. The phone still reads the `blob:` reference it used before this change, so photos
+already saved on a device keep printing there.
+
+Left open: a photo saved on a phone before the change is still a `blob:` reference. It prints on that phone but not on
+the web until the photo is picked again. A migration would rewrite old references on first open; it is not written.
+Not tested on a device: there is no emulator in this box (no emulator binary, no system images, no /dev/kvm) and no
+phone, so both directions are reasoned from the code and the shared parser's tests, not observed.
 
 ## The same in both
 
