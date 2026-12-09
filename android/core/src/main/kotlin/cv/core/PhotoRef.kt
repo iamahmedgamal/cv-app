@@ -9,6 +9,15 @@ package cv.core
 object PhotoRef {
     const val DATA_PREFIX = "data:image/"
 
+    /**
+     * The most a photo may take up inside the document. Firestore refuses a document over 1 MiB, so the photo gets half
+     * of that and the CV's text keeps the rest. A photo that comes out larger is a bug in the shrink path, not a photo
+     * to store: the CV would stop syncing and nobody would see why.
+     */
+    const val MAX_PHOTO_CHARS = 512 * 1024
+
+    fun fitsDocument(ref: String?): Boolean = ref == null || ref.length <= MAX_PHOTO_CHARS
+
     fun isPortable(ref: String?): Boolean = ref != null && ref.startsWith(DATA_PREFIX)
 
     /**
