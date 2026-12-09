@@ -11,14 +11,13 @@ const OTHER = 'bob'
 const profile = (uid) => doc(db(uid), 'users', uid, 'meta', 'profile')
 const cv = (uid, id) => doc(db(uid), 'users', uid, 'cvs', id)
 
-let db
 function db(uid) {
   return testEnv.authenticatedContext(uid).firestore()
 }
 
 const testEnv = await initializeTestEnvironment({
   projectId: 'demo-cv',
-  firestore: { rules: RULES, host: '127.0.0.1', port: 8080 },
+  firestore: { rules: RULES, host: '127.0.0.1', port: 8088 },
 })
 
 async function seed(write) {
@@ -80,7 +79,7 @@ test('7. nobody reads another account', async () => {
   await seed(async (f) => {
     await setDoc(doc(f, 'users', UID, 'meta', 'profile'), { json: '{}', changedAtMillis: 1 })
   })
-  await assertFails(getDoc(profile(OTHER)))
+  await assertFails(getDoc(doc(db(OTHER), 'users', UID, 'meta', 'profile')))
 })
 
 test.after(async () => { await testEnv.cleanup() })

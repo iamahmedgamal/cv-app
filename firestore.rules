@@ -49,7 +49,11 @@ service cloud.firestore {
 
     function accountDeleted(uid) {
       let marker = /databases/$(database)/documents/users/$(uid)/meta/profile;
-      return exists(marker) && get(marker).data.deletedAtMillis != null;
+      // keys().hasAny first: reading a field that is not there is an error in rules, and an error denies the write,
+      // which would lock every ordinary profile update.
+      return exists(marker)
+        && get(marker).data.keys().hasAny(['deletedAtMillis'])
+        && get(marker).data.deletedAtMillis != null;
     }
   }
 }
