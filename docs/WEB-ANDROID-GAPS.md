@@ -19,8 +19,11 @@ Read from the code on 2026-12-09: the web editor (`web/src/app.js`) and the Andr
 
 ## In the web app and not in the Android app
 
-- Font size scale is a slider in the web settings; Android has the value in the style but no control for it.
-- Nothing else. The web editor is a subset of the Android app apart from that slider.
+- Nothing. The web editor is a subset of the Android app.
+
+Text size used to be the exception: the web has had a slider over 0.85 to 1.15 in 5% steps, and Android had three
+chips (90%, 100%, 110%). The Android control is now a slider with the same seven stops (`cd6f76d`), so the same CV can
+be sized the same way on both clients.
 
 ## The photo, fixed on 2026-12-09
 
@@ -28,8 +31,9 @@ Both clients now write the photo into the document as a `data:image/...;base64` 
 sync and prints on either client. The phone still reads the `blob:` reference it used before this change, so photos
 already saved on a device keep printing there.
 
-Left open: a photo saved on a phone before the change is still a `blob:` reference. It prints on that phone but not on
-the web until the photo is picked again. A migration would rewrite old references on first open; it is not written.
+A photo saved on a phone before the change is a `blob:` reference. The migration that rewrites those on first open is
+written and runs once at startup (`core/src/main/kotlin/cv/core/PhotoMigration.kt`, called from `AppViewModel.migratePhoto`;
+`78c01cf` and `7d4de78`), and it never removes anything: a reference whose bytes cannot be read is left exactly as it is.
 Not tested on a device: there is no emulator in this box (no emulator binary, no system images, no /dev/kvm) and no
 phone, so both directions are reasoned from the code and the shared parser's tests, not observed.
 
