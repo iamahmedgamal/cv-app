@@ -24,9 +24,6 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.isDialog
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -413,7 +410,21 @@ class ScreenHarnessTest {
                     // node itself. Without this frame the one irreversible screen in the app has no picture at all.
                     rule.onNode(hasText(vm.t("ui.account.delete"))).performClick()
                     rule.waitForIdle()
-                    val img = rule.onNode(isDialog()).captureToImage().asAndroidBitmap()
+                    // captureToImage cannot be used here: it forces a redraw through the hardware pipeline, which
+                    // Robolectric never completes, and the wait times out. The dialog is its own window, so its
+                    // decorView is drawn directly instead - the same draw the activity frame uses, one window over.
+                    val dlgWin = org.robolectric.shadows.ShadowDialog.getLatestDialog()?.window
+                        ?: throw IllegalStateException("the delete dialog never opened: a frame here would be a picture of the screen behind it")
+                    val dv = dlgWin.decorView
+                    if (dv.width == 0 || dv.height == 0) {
+                        dv.measure(
+                            android.view.View.MeasureSpec.makeMeasureSpec(va.width, android.view.View.MeasureSpec.EXACTLY),
+                            android.view.View.MeasureSpec.makeMeasureSpec(va.height, android.view.View.MeasureSpec.EXACTLY),
+                        )
+                        dv.layout(0, 0, dv.measuredWidth, dv.measuredHeight)
+                    }
+                    val img = Bitmap.createBitmap(dv.width.coerceAtLeast(1), dv.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+                    dv.draw(Canvas(img))
                     val fd = File(outDir, "account-delete.png")
                     writeFrame(fd, img, "$lang$tag/account-delete.png")
                     println("harness: ${fd.absolutePath} ${img.width}x${img.height} ${fd.length()} bytes")
