@@ -130,21 +130,19 @@ fun DangerButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifie
         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = LocalEnv.current.colors.surface)) { Text(text) }
 }
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-@OptIn(ExperimentalLayoutApi::class)
 fun ChipRow(options: List<Pair<String, String>>, selected: String?, onSelect: (String) -> Unit) {
     val tk = LocalEnv.current.tokens
     // Chips wrap; they do not scroll. A horizontally scrolling row cut the last chip mid-word at 320dp on every
     // control with more than three options - the preset, the CV language, the date format, the digits - and an
     // option half out of frame reads as a control whose range nobody can see. Wrapping shows every option at any width.
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(tk.space("s2").dp),
-        verticalArrangement = Arrangement.spacedBy(tk.space("s2").dp),
-    ) {
+    // FlowRow in this Compose version has no vertical arrangement, so the gap between wrapped lines is carried by
+    // each chip's own bottom padding: without it two wrapped rows sit flush against each other.
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(tk.space("s2").dp)) {
         for ((value, label) in options) FilterChip(
             selected = value == selected, onClick = { onSelect(value) }, label = { Text(label) },
-            modifier = Modifier.defaultMinSize(minHeight = tk.touchMinDp.dp),
+            modifier = Modifier.defaultMinSize(minHeight = tk.touchMinDp.dp).padding(bottom = tk.space("s2").dp),
         )
     }
 }
