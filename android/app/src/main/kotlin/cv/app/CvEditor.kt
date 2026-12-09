@@ -72,8 +72,13 @@ fun CvEditorScreen(vm: AppViewModel, cvId: String, go: (Screen) -> Unit, back: (
     // name was squeezed out of the title entirely at 320dp, so the bar never said which CV was open. Width counts now,
     // not only font scale.
     val denseBar = LocalDensity.current.fontScale >= 1.3f || androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 400
-    val titleLocaleName = env.vm.strings.locales.firstOrNull { it.code == cv.locale }?.name ?: cv.locale
-    Page(cvDisplayTitle(cv.name, titleLocaleName, doc.profile.personal.headline?.get(cv.locale)), back, actions = {
+    // The bar carries the document's own name and nothing else, on one line. It used to compose the name with the CV's
+    // headline, which put a role ("مدير حسابات") above the name in the bar and wrapped it onto a second line that was
+    // clipped by the top edge. The headline is a fact about the CV, not its title: it lives at the top of the page tab.
+    val barTitle = cv.name.takeIf { it.isNotBlank() }
+        ?: doc.profile.personal.headline?.get(cv.locale)?.takeIf { it.isNotBlank() }
+        ?: ""
+    Page(barTitle, back, actions = {
         val canUndo by vm.canUndo.collectAsState(); val canRedo by vm.canRedo.collectAsState()
         AppIconButton(AppIcons.Undo, env.t("ui.editor.undo"), { if (canUndo) vm.undoEdit() }, enabled = canUndo)
         AppIconButton(AppIcons.Redo, env.t("ui.editor.redo"), { if (canRedo) vm.redoEdit() }, enabled = canRedo)
@@ -260,6 +265,11 @@ private fun ContentTab(vm: AppViewModel, cv: CvView, doc: CvDocument) {
     val sorted = cv.sections.sortedBy { it.order }
     var expanded by remember { mutableStateOf<String?>(null) }
     ListPage(androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+        // The CV's headline, where it belongs: on the page, under the document's name in the bar. It is the role the CV
+        // is written for, not the name of the document.
+        doc.profile.personal.headline?.get(cv.locale)?.takeIf { it.isNotBlank() }?.let { headline ->
+            item { Muted(headline) }
+        }
         // personal details
         item {
             SectionCard {
