@@ -24,6 +24,8 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -282,11 +284,17 @@ class ScreenHarnessTest {
             }
             if (scrollToKey != null) {
                 val label = vm.t(scrollToKey)
-                val hits = rule.onAllNodes(hasText(label))
-                if (hits.fetchSemanticsNodes().isEmpty()) {
-                    throw AssertionError("no \"$label\" on the ${name} screen: the frame would not show the control it is named for")
+                // The design tab is a lazy list: the row is not composed until the list is scrolled to it, so the
+                // scroll has to happen through the scrollable node rather than by finding the text first.
+                val scrollables = rule.onAllNodes(hasScrollToNodeAction())
+                val count = scrollables.fetchSemanticsNodes().size
+                var reached = false
+                for (i in 0 until count) {
+                    if (runCatching { scrollables[i].performScrollToNode(hasText(label)) }.isSuccess) { reached = true; break }
                 }
-                hits[0].performScrollTo()
+                if (!reached) {
+                    throw AssertionError("could not scroll to \"$label\" on the ${name} screen: the frame would not show the control it is named for")
+                }
                 rule.waitForIdle()
             }
             // Check mode runs its checks on Dispatchers.Default behind a 500ms delay, and waitForIdle does not see that
@@ -862,11 +870,11 @@ class ScreenHarnessTest {
 
     // The text-size control, which is the one design control the two clients did not offer the same way.
     @Test fun fontSizeStopsArabic() = shootAll(
-        "ar", tag = "-fontsize", only = setOf("editor"), openTabKey = "ui.cv.tabDesign", scrollToKey = "ui.cv.fontSize",
+        "ar", tag = "-fontsize", only = setOf("editor"), openTabKey = "ui.mode.design", scrollToKey = "ui.cv.fontSize",
     )
 
     @Test fun fontSizeStopsEnglish() = shootAll(
-        "en", tag = "-fontsize", only = setOf("editor"), openTabKey = "ui.cv.tabDesign", scrollToKey = "ui.cv.fontSize",
+        "en", tag = "-fontsize", only = setOf("editor"), openTabKey = "ui.mode.design", scrollToKey = "ui.cv.fontSize",
     )
 
     @Test fun accountScreenSignedOut() = shootAll("ar", tag = "-account", only = setOf("account"))
