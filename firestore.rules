@@ -2,17 +2,40 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Every document lives under the signed-in user's own uid, and a deleted account can no longer be written to.
+    // Everything lives under the signed-in user's own uid.
     //
-    // The deletion marker is the profile document reduced to {deletedAtMillis}. Once it exists:
-    //   - reads still work, so the device can see that the account is gone and sign itself out;
-    //   - creates and updates are refused, so a device holding an older token cannot push a CV back;
-    //   - deletes are still allowed, because the wipe itself has to remove what is left behind the marker.
-    // A blanket "no writes when marked" would freeze the wipe half finished, which is the state we refuse.
-    match /users/{uid}/{document=**} {
+    // The deletion marker is the profile document reduced to {deletedAtMillis: <int>}. Once it exists the account is
+    // deleted, and the rules have to hold three things at once:
+    //   1. the marker cannot be removed or nulled, or the whole protection falls to one request;
+    //   2. nothing new can be written, so a device with an older token cannot push a CV back;
+    //   3. the wipe itself can still delete what is left, and can re-write the same marker when it resumes.
+    //
+    // The marker is never deleted by a client: an account that is gone stays gone.
+
+    match /users/{uid}/meta/profile {
       allow read: if isOwner(uid);
-      allow delete: if isOwner(uid);
+      allow create: if isOwner(uid);
+      allow update: if isOwner(uid) && (
+        !accountDeleted(uid)
+        || (request.resource.data.keys().hasOnly(['deletedAtMillis'])
+            && request.resource.data.deletedAtMillis is int
+            && request.resource.data.deletedAtMillis > 0)
+      );
+      allow delete: if false;
+    }
+
+    // CVs and version snapshots: writable while the account is alive, deletable only once it is deleted, which is
+    // exactly what the wipe needs and nothing else. An ordinary CV deletion is a tombstone write, not a delete.
+    match /users/{uid}/cvs/{cvId} {
+      allow read: if isOwner(uid);
       allow create, update: if isOwner(uid) && !accountDeleted(uid);
+      allow delete: if isOwner(uid) && accountDeleted(uid);
+    }
+
+    match /users/{uid}/cvs/{cvId}/versions/{versionId} {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid) && !accountDeleted(uid);
+      allow delete: if isOwner(uid) && accountDeleted(uid);
     }
 
     // Nothing outside a user's own tree is reachable at all.
