@@ -888,6 +888,11 @@ class ScreenHarnessTest {
         accountState = AccountState.SignedIn(Account("u1", "ahmed@example.com", "Ahmed Gamal")),
     )
 
+    // The top of the page tab, where the CV's headline lives now that the bar carries only the document's name.
+    @Test fun editorTopArabic() = shootAll("ar", tag = "-top", only = setOf("editor"))
+
+    @Test fun editorTopEnglish() = shootAll("en", tag = "-top", only = setOf("editor"))
+
     // The text-size control, which is the one design control the two clients did not offer the same way.
     @Test fun fontSizeStopsArabic() = shootAll(
         "ar", tag = "-fontsize", only = setOf("editor"), openTabKey = "ui.mode.design", scrollToKey = "ui.cv.fontSize",
