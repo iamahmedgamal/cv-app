@@ -40,6 +40,17 @@ export function readAccount(profileFieldsIn, cvDocs) {
   return { document: { profile, cvs }, seen };
 }
 
+// The name the downloaded file gets. A name with no ASCII left in it (an Arabic CV name, say) makes Chrome fall back to a
+// file called "download" with no extension, which a phone then cannot open, so the fallback is a plain name.
+export function pdfFileName(rawName) {
+  const stripped = String(rawName || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+  const ascii = stripped
+    .replace(/[^A-Za-z0-9._ -]+/g, '-')
+    .replace(/[\s-]+/g, '-')
+    .replace(/^[.-]+|[.-]+$/g, '');
+  return ascii || 'cv';
+}
+
 // Signing in must not throw away work made while signed out, and must not let an old local copy overwrite a newer one on
 // the account. Union by id; when both sides have the same CV, the one edited more recently wins.
 export function mergeOnSignIn(local, remote) {

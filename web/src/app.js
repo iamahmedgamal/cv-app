@@ -7,7 +7,7 @@ import { loadDoc, saveDoc, blankDoc, currentCv, SECTION_KINDS, uid } from './doc
 import { resolve } from './resolve.generated.js';
 import { preview, pdf, warmUp } from './engine.js';
 import { watchAuth, signIn, signOutNow, loadRemote, saveRemote, finishRedirect, OWNER_EMAIL } from './firebase.js';
-import { mergeOnSignIn } from './shape.js';
+import { mergeOnSignIn, pdfFileName } from './shape.js';
 
 const TEMPLATES = Object.entries(tokensJson.templates.items).map(([id, t]) => ({ id, colour: t.colour || '#141414', family: t.family }));
 const PRESETS = ['international', 'experienced', 'fresh-graduate', 'service-worker', 'no-personal-data', 'custom'];
@@ -515,7 +515,7 @@ async function download() {
   setStatus(t('rendering'));
   try {
     lastPdf = await pdf(resolve(doc, cv().id), { level: 0 });
-    const name = (cv().name || 'cv').replace(/[^\p{L}\p{N}._-]+/gu, '-');
+    const name = pdfFileName(cv().name);
     const url = URL.createObjectURL(new Blob([lastPdf], { type: 'application/pdf' }));
     const a = h('a', { href: url, download: `${name}.pdf` });
     document.body.append(a); a.click(); a.remove();
