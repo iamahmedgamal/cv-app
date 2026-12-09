@@ -338,16 +338,16 @@ class ScreenHarnessTest {
             // pass before the write this frame would catch has begun. Settle it immediately before the draw and require
             // the settled state twice: the English frame kept its "Saving…" badge through a single clean read.
             run {
+                // The save is debounced 400 ms on the main dispatcher, so the write cannot even start until the test
+                // clock moves: a real sleep leaves the badge on "Saving…" for the whole run, and the frame then prints
+                // a state a phone holds for 400 ms at most. Advance the clock past the debounce, then give the IO
+                // write a moment to land.
                 val deadline = System.currentTimeMillis() + 10_000
                 while (System.currentTimeMillis() < deadline) {
+                    rule.mainClock.advanceTimeBy(500)
                     rule.waitForIdle()
-                    if (vm.saveState.value != SaveState.SAVING) {
-                        Thread.sleep(150)
-                        rule.waitForIdle()
-                        if (vm.saveState.value != SaveState.SAVING) return@run
-                    } else {
-                        Thread.sleep(80)
-                    }
+                    if (vm.saveState.value != SaveState.SAVING) return@run
+                    Thread.sleep(50)
                 }
             }
             val view = rule.activity.window.decorView
