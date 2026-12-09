@@ -20,9 +20,9 @@ import cv.core.AccountState
 /**
  * The account screen, built against the seam: it renders whatever [AccountController] says and does nothing else.
  *
- * Not in the navigation yet, on purpose. With no provider wired, a sign-in button in the app would be a control that
- * does nothing, which is worse than a screen nobody can reach; it joins the navigation in the same commit that brings
- * the client. The harness shoots it with a fake controller so the states are proven before the provider exists.
+ * Reached from the app's own navigation (`Screen.Account` in MainActivity), with the Google controller as the
+ * provider. The screenshot harness and the Robolectric tests drive it with a fake controller, so its states stay
+ * provable without a project or a signed-in device.
  */
 @Composable
 fun AccountScreen(vm: AppViewModel, controller: AccountController, back: () -> Unit) {
@@ -52,6 +52,10 @@ fun AccountScreen(vm: AppViewModel, controller: AccountController, back: () -> U
                 }
 
                 is AccountState.SignedIn -> {
+                    // A failed deletion says so on the page, not only inside the dialog that raised it: the dialog can
+                    // be dismissed, and a wipe that failed after it started is the one thing nobody should have to
+                    // guess about from a screen that looks unchanged.
+                    deleteError?.let { item { Muted(env.t(it)) } }
                     item {
                         SectionCard {
                             RowTitle(s.account.displayName ?: s.account.email ?: env.t("ui.account.title"))
@@ -110,7 +114,10 @@ fun AccountScreen(vm: AppViewModel, controller: AccountController, back: () -> U
                         val ctl = controller as? GoogleAccountController
                         if (ctl == null) { busy = false; confirmDelete = false; state = controller.state(); return@launch }
                         ctl.deleteAccount { err ->
-                            busy = false; confirmDelete = false; deleteError = err
+                            busy = false; deleteError = err
+                            // The dialog closes on success only. On failure it stays open with the reason, and the
+                            // same reason is already on the page behind it for when it is dismissed.
+                            if (err == null) confirmDelete = false
                             state = controller.state()
                         }
                     }
