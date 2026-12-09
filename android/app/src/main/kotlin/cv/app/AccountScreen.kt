@@ -7,7 +7,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.launch
 import cv.core.AccountController
 import cv.core.AccountState
 
@@ -24,6 +30,10 @@ fun AccountScreen(vm: AppViewModel, controller: AccountController, back: () -> U
     // The controller is the source of truth. This only re-reads it after an action, so the screen never invents a state
     // it was not told, and Unknown stays on screen while the app is still asking.
     var state by remember(controller) { mutableStateOf(controller.state()) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var deleteError by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
     DisposableEffect(controller) {
         val unsubscribe = controller.observe { state = it }
         onDispose { unsubscribe() }
@@ -60,6 +70,11 @@ fun AccountScreen(vm: AppViewModel, controller: AccountController, back: () -> U
                     item {
                         SecondaryButton(env.t("ui.account.signOut"), { controller.signOut(); state = controller.state() }, Modifier.fillMaxWidth())
                     }
+                    // Deleting the account lives here and nowhere else: the screen lists what goes before the button,
+                    // and the deletion itself is the wipe, then the device, then the account.
+                    item {
+                        SecondaryButton(env.t("ui.account.delete"), { deleteError = null; confirmDelete = true }, Modifier.fillMaxWidth())
+                    }
                 }
 
                 is AccountState.Failed -> {
@@ -71,4 +86,40 @@ fun AccountScreen(vm: AppViewModel, controller: AccountController, back: () -> U
             }
         }
     }
+    if (confirmDelete) {
+        val inventory = remember { vm.deletionInventory() }
+        AlertDialog(
+            onDismissRequest = { if (!busy) confirmDelete = false },
+            title = { Text(env.t("ui.account.deleteTitle")) },
+            text = {
+                Column {
+                    Text(env.t("ui.account.deleteBody"))
+                    Text(env.t("ui.account.deleteList", "cvs" to inventory.cvTitles.size, "versions" to inventory.versionCount))
+                    if (inventory.cvTitles.isNotEmpty()) Text(inventory.cvTitles.joinToString(" · "))
+                    if (busy) Text(env.t("ui.account.deleting"))
+                    deleteError?.let { Text(env.t(it)) }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !busy, onClick = {
+                    busy = true; deleteError = null
+                    val uid = (state as? AccountState.SignedIn)?.account?.id
+                    if (uid == null) { busy = false; confirmDelete = false } else scope.launch {
+                        val wiped = runCatching { vm.deleteAccount(uid) }
+                        if (wiped.isFailure) { busy = false; deleteError = "ui.account.deleteFailed"; return@launch }
+                        val ctl = controller as? GoogleAccountController
+                        if (ctl == null) { busy = false; confirmDelete = false; state = controller.state(); return@launch }
+                        ctl.deleteAccount { err ->
+                            busy = false; confirmDelete = false; deleteError = err
+                            state = controller.state()
+                        }
+                    }
+                }) { Text(env.t("ui.account.deleteConfirm")) }
+            },
+            dismissButton = {
+                TextButton(enabled = !busy, onClick = { confirmDelete = false }) { Text(env.t("ui.account.cancel")) }
+            },
+        )
+    }
+
 }
