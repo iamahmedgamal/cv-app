@@ -344,10 +344,10 @@ class ScreenHarnessTest {
                 // write a moment to land.
                 val deadline = System.currentTimeMillis() + 10_000
                 while (System.currentTimeMillis() < deadline) {
-                    rule.mainClock.advanceTimeBy(500)
+                    org.robolectric.shadows.ShadowLooper.idleMainLooper(450, java.util.concurrent.TimeUnit.MILLISECONDS)
                     rule.waitForIdle()
                     if (vm.saveState.value != SaveState.SAVING) return@run
-                    Thread.sleep(50)
+                    Thread.sleep(20)
                 }
             }
             val view = rule.activity.window.decorView
