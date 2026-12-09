@@ -25,6 +25,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.Switch
+import androidx.compose.material3.Slider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -389,11 +390,26 @@ private fun DesignTab(vm: AppViewModel, cv: CvView) {
                 vm.edit(id) { Edit.setStyle(it, id, "digits", JsonPrimitive(v)) }
             }
             RowTitle(env.t("ui.cv.fontSize"))
-            // The same seven stops the web slider offers, 0.85 to 1.15 in 5% steps. Three chips here and a slider
-            // there meant the same CV could not be sized the same way on the two clients, and 85% was unreachable
-            // on the phone.
-            ChipRow(listOf(0.85, 0.9, 0.95, 1.0, 1.05, 1.1, 1.15).map { it.toString() to "${(it * 100).toInt()}%" }, (cv.style?.get("fontSizeScale") as? JsonPrimitive)?.content?.toDoubleOrNull()?.toString() ?: "1.0") { v ->
-                vm.edit(id) { Edit.setStyle(it, id, "fontSizeScale", JsonPrimitive(v.toDouble())) }
+            // The same seven stops the web slider offers, 0.85 to 1.15 in 5% steps, as a slider for the same reason
+            // the web uses one: seven chips at 320dp hid three of them behind a scroll, and a size control whose
+            // range you cannot see is a control nobody uses.
+            val sizeNow = (cv.style?.get("fontSizeScale") as? JsonPrimitive)?.content?.toDoubleOrNull() ?: 1.0
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Slider(
+                    value = sizeNow.toFloat(),
+                    onValueChange = { v ->
+                        val snapped = kotlin.math.round(v / 0.05) * 0.05
+                        vm.edit(id) { Edit.setStyle(it, id, "fontSizeScale", JsonPrimitive(snapped)) }
+                    },
+                    valueRange = 0.85f..1.15f,
+                    steps = 5,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    "${kotlin.math.round(sizeNow * 100).toInt()}%",
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(start = env.tokens.space("s2").dp),
+                )
             }
             RowTitle(env.t("ui.cv.photoShape"))
             ChipRow(listOf("round" to env.t("ui.cv.round"), "square" to env.t("ui.cv.square")), styleStr("photoShape") ?: "round") { v -> vm.edit(id) { Edit.setStyle(it, id, "photoShape", JsonPrimitive(v)) } }
