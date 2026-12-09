@@ -110,10 +110,10 @@ fun CvPreview(resolved: ResolvedCv, modifier: Modifier = Modifier) {
                 verticalArrangement = Arrangement.spacedBy(gap(tk.spacingPt("s3"))),
             ) {
                 // header
-                val photoFile = resolved.header.photo?.let { env.vm.photos.file(it) }
+                val photoBytes = resolved.header.photo?.let { env.vm.photos.bytes(it) }
                 Row(horizontalArrangement = Arrangement.spacedBy(gap(tk.spacingPt("s4"))), verticalAlignment = Alignment.CenterVertically) {
-                    if (photoFile != null) {
-                        val bmp = remember(photoFile) { BitmapFactory.decodeFile(photoFile.path)?.asImageBitmap() }
+                    if (photoBytes != null) {
+                        val bmp = remember(photoBytes) { BitmapFactory.decodeByteArray(photoBytes, 0, photoBytes.size)?.asImageBitmap() }
                         if (bmp != null) Image(bmp, env.t("ui.profile.photo"), Modifier.size(gap(22f / 25.4f * 72f)).clip(if (resolved.style["photoShape"]?.toString()?.contains("square") == true) androidx.compose.foundation.shape.RoundedCornerShape(4.dp) else CircleShape), contentScale = ContentScale.Crop)
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(gap(tk.spacingPt("s1")))) {

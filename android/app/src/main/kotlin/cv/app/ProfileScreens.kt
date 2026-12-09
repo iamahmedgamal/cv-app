@@ -1,4 +1,6 @@
 package cv.app
+import android.util.Base64
+import cv.core.PhotoRef
 
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -138,7 +140,12 @@ fun PersonalEditor(vm: AppViewModel, back: () -> Unit) {
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
         if (uri != null) {
             val bytes = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            if (bytes != null && bytes.size < 8_000_000) { val ref = vm.photos.put(downscale(bytes)); vm.edit(null) { Edit.setPersonalString(it, "photo", ref) } }
+            if (bytes != null && bytes.size < 8_000_000) {
+                // The photo goes into the document as a data: URL, which is the shape the web app writes, so a CV keeps
+                // its photo whichever client opens it. Photos saved earlier as blob: references are still read.
+                val ref = PhotoRef.dataUrl("jpeg", Base64.encodeToString(downscale(bytes), Base64.NO_WRAP))
+                vm.edit(null) { Edit.setPersonalString(it, "photo", ref) }
+            }
         }
     }
     Page(env.t("ui.profile.personal"), back, actions = { SaveBadge(save) }) { pad ->

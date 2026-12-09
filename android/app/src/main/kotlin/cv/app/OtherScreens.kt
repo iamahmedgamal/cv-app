@@ -93,7 +93,7 @@ fun ExportScreen(vm: AppViewModel, cvId: String, back: () -> Unit) {
             val r = vm.resolved(cvId)
             // The photo the page shows, when the CV has one: the same bytes the preview decodes. A photo the store cannot
             // read is left out rather than written as a broken part, so the file still opens.
-            val photo = r.header.photo?.let { ref -> vm.photos.file(ref)?.let { f -> runCatching { f.readBytes() }.getOrNull() } }
+            val photo = r.header.photo?.let { ref -> vm.photos.bytes(ref) }
             ctx.contentResolver.openOutputStream(uri)?.use { it.write(Docx.write(r, photo)) }; msg = env.t("ui.export.saved")
         } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (t: Throwable) { msg = env.t("ui.export.failed") }
     }

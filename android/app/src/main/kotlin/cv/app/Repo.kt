@@ -2,7 +2,9 @@ package cv.app
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.util.Base64
 import cv.core.Backup
+import cv.core.PhotoRef
 import cv.core.Codec
 import cv.core.CoverLetter
 import cv.core.CoverLetters
@@ -138,6 +140,17 @@ class CoverLetterStore(dir: File) {
 /** Photos are copied into private storage and referenced from the profile as an opaque `blob:<name>` id. */
 class PhotoStore(private val dir: File) {
     fun file(ref: String): File? = if (ref.startsWith("blob:")) File(dir, ref.removePrefix("blob:") + ".jpg").takeIf { it.exists() } else null
+
+    /**
+     * The photo's bytes, from either shape: a `data:` URL that travels inside the document (the shape the web app writes
+     * and the one this app now writes), or a `blob:` reference into this store. A reference that names no file on this
+     * device returns null rather than a broken picture.
+     */
+    fun bytes(ref: String): ByteArray? {
+        val data = PhotoRef.parseDataUrl(ref)
+        if (data != null) return runCatching { Base64.decode(data.second, Base64.DEFAULT) }.getOrNull()
+        return file(ref)?.let { f -> runCatching { f.readBytes() }.getOrNull() }
+    }
     fun put(bytes: ByteArray): String {
         dir.mkdirs()
         val name = "p" + System.currentTimeMillis()
