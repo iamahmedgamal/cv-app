@@ -1,14 +1,32 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Every document lives under the signed-in user's own uid. This is the line that stops one account from reading or
-    // writing another account's CVs: the request must be authenticated AND its uid must equal the path's uid.
+
+    // Every document lives under the signed-in user's own uid, and a deleted account can no longer be written to.
+    //
+    // The deletion marker is the profile document reduced to {deletedAtMillis}. Once it exists:
+    //   - reads still work, so the device can see that the account is gone and sign itself out;
+    //   - creates and updates are refused, so a device holding an older token cannot push a CV back;
+    //   - deletes are still allowed, because the wipe itself has to remove what is left behind the marker.
+    // A blanket "no writes when marked" would freeze the wipe half finished, which is the state we refuse.
     match /users/{uid}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read: if isOwner(uid);
+      allow delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && !accountDeleted(uid);
     }
+
     // Nothing outside a user's own tree is reachable at all.
     match /{document=**} {
       allow read, write: if false;
+    }
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function accountDeleted(uid) {
+      let marker = /databases/$(database)/documents/users/$(uid)/meta/profile;
+      return exists(marker) && get(marker).data.deletedAtMillis != null;
     }
   }
 }
