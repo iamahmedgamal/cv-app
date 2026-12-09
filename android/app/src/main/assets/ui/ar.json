@@ -271,7 +271,7 @@
   "ui.account.delete": "حذف الحساب",
   "ui.account.deleteTitle": "حذف الحساب نهائيًا؟",
   "ui.account.deleteBody": "هيتحذف نهائيًا: البروفايل بكل بياناته، كل السير الذاتية، الصور، النسخ المحفوظة، ونسخة الجهاز. وبعدها الحساب نفسه. مفيش رجوع بعد كده.",
-  "ui.account.deleteList": "السير: {cvs} · النسخ المحفوظة: {versions}",
+  "ui.account.deleteList": "السير الذاتية: {cvs} · النسخ المحفوظة: {versions}",
   "ui.account.deleteConfirm": "امسح كل حاجة",
   "ui.account.cancel": "إلغاء",
   "ui.account.deleting": "بيحذف…",
