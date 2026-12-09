@@ -174,6 +174,7 @@ class ScreenHarnessTest {
         withConflictVersion: Boolean = false,
         confirmDeleteFrame: Boolean = false,
         scrollToKey: String? = null,
+        openTabKey: String? = null,
     ) {
         val app = RuntimeEnvironment.getApplication()
         Settings.of(app).uiLang = lang
@@ -270,6 +271,15 @@ class ScreenHarnessTest {
             rule.waitForIdle()
             // A control below the fold cannot be in a frame unless the frame scrolls to it, and scrolling by the label
             // the app itself prints keeps the shot tied to what a person would look for.
+            if (openTabKey != null) {
+                val tabLabel = vm.t(openTabKey)
+                val tabs = rule.onAllNodes(hasText(tabLabel))
+                if (tabs.fetchSemanticsNodes().isEmpty()) {
+                    throw AssertionError("no \"$tabLabel\" tab on the ${name} screen: the frame would not show what it is named for")
+                }
+                tabs[0].performClick()
+                rule.waitForIdle()
+            }
             if (scrollToKey != null) {
                 val label = vm.t(scrollToKey)
                 val hits = rule.onAllNodes(hasText(label))
@@ -851,9 +861,13 @@ class ScreenHarnessTest {
     )
 
     // The text-size control, which is the one design control the two clients did not offer the same way.
-    @Test fun fontSizeStopsArabic() = shootAll("ar", tag = "-fontsize", only = setOf("editor"), scrollToKey = "ui.cv.fontSize")
+    @Test fun fontSizeStopsArabic() = shootAll(
+        "ar", tag = "-fontsize", only = setOf("editor"), openTabKey = "ui.cv.tabDesign", scrollToKey = "ui.cv.fontSize",
+    )
 
-    @Test fun fontSizeStopsEnglish() = shootAll("en", tag = "-fontsize", only = setOf("editor"), scrollToKey = "ui.cv.fontSize")
+    @Test fun fontSizeStopsEnglish() = shootAll(
+        "en", tag = "-fontsize", only = setOf("editor"), openTabKey = "ui.cv.tabDesign", scrollToKey = "ui.cv.fontSize",
+    )
 
     @Test fun accountScreenSignedOut() = shootAll("ar", tag = "-account", only = setOf("account"))
 
