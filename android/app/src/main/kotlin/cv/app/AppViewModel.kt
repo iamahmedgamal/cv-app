@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import cv.core.AccountController
@@ -398,6 +399,40 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val scope = syncScope ?: kotlinx.coroutines.CoroutineScope(
             kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).also { syncScope = it }
         scope.launch { runCatching { syncNow(uid) } }
+    }
+
+    /**
+     * What deleting the account will destroy, for the confirm screen. Read from this device's copy: it is what the
+     * person can see, and it is what the wipe will remove on the server as well.
+     */
+    fun deletionInventory(): cv.core.DeletionInventory {
+        val doc = _doc.value
+        val versions = doc.cvs.flatMap { runCatching { store.versions(it.id) }.getOrDefault(emptyList()) }
+        return cv.core.AccountDeletion.inventory(
+            cv.core.SyncState(doc, versions, profileChangedAt = 0L, deletedAt = emptyMap())
+        )
+    }
+
+    /**
+     * Delete the account's data: the marker first, then every document behind it, then everything of this account on
+     * the device. Throws when the network is gone, before anything is destroyed, because a deletion that only half
+     * happened is worse than one that did not start. The auth account itself is the controller's job, after this.
+     */
+    suspend fun deleteAccount(uid: String): cv.core.WipeResult = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val factory = remoteFor ?: error("this build has no remote transport")
+        val wipe = factory(uid) as? cv.core.AccountWipe ?: error("the transport cannot delete")
+        val result = cv.core.AccountDeletion.wipe(wipe, System.currentTimeMillis())
+        // Nothing of this account may stay on the device: one directory holds its CVs, covers, photos and draft.
+        syncScope?.cancel()
+        runCatching { collections.root.deleteRecursively() }
+        runCatching { collections.root.mkdirs() }
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+            _doc.value = Edit.emptyDocument("ar", strings.get(settings.uiLang, "ui.home.firstCvName"))
+            _covers.value = emptyList()
+            _save.value = SaveState.SAVED
+            collections.switchTo(null) { }
+        }
+        result
     }
 
     suspend fun syncOnce(remote: RemoteStore, authenticatedUid: String?, ownership: SyncOwnership): Boolean {
