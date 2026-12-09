@@ -3,6 +3,8 @@ package cv.app
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import android.util.Base64
+import cv.core.PhotoMigration
 import cv.core.Backup
 import cv.core.CoverLetter
 import cv.core.CoverLetters
@@ -201,11 +203,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     init {
         // recover an unsaved draft left by a crash or kill within the autosave debounce
         cv.core.Draft.recover(root, store.load())?.let { _doc.value = it; store.save(it, null) }
+        migratePhoto()
         // A first launch shows a placeholder CV but does not write it: the store stays empty until the person edits
         // something. A saved placeholder is a CV this device claims to own, and every install creates its first CV
         // with the same id ("cv1"), so on a first sync the placeholder would meet the account's own first CV under
         // that id, neither side would look changed, and the account's CV would never appear. An empty store is an
         // empty document - the same rule the sync helper already follows.
+    }
+
+    /**
+     * A photo saved before the document carried its own bytes is rewritten once, in place, as a data: URL. A reference
+     * that cannot be read is left exactly as it is, so the photo keeps printing on this device and nothing is deleted:
+     * every failure here lands on the state we were already in.
+     */
+    private fun migratePhoto() {
+        val ref = _doc.value.profile.personal.photo ?: return
+        if (!PhotoMigration.needsConverting(ref)) return
+        val next = PhotoMigration.portable(ref, { r -> photos.bytes(r) }, { Base64.encodeToString(it, Base64.NO_WRAP) }) ?: return
+        val updated = Edit.setPersonalString(_doc.value, "photo", next)
+        _doc.value = updated
+        store.save(updated, null)
     }
 
     fun t(key: String, vararg args: Any) = strings.get(_uiLang.value, key, *args)
