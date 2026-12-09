@@ -91,6 +91,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="Build the Play artwork from app-name.json.")
     ap.add_argument("--name", help="preview this name instead of app-name.json (writes to store/preview/)")
     ap.add_argument("--name-ar", dest="name_ar", help="preview this Arabic name instead of app-name.json")
+    ap.add_argument("--name-latin", dest="name_latin",
+                    help="preview this Latin spelling for the English artwork instead of app-name.json")
     args = ap.parse_args(argv)
     out = OUT
     if args.name or args.name_ar:
@@ -102,10 +104,13 @@ def main(argv=None):
         names["name"] = args.name
     if args.name_ar:
         names["name_ar"] = args.name_ar
+    if args.name_latin:
+        names["name_latin"] = args.name_latin
     icon = mark(512)
     icon.save(os.path.join(out, "icon-512.png"))
     print("wrote", os.path.relpath(os.path.join(out, "icon-512.png"), ROOT), icon.size)
-    feature(os.path.join(out, "feature-1024x500-en.png"), names["name"], TAGLINE_EN, rtl=False)
+    feature(os.path.join(out, "feature-1024x500-en.png"),
+            names.get("name_latin") or names["name"], TAGLINE_EN, rtl=False)
     feature(os.path.join(out, "feature-1024x500-ar.png"), names["name_ar"], TAGLINE_AR, rtl=True)
 
 

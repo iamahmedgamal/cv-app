@@ -1,5 +1,6 @@
 {
   "name": "Rafeeq CV",
   "name_ar": "رفيق سي في",
-  "note": "Single place the app name lives for anything published before Ahmed picks the final name. The privacy page, the store assets, and anything else that must print a name, is generated from this file."
+  "name_latin": "Rafeeq CV",
+  "note": "Single place the app name lives for anything published before Ahmed picks the final name. `name_ar` is what the Arabic artwork and the Arabic listing print; `name_latin` is the Latin spelling that goes on the English artwork, so a fully Arabic name is never mixed into an English line. The privacy page and the store artwork are both generated from this file."
 }
