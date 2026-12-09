@@ -128,8 +128,32 @@ fun CvEditorScreen(vm: AppViewModel, cvId: String, go: (Screen) -> Unit, back: (
             val previewPane: @Composable () -> Unit = {
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(LocalEnv.current.tokens.space("s3").dp)) {
                     FitPanel(vm, cvId)
-                    CvPreview(vm.resolved(cvId))
-                    val w = vm.resolved(cvId).warnings
+                    val resolved = vm.resolved(cvId)
+                    // A CV prints in one language. When its own language is empty and the other one holds the text, the
+                    // page comes out blank with nothing to explain it, so the pane says why and offers the switch.
+                    val otherLang = if (resolved.locale == "ar") "en" else "ar"
+                    if (blankPage(resolved) && !blankPage(vm.resolvedInLocale(cvId, otherLang))) {
+                        val ar = env.lang == "ar"
+                        val name = { code: String -> if (code == "ar") "العربية" else "English" }
+                        SectionCard(Modifier.padding(bottom = 8.dp)) {
+                            Text(
+                                if (ar) "السيرة دي متظبطة على ${name(resolved.locale)} وحقول ${name(resolved.locale)} فاضية."
+                                else "This CV prints in ${name(resolved.locale)}, and its ${name(resolved.locale)} fields are empty.",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Muted(
+                                if (ar) "النص اللي كتبته موجود في حقول ${name(otherLang)}، عشان كده الصفحة بتطلع فاضية."
+                                else "Your text is in the ${name(otherLang)} fields, so the page comes out blank.",
+                            )
+                            Text(
+                                if (ar) "حوّل السيرة لـ${name(otherLang)}" else "Switch this CV to ${name(otherLang)}",
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.minTouch().clickable { vm.edit(cvId) { Edit.setCvLocale(it, cvId, otherLang) } },
+                            )
+                        }
+                    }
+                    CvPreview(resolved)
+                    val w = resolved.warnings
                     if (w.isNotEmpty()) Muted(env.t("ui.cv.warnings", w.size), Modifier.padding(top = 8.dp))
                 }
             }
@@ -145,6 +169,9 @@ fun CvEditorScreen(vm: AppViewModel, cvId: String, go: (Screen) -> Unit, back: (
 }
 
 @Composable private fun Modifier.minTouch(): Modifier = this.then(cv.app.minTouch())
+
+/** A resolved CV that prints nothing: no name run with text and no sections. */
+internal fun blankPage(r: cv.core.ResolvedCv) = r.header.name.none { it.text.isNotBlank() } && r.sections.isEmpty()
 
 /** Look picker: the looks the bundled template declares (AppViewModel.lookFamilies), grouped by family with a small
  *  heading per family, in the template's own declaration order. Thumbnails are the Compose preview of the user's own

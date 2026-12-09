@@ -543,6 +543,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return Resolver.resolve(patched, cvId, strings.locales, strings.catalogs, templateColours = tokens.templateColours)
     }
 
+    /** Resolve [cvId] as it would render if its language were [locale] (the "your text is in the other language"
+     *  check). Nothing is persisted and the stored CV keeps its language. */
+    fun resolvedInLocale(cvId: String, locale: String): ResolvedCv {
+        val d = _doc.value
+        val patched = d.copy(cvs = d.cvs.map { if (it.id == cvId) it.copy(locale = locale) else it })
+        return Resolver.resolve(patched, cvId, strings.locales, strings.catalogs, templateColours = tokens.templateColours)
+    }
+
     fun setUiLang(code: String) { settings.uiLang = code; _uiLang.value = code }
     fun setTheme(v: String) { settings.theme = v; _theme.value = v }
 

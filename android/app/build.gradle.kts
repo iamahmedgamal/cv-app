@@ -12,8 +12,8 @@ android {
         applicationId = (project.findProperty("cvPackageId") as String?) ?: "app.cvbuilder.local"
         minSdk = 24
         targetSdk = 33
-        versionCode = 1
-        versionName = "0.1.0-local"
+        versionCode = 2
+        versionName = "0.1.1-local"
     }
     buildTypes {
         debug { isMinifyEnabled = false }
