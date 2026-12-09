@@ -49,3 +49,5 @@ secrets/
 
 rules-tests/node_modules/
 firestore-debug.log
+
+!store/*.png

@@ -1,4 +1,5 @@
 {
   "name": "Rafeeq CV",
-  "note": "Single place the app name lives for anything published before Ahmed picks the final name. The privacy page, and anything else that must print a name, is generated from this file."
+  "name_ar": "رفيق سي في",
+  "note": "Single place the app name lives for anything published before Ahmed picks the final name. The privacy page, the store assets, and anything else that must print a name, is generated from this file."
 }
