@@ -71,7 +71,7 @@ fun CvEditorScreen(vm: AppViewModel, cvId: String, go: (Screen) -> Unit, back: (
     // A narrow screen crowds the bar the same way a large font does: the actions row took every dp and the CV's own
     // name was squeezed out of the title entirely at 320dp, so the bar never said which CV was open. Width counts now,
     // not only font scale.
-    val denseBar = LocalDensity.current.fontScale >= 1.3f || androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 380
+    val denseBar = LocalDensity.current.fontScale >= 1.3f || androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 400
     val titleLocaleName = env.vm.strings.locales.firstOrNull { it.code == cv.locale }?.name ?: cv.locale
     Page(cvDisplayTitle(cv.name, titleLocaleName, doc.profile.personal.headline?.get(cv.locale)), back, actions = {
         val canUndo by vm.canUndo.collectAsState(); val canRedo by vm.canRedo.collectAsState()
