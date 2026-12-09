@@ -160,7 +160,7 @@ object NativePost {
 /** Builds the Typst-backed engine from bundled assets, or an [UnavailablePdfEngine] carrying the reason. Never a fake PDF. */
 object PdfBundle {
     /** Template of engine v22 to v26 (lane A). Changing the template asset requires a contract bump and a new prefix here. */
-    const val TEMPLATE_SHA_PREFIX = "44cfd87af537" // contracts 1.0.65 template that reads the render block (STYLE-SURFACE-SPEC 6a)
+    const val TEMPLATE_SHA_PREFIX = "b6ae604db388" // contracts 1.0.65 template that reads the render block (STYLE-SURFACE-SPEC 6a)
 
     fun create(text: (String) -> String, bytes: (String) -> ByteArray, backend: TypstBackend): PdfEngine = try {
         val template = text("pdf/template.typ")

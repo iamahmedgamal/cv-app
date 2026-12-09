@@ -1,6 +1,6 @@
 # Engine build: contracts 1.0.63 / template 44cfd87af537
 Template: engine-pdf/web/template.typ
-Hash:     44cfd87af537b316dc320356b250cee8ce53924f87ac93d21e3615cf729c8443 (see web/template.typ.sha256)
+Hash:     b6ae604db388392ae4aad469f8b329d24d69fd47111158310d9b3213115ec3bf (see web/template.typ.sha256)
 Contracts: 1.0.63 (see CONTRACTS_VERSION)
 
 This header is the only statement about this build and readmecheck.mjs enforces it against template.typ.sha256
