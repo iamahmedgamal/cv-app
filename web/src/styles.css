@@ -212,6 +212,14 @@ textarea.field-input { resize: vertical; min-height: 64px; }
 /* Native checkboxes and sliders take the app's ink instead of the browser's blue, a colour that appears nowhere else. */
 input[type="checkbox"], input[type="range"] { accent-color: var(--ink); }
 
+.empty-hint {
+  display: flex; flex-direction: column; gap: 2px; margin: 8px 0 0; padding: 10px 12px;
+  border: 1px dashed var(--line); border-radius: var(--radius); background: var(--wash);
+  color: var(--muted); font-size: 13px; line-height: 1.5;
+}
+.empty-hint strong { color: var(--ink); font-size: 14px; }
+.empty-hint[hidden] { display: none; }
+
 .tabs { display: none; }
 
 @media (max-width: 900px) {

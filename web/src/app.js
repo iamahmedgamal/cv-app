@@ -114,6 +114,17 @@ function h(tag, props, ...kids) {
 
 const cv = () => currentCv(doc, cvId);
 
+// Every string a person actually typed, with the ids left out: a blank CV has none, and a CV with one typed word is not
+// blank even when its entry was made with the add button.
+function typedStrings(value, key) {
+  if (key === 'id') return [];
+  if (typeof value === 'string') return value.trim() ? [value] : [];
+  if (Array.isArray(value)) return value.flatMap(v => typedStrings(v));
+  if (value && typeof value === 'object') return Object.entries(value).flatMap(([k, v]) => typedStrings(v, k));
+  return [];
+}
+const cvIsEmpty = () => typedStrings(doc.profile).length === 0;
+
 function touch() {
   saveDoc(doc);
   schedulePreview();
@@ -482,8 +493,14 @@ async function doRender() {
     const { pages, level, reached, natural } = await preview(resolved, host, { target: cv().style.fitTarget || 1 });
     lastPages = pages;
     lastLevel = level;
-    setStatus(fitLabel({ pages, level, reached, natural }), reached ? 'ok' : 'warn');
-    document.getElementById('download')?.removeAttribute('disabled');
+    // An empty CV has nothing to report: no page count to claim and no PDF worth downloading. The note under the status
+    // is the only thing that should speak until there is a word on the page.
+    const empty = cvIsEmpty();
+    const hint = document.getElementById('empty-hint');
+    if (hint) hint.hidden = !empty;
+    setStatus(empty ? '' : fitLabel({ pages, level, reached, natural }), empty ? '' : (reached ? 'ok' : 'warn'));
+    const btn = document.getElementById('download');
+    if (btn) { if (empty) btn.setAttribute('disabled', ''); else btn.removeAttribute('disabled'); }
   } catch (err) {
     setStatus(String(err.message || err), 'error');
   } finally {
@@ -538,6 +555,11 @@ function shell() {
       h('section', { id: 'editor', class: 'panel editor-panel' }),
       h('aside', { class: 'panel preview-panel' },
         h('div', { class: 'preview-head' }, h('span', { id: 'status' }, t('rendering'))),
+        h('div', { id: 'empty-hint', class: 'empty-hint', hidden: true },
+          h('strong', {}, t('empty')),
+          h('span', {}, uiLang === 'ar'
+            ? 'لسه مفيش حاجة مكتوبة. ابدأ بالبيانات الشخصية من تبويب «تحرير»، والمعاينة هتتحدّث لوحدها.'
+            : 'Nothing written yet. Start with your personal details in the Edit tab; the preview updates by itself.')),
         h('div', { id: 'pages', class: 'pages', title: t('preview') }))));
   rerender();
 }
