@@ -40,6 +40,7 @@ body { min-height: 100vh; }
 .brand .mark { font-weight: 700; font-size: 17px; letter-spacing: -0.01em; }
 .brand .tag { font-size: 11px; color: var(--muted); }
 
+.brand-line { display: flex; align-items: center; gap: 12px; }
 .actions { display: flex; align-items: center; gap: 8px; }
 
 .sync { font-size: 12px; color: var(--muted); }
@@ -218,10 +219,12 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--ink); }
      which in an RTL page shows as everything shifted off the right edge. */
   .topbar { flex-wrap: wrap; padding: 8px 10px; gap: 6px; }
   .brand .tag { display: none; }
-  .actions { flex-wrap: wrap; gap: 6px; }
-  .actions button { padding: 8px 12px; font-size: 13px; }
-  /* Download finishes the job, so on a phone it gets its own full-width row under the rest instead of a ragged wrap. */
-  .actions #download { order: 9; flex: 1 1 100%; }
+  /* A phone header is three lines: the name and the sync state, the three small controls, then the download. Every
+     control is at least 40px tall, which is what a thumb can hit without aiming. */
+  .brand-line { flex: 1 1 100%; justify-content: space-between; }
+  .actions { flex: 1 1 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .actions button { min-height: 40px; padding: 8px 10px; font-size: 13px; }
+  .actions #download { order: 9; grid-column: 1 / -1; min-height: 44px; font-weight: 600; }
   .sync { font-size: 11px; }
   .layout { grid-template-columns: 1fr; padding: 10px; width: 100%; }
   .tabs { display: flex; gap: 6px; }

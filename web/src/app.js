@@ -71,7 +71,7 @@ const WORDS = {
     maritalStatus: { single: 'أعزب', married: 'متزوج', divorced: 'مطلق', widowed: 'أرمل' },
     militaryStatus: { completed: 'أدى الخدمة', postponed: 'مؤجل', exempt: 'معفى' },
     level: { native: 'اللغة الأم', fluent: 'بطلاقة', advanced: 'متقدم', intermediate: 'متوسط', basic: 'مبتدئ' },
-    preset: { international: 'دولي', experienced: 'ذو خبرة', 'fresh-graduate': 'حديث التخرج', 'service-worker': 'عامل خدمة', 'no-personal-data': 'من غير بيانات شخصية', custom: 'مخصص' },
+    preset: { international: 'قالب دولي', experienced: 'ذو خبرة', 'fresh-graduate': 'حديث التخرج', 'service-worker': 'عامل خدمة', 'no-personal-data': 'من غير بيانات شخصية', custom: 'مخصص' },
     dateFormat: { 'MMM YYYY': 'يناير 2024', 'MM/YYYY': '٠١/٢٠٢٤', YYYY: '٢٠٢٤' },
   },
   en: {
@@ -523,9 +523,10 @@ function shell() {
   const app = document.getElementById('app');
   app.replaceChildren(
     h('header', { class: 'topbar' },
-      h('div', { class: 'brand' }, h('span', { class: 'mark' }, APP_NAME), h('span', { class: 'tag' }, 'v0.1.0-local')),
+      h('div', { class: 'brand-line' },
+        h('div', { class: 'brand' }, h('span', { class: 'mark' }, APP_NAME), h('span', { class: 'tag' }, 'v0.1.0-local')),
+        h('span', { id: 'sync', class: 'sync' }, '')),
       h('div', { class: 'actions' },
-        h('span', { id: 'sync', class: 'sync' }, ''),
         h('button', { id: 'account', class: 'ghost', onclick: accountClick }, uiLang === 'ar' ? 'دخول بـGoogle' : 'Sign in'),
         h('button', { class: 'ghost', onclick: () => { uiLang = uiLang === 'ar' ? 'en' : 'ar'; localStorage.setItem('cv-studio.ui', uiLang); rerender(); paintSync(); } }, uiLang === 'ar' ? 'English' : 'العربية'),
         h('button', { id: 'download', class: 'primary', disabled: true, onclick: download }, t('download')),
