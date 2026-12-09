@@ -205,6 +205,11 @@ textarea.field-input { resize: vertical; min-height: 64px; }
 .section-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .section-list li { display: flex; align-items: center; gap: 8px; }
 .section-list .section-name { flex: 1; font-size: 14px; }
+/* The reorder arrows are the smallest controls on the page; on a phone they need a thumb's worth of target. */
+.section-list .ghost { min-width: 40px; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; }
+
+/* Native checkboxes and sliders take the app's ink instead of the browser's blue, a colour that appears nowhere else. */
+input[type="checkbox"], input[type="range"] { accent-color: var(--ink); }
 
 .tabs { display: none; }
 
@@ -213,8 +218,10 @@ textarea.field-input { resize: vertical; min-height: 64px; }
      which in an RTL page shows as everything shifted off the right edge. */
   .topbar { flex-wrap: wrap; padding: 8px 10px; gap: 6px; }
   .brand .tag { display: none; }
-  .actions { flex-wrap: wrap; gap: 4px; }
-  .actions button { padding: 6px 10px; font-size: 13px; }
+  .actions { flex-wrap: wrap; gap: 6px; }
+  .actions button { padding: 8px 12px; font-size: 13px; }
+  /* Download finishes the job, so on a phone it gets its own full-width row under the rest instead of a ragged wrap. */
+  .actions #download { order: 9; flex: 1 1 100%; }
   .sync { font-size: 11px; }
   .layout { grid-template-columns: 1fr; padding: 10px; width: 100%; }
   .tabs { display: flex; gap: 6px; }

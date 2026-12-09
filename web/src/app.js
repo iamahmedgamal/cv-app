@@ -15,18 +15,27 @@ const PRESETS = ['international', 'experienced', 'fresh-graduate', 'service-work
 // The ids are the engine's names, not a person's. A picker that reads "sidebarcolour-1" asks the user to learn the
 // registry; these labels say what the look is.
 const TEMPLATE_LABELS = {
-  band: 'Band', bandcolour: 'Band colour', boldheaders: 'Bold headers', cards: 'Cards', classic: 'Classic',
-  clean: 'Clean', compact: 'Compact', creative: 'Creative', executive: 'Executive', framed: 'Framed',
-  institutional: 'Institutional', magazine: 'Magazine', marker: 'Marker', minimal: 'Minimal', organised: 'Organised',
-  sidebar: 'Sidebar', sidebarcolour: 'Sidebar colour', tabular: 'Tabular', timeline: 'Timeline', twotone: 'Two tone',
+  en: {
+    band: 'Band', bandcolour: 'Band colour', boldheaders: 'Bold headers', cards: 'Cards', classic: 'Classic',
+    clean: 'Clean', compact: 'Compact', creative: 'Creative', executive: 'Executive', framed: 'Framed',
+    institutional: 'Institutional', magazine: 'Magazine', marker: 'Marker', minimal: 'Minimal', organised: 'Organised',
+    sidebar: 'Sidebar', sidebarcolour: 'Sidebar colour', tabular: 'Tabular', timeline: 'Timeline', twotone: 'Two tone',
+  },
+  ar: {
+    band: 'شريط', bandcolour: 'شريط ملوّن', boldheaders: 'عناوين عريضة', cards: 'كروت', classic: 'كلاسيكي',
+    clean: 'نظيف', compact: 'مضغوط', creative: 'إبداعي', executive: 'تنفيذي', framed: 'مؤطّر',
+    institutional: 'مؤسسي', magazine: 'مجلة', marker: 'ماركر', minimal: 'بسيط', organised: 'منظّم',
+    sidebar: 'شريط جانبي', sidebarcolour: 'شريط جانبي ملوّن', tabular: 'جدولي', timeline: 'خط زمني', twotone: 'لونين',
+  },
 };
-const templateLabel = (id) => TEMPLATE_LABELS[id.replace(/-\d+$/, '')] || id.replace(/-\d+$/, '').replace(/^./, c => c.toUpperCase());
+const templateLabel = (id) => (TEMPLATE_LABELS[uiLang] || TEMPLATE_LABELS.en)[id.replace(/-\d+$/, '')] || id.replace(/-\d+$/, '').replace(/^./, c => c.toUpperCase());
 
 const UI = {
   ar: {
     dir: 'rtl', edit: 'تحرير', preview: 'معاينة', download: 'نزّل PDF', personal: 'البيانات الشخصية', summary: 'الملخص',
     experience: 'الخبرة', education: 'التعليم', skills: 'المهارات', languages: 'اللغات', courses: 'الدورات',
     sections: 'ترتيب الأقسام وإظهارها', settings: 'إعدادات السيرة', name: 'الاسم', headline: 'المسمى الوظيفي',
+    cvName: 'اسم السيرة (اسم الملف)', photo: 'الصورة', language: 'اللغة',
     email: 'البريد', phone: 'الهاتف', city: 'المدينة', country: 'البلد', link: 'رابط (LinkedIn مثلًا)',
     birthDate: 'تاريخ الميلاد', nationality: 'الجنسية', maritalStatus: 'الحالة الاجتماعية', militaryStatus: 'الخدمة العسكرية',
     drivingLicense: 'رخصة القيادة', title: 'المسمى', company: 'الشركة', location: 'المكان', start: 'من', end: 'إلى',
@@ -40,8 +49,8 @@ const UI = {
   en: {
     dir: 'ltr', edit: 'Edit', preview: 'Preview', download: 'Download PDF', personal: 'Personal details', summary: 'Summary',
     experience: 'Experience', education: 'Education', skills: 'Skills', languages: 'Languages', courses: 'Courses',
-    sections: 'ترتيب الأقسام وإظهارها', settings: 'إعدادات السيرة', name: 'الاسم', headline: 'المسمى الوظيفي', cvName: 'اسم السيرة (اسم الملف)', photo: 'الصورة',
-    cvName: 'CV name (file name)',
+    sections: 'Section order and visibility', settings: 'CV settings', name: 'Name', headline: 'Headline',
+    cvName: 'CV name (file name)', photo: 'Photo', language: 'Language',
     email: 'Email', phone: 'Phone', city: 'City', country: 'Country', link: 'Link (LinkedIn etc.)',
     birthDate: 'Date of birth', nationality: 'Nationality', maritalStatus: 'Marital status', militaryStatus: 'Military service',
     drivingLicense: 'Driving licence', title: 'Title', company: 'Company', location: 'Location', start: 'From', end: 'To',
@@ -53,6 +62,28 @@ const UI = {
     arField: 'عربي', enField: 'English', newCv: 'New CV', reset: 'Start over', confirmReset: 'This clears everything you typed. Sure?',
   },
 };
+
+// The document stores ids, not words: a section kind, a marital status, a language level, a CV type. They are printed
+// through these tables, so a screen is never half Arabic and half English. A value with no entry prints as it is.
+const WORDS = {
+  ar: {
+    section: { personal: 'البيانات الشخصية', summary: 'الملخص', experience: 'الخبرة', education: 'التعليم', skills: 'المهارات', languages: 'اللغات', courses: 'الدورات' },
+    maritalStatus: { single: 'أعزب', married: 'متزوج', divorced: 'مطلق', widowed: 'أرمل' },
+    militaryStatus: { completed: 'أدى الخدمة', postponed: 'مؤجل', exempt: 'معفى' },
+    level: { native: 'اللغة الأم', fluent: 'بطلاقة', advanced: 'متقدم', intermediate: 'متوسط', basic: 'مبتدئ' },
+    preset: { international: 'دولي', experienced: 'ذو خبرة', 'fresh-graduate': 'حديث التخرج', 'service-worker': 'عامل خدمة', 'no-personal-data': 'من غير بيانات شخصية', custom: 'مخصص' },
+    dateFormat: { 'MMM YYYY': 'يناير 2024', 'MM/YYYY': '٠١/٢٠٢٤', YYYY: '٢٠٢٤' },
+  },
+  en: {
+    section: { personal: 'Personal details', summary: 'Summary', experience: 'Experience', education: 'Education', skills: 'Skills', languages: 'Languages', courses: 'Courses' },
+    maritalStatus: { single: 'Single', married: 'Married', divorced: 'Divorced', widowed: 'Widowed' },
+    militaryStatus: { completed: 'Completed', postponed: 'Postponed', exempt: 'Exempt' },
+    level: { native: 'Native', fluent: 'Fluent', advanced: 'Advanced', intermediate: 'Intermediate', basic: 'Basic' },
+    preset: { international: 'International', experienced: 'Experienced', 'fresh-graduate': 'Fresh graduate', 'service-worker': 'Service worker', 'no-personal-data': 'No personal data', custom: 'Custom' },
+    dateFormat: { 'MMM YYYY': 'Jan 2024', 'MM/YYYY': '01/2024', YYYY: '2024' },
+  },
+};
+const word = (group, value) => ((WORDS[uiLang] || WORDS.en)[group] || {})[value] || value;
 
 const doc = loadDoc();
 const cvId = doc.cvs[0].id;
@@ -261,9 +292,10 @@ function templatePicker() {
     })));
 }
 
-function selectRow(label, obj, key, options) {
+function selectRow(label, obj, key, options, group) {
   const sel = h('select', { class: 'field-input' },
-    options.map(o => h('option', { value: o.value, selected: (obj[key] ?? '') === o.value }, o.label)));
+    options.map(o => h('option', { value: o.value, selected: (obj[key] ?? '') === o.value },
+      group && o.value ? word(group, o.value) : o.label)));
   sel.addEventListener('change', () => { obj[key] = sel.value; touch(); rerender(); });
   return h('label', { class: 'field' }, h('span', { class: 'field-label' }, label), sel);
 }
@@ -317,10 +349,10 @@ function editor() {
       ltRow(t('nationality'), personal, 'nationality'),
       selectRow(t('maritalStatus'), personal, 'maritalStatus', [
         { value: '', label: '—' }, { value: 'single', label: 'single' }, { value: 'married', label: 'married' },
-        { value: 'divorced', label: 'divorced' }, { value: 'widowed', label: 'widowed' }]),
+        { value: 'divorced', label: 'divorced' }, { value: 'widowed', label: 'widowed' }], 'maritalStatus'),
       selectRow(t('militaryStatus'), personal, 'militaryStatus', [
         { value: '', label: '—' }, { value: 'completed', label: 'completed' }, { value: 'postponed', label: 'postponed' },
-        { value: 'exempt', label: 'exempt' }]),
+        { value: 'exempt', label: 'exempt' }], 'militaryStatus'),
       ltRow(t('drivingLicense'), personal, 'drivingLicense'),
       photoField(personal),
       h('div', { class: 'toggles' },
@@ -361,11 +393,11 @@ function editor() {
     ], () => ({ id: uid('s'), name: { und: '' } })),
 
     group(t('languages'), P.languages, (l) => [
-      ltRow(t('level'), l, 'name'),
+      ltRow(t('language'), l, 'name'),
       selectRow(t('level'), l, 'level', [
         { value: '', label: '—' }, { value: 'native', label: 'native' }, { value: 'fluent', label: 'fluent' },
         { value: 'advanced', label: 'advanced' }, { value: 'intermediate', label: 'intermediate' },
-        { value: 'basic', label: 'basic' }]),
+        { value: 'basic', label: 'basic' }], 'level'),
     ], () => ({ id: uid('l'), name: { ar: '', en: '' }, level: '' })),
 
     group(t('courses'), P.courses, (c2) => [
@@ -381,7 +413,7 @@ function editor() {
         const box = h('input', { type: 'checkbox', checked: s.visible !== false });
         box.addEventListener('change', () => { s.visible = box.checked; touch(); schedulePreview(); });
         return h('li', {},
-          box, h('span', { class: 'section-name' }, s.kind),
+          box, h('span', { class: 'section-name' }, word('section', s.kind)),
           h('button', { class: 'ghost', onclick: () => { s.order -= 1.5; normalizeOrders(); touch(); rerender(); } }, '↑'),
           h('button', { class: 'ghost', onclick: () => { s.order += 1.5; normalizeOrders(); touch(); rerender(); } }, '↓'));
       }))),
@@ -391,7 +423,7 @@ function editor() {
       templatePicker(),
       h('label', { class: 'field' }, h('span', { class: 'field-label' }, t('cvName')),
         bindString(h('input', { class: 'field-input', placeholder: t('cvName') }), c, 'name')),
-      selectRow(t('preset'), c, 'preset', PRESETS.map(p => ({ value: p, label: p }))),
+      selectRow(t('preset'), c, 'preset', PRESETS.map(p => ({ value: p, label: p })), 'preset'),
       selectRow(t('locale'), c, 'locale', [
         { value: 'ar', label: 'العربية' }, { value: 'en', label: 'English' }, { value: 'fr', label: 'Français' },
         { value: 'de', label: 'Deutsch' }, { value: 'es', label: 'Español' }, { value: 'tr', label: 'Türkçe' }]),
@@ -399,7 +431,7 @@ function editor() {
         { value: 'latin', label: '0123456789' }, { value: 'arabic-indic', label: '٠١٢٣٤٥٦٧٨٩' }]),
       fitRow(uiLang === 'ar' ? 'تثبيت عدد الصفحات' : 'Fit to pages'),
       selectRow(t('dateFormat'), c.style, 'dateFormat', [
-        { value: 'MMM YYYY', label: 'Jan 2024' }, { value: 'MM/YYYY', label: '01/2024' }, { value: 'YYYY', label: '2024' }]),
+        { value: 'MMM YYYY', label: 'Jan 2024' }, { value: 'MM/YYYY', label: '01/2024' }, { value: 'YYYY', label: '2024' }], 'dateFormat'),
       h('label', { class: 'field' }, h('span', { class: 'field-label' }, t('fontScale')),
         (() => {
           const r = h('input', { type: 'range', min: '0.85', max: '1.15', step: '0.05', value: String(c.style.fontSizeScale ?? 1) });
