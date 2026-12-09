@@ -271,6 +271,10 @@ class ScreenHarnessTest {
         for ((name, screen) in shoot) {
             current = screen
             rule.waitForIdle()
+            // The app bar prints the save state, and this harness writes to the store while setting a case up, so a
+            // frame taken mid-write says "Saving…": a state that lasts milliseconds on a phone and reads as a lie in
+            // a still. Wait for the badge to leave SAVING before anything is drawn.
+            runCatching { rule.waitUntil(10_000) { vm.saveState.value != SaveState.SAVING } }
             // A control below the fold cannot be in a frame unless the frame scrolls to it, and scrolling by the label
             // the app itself prints keeps the shot tied to what a person would look for.
             if (openTabKey != null) {
