@@ -173,6 +173,7 @@ class ScreenHarnessTest {
         accountState: AccountState = AccountState.SignedOut,
         withConflictVersion: Boolean = false,
         confirmDeleteFrame: Boolean = false,
+        scrollToKey: String? = null,
     ) {
         val app = RuntimeEnvironment.getApplication()
         Settings.of(app).uiLang = lang
@@ -267,6 +268,17 @@ class ScreenHarnessTest {
         for ((name, screen) in shoot) {
             current = screen
             rule.waitForIdle()
+            // A control below the fold cannot be in a frame unless the frame scrolls to it, and scrolling by the label
+            // the app itself prints keeps the shot tied to what a person would look for.
+            if (scrollToKey != null) {
+                val label = vm.t(scrollToKey)
+                val hits = rule.onAllNodes(hasText(label))
+                if (hits.fetchSemanticsNodes().isEmpty()) {
+                    throw AssertionError("no \"$label\" on the ${name} screen: the frame would not show the control it is named for")
+                }
+                hits[0].performScrollTo()
+                rule.waitForIdle()
+            }
             // Check mode runs its checks on Dispatchers.Default behind a 500ms delay, and waitForIdle does not see that
             // work. This waits for the panel's own content instead of for a stopwatch: a fixed sleep is how the frame
             // came out as a screenshot of the waiting state, looking like a design that had not been drawn yet. If the
@@ -837,6 +849,11 @@ class ScreenHarnessTest {
         "en", tag = "-account-del", only = setOf("account"), confirmDeleteFrame = true,
         accountState = AccountState.SignedIn(Account("u1", "ahmed@example.com", "Ahmed Gamal")),
     )
+
+    // The text-size control, which is the one design control the two clients did not offer the same way.
+    @Test fun fontSizeStopsArabic() = shootAll("ar", tag = "-fontsize", only = setOf("editor"), scrollToKey = "ui.cv.fontSize")
+
+    @Test fun fontSizeStopsEnglish() = shootAll("en", tag = "-fontsize", only = setOf("editor"), scrollToKey = "ui.cv.fontSize")
 
     @Test fun accountScreenSignedOut() = shootAll("ar", tag = "-account", only = setOf("account"))
 

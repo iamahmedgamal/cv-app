@@ -389,7 +389,10 @@ private fun DesignTab(vm: AppViewModel, cv: CvView) {
                 vm.edit(id) { Edit.setStyle(it, id, "digits", JsonPrimitive(v)) }
             }
             RowTitle(env.t("ui.cv.fontSize"))
-            ChipRow(listOf(0.9, 1.0, 1.1).map { it.toString() to "${(it * 100).toInt()}%" }, (cv.style?.get("fontSizeScale") as? JsonPrimitive)?.content?.toDoubleOrNull()?.toString() ?: "1.0") { v ->
+            // The same seven stops the web slider offers, 0.85 to 1.15 in 5% steps. Three chips here and a slider
+            // there meant the same CV could not be sized the same way on the two clients, and 85% was unreachable
+            // on the phone.
+            ChipRow(listOf(0.85, 0.9, 0.95, 1.0, 1.05, 1.1, 1.15).map { it.toString() to "${(it * 100).toInt()}%" }, (cv.style?.get("fontSizeScale") as? JsonPrimitive)?.content?.toDoubleOrNull()?.toString() ?: "1.0") { v ->
                 vm.edit(id) { Edit.setStyle(it, id, "fontSizeScale", JsonPrimitive(v.toDouble())) }
             }
             RowTitle(env.t("ui.cv.photoShape"))
