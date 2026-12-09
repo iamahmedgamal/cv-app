@@ -26,17 +26,21 @@ TAGLINE_AR = "اكتب سيرتك، احفظها، وصدّرها"
 
 
 def mark(size):
-    """The launcher mark, drawn from the same geometry as favicon.svg."""
+    """The launcher mark: a white sheet with a folded corner on the brand colour.
+
+    Same palette and proportions as web/public/favicon.svg, drawn solid so it
+    still reads at 48 dp where a hairline stroke disappears.
+    """
     u = size / 32.0
     im = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    d.rounded_rectangle([0, 0, size - 1, size - 1], radius=int(8 * u), fill=BRAND + (255,))
-    doc = [(11 * u, 8 * u), (18 * u, 8 * u), (22 * u, 12 * u), (22 * u, 24 * u), (11 * u, 24 * u)]
-    d.line(doc + [doc[0]], fill=WHITE + (255,), width=int(2 * u), joint="curve")
-    d.line([(18 * u, 8 * u), (18 * u, 12 * u), (22 * u, 12 * u)],
-           fill=WHITE + (255,), width=int(2 * u), joint="curve")
-    for y in (17, 20):
-        d.line([(14 * u, y * u), (19 * u, y * u)], fill=WHITE + (255,), width=int(1.6 * u))
+    d.rounded_rectangle([0, 0, size - 1, size - 1], radius=int(7 * u), fill=BRAND + (255,))
+    page = [(10.5 * u, 6.5 * u), (17.5 * u, 6.5 * u), (21.5 * u, 10.5 * u),
+            (21.5 * u, 25.5 * u), (10.5 * u, 25.5 * u)]
+    d.polygon(page, fill=WHITE + (255,))
+    for y in (15, 18, 21):
+        d.rounded_rectangle([13.5 * u, (y - 0.7) * u, 18.5 * u, (y + 0.7) * u],
+                            radius=int(0.35 * u), fill=BRAND + (255,))
     return im
 
 
