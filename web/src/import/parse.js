@@ -58,6 +58,9 @@ const MILITARY = {
 // make an Arabic line compare unequal to the same line typed by hand.
 export function clean(s) {
   return String(s || '')
+    // A combining mark belongs to the letter before it. An engine that gives the mark its own advance makes "حسابًا"
+    // come back as "حسا ًيبا", and no field in a CV should ever contain that space.
+    .replace(/([\u0621-\u064A])\s+([\u064B-\u065F\u0670])/g, '$1$2')
     .replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, '')
     .replace(/\u00A0/g, ' ')
     .replace(/[ \t]+/g, ' ')
@@ -373,7 +376,10 @@ function splitSkills(texts) {
 function parseLanguages(texts, locale) {
   const out = [];
   for (const t of texts) {
-    for (const part of t.split(/\s*[•·▪◦‣∙|]\s*/)) {
+    // Two languages can share a paragraph with nothing between them ("Arabic - NativeEnglish - Fluent"): a level word
+    // followed directly by a capital letter is the boundary.
+    const split = t.replace(/(Native|Fluent|Advanced|Intermediate|Basic)(?=[A-Z])/g, '$1 • ');
+    for (const part of split.split(/\s*[•·▪◦‣∙|]\s*/)) {
       const v = clean(part);
       if (!v) continue;
       const level = matchWord(v, LEVELS);

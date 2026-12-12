@@ -34,10 +34,14 @@ export function joinRuns(items, rtl) {
   // word ("حسا ب ا"). So a space item sets a flag for the next word, and nothing else does.
   const words = [];
   let pendingSpace = false;
+  let bullet = false;
   for (const it of all) {
     // A zero-width "space" is not a word break: Typst emits one between the shaped pieces of an Arabic word (the base
     // letters and the piece carrying a mark), and treating it as a break splits "حسابًا" into "حسا ب ا".
     if (!it.str.trim()) { if ((it.w || 0) > 0.5) pendingSpace = true; continue; }
+    // A list marker belongs to the line, not to the run it happens to touch: it is lifted out here so grouping and run
+    // order cannot push it into the middle of the sentence, which is what happened to every bullet in an Arabic list.
+    if (/^[•·▪◦‣∙]$/.test(it.str.trim())) { bullet = true; continue; }
     words.push({ ...it, spaceBefore: pendingSpace });
     pendingSpace = false;
   }
@@ -61,13 +65,9 @@ export function joinRuns(items, rtl) {
     units.push({ items: [w], latin: hasLatin(w.str) && !hasArabic(w.str), x: w.x, w: w.w });
   }
 
-  // 2. a bullet the PDF drew as its own item belongs at the start of the line, whichever side the run ordering put it.
-  const bullet = units.find(u => u.items.length === 1 && /^[•·▪◦‣∙]$/.test(u.items[0].str.trim()));
-  const kept = units.filter(u => u !== bullet);
-
   // 3. order the runs. A right-to-left paragraph reads its runs from the right; inside a run the words keep their own
   //    left-to-right order, which is the order they were collected in.
-  const ordered = rtl ? kept.slice().reverse() : kept;
+  const ordered = rtl ? units.slice().reverse() : units;
 
   let text = '';
   let prev = null;
