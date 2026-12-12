@@ -389,3 +389,17 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--ink); }
 .cover-note.missing { color: #8a4b00; }
 .cover-posting { min-height: 120px; }
 @media (max-width: 900px) { .cover-actions { flex-direction: column; } .cover-actions button { min-height: 42px; } }
+
+/* ---------------------------------------------------------------- rating */
+.rating-card { display: flex; flex-direction: column; gap: 10px; }
+.rating-head { display: flex; align-items: center; gap: 12px; }
+.rating-score { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; line-height: 1; }
+.rating-score span { font-size: 13px; font-weight: 500; color: var(--muted); margin-inline-start: 2px; }
+.rating-grade { display: flex; flex-direction: column; gap: 1px; font-size: 13px; }
+.rating-grade span { color: var(--muted); font-size: 12px; }
+.rating-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.rating-item { display: flex; align-items: start; gap: 8px; font-size: 13px; line-height: 1.5; color: var(--ink); }
+.rating-dot { width: 7px; height: 7px; border-radius: 50%; margin-top: 6px; flex: 0 0 auto; background: var(--line); }
+.rating-item.high .rating-dot { background: #b42318; }
+.rating-item.medium .rating-dot { background: #c98a2b; }
+.rating-item.low .rating-dot { background: #9aa0a6; }

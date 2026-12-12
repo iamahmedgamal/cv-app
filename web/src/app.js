@@ -12,6 +12,7 @@ import { parseCv } from './import/parse.js';
 import { docxLines } from './import/docxtext.js';
 import { mountTracker } from './tracker.js';
 import { mountCover } from './coverview.js';
+import { rateCv, grade } from './rate.js';
 // The worker is emitted as its own asset, so the editor still loads before anyone imports a CV.
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
@@ -411,6 +412,7 @@ function editor() {
     h('button', { class: 'add small', onclick: () => { entry.bullets.push({ id: uid('b'), text: { ar: '', en: '' } }); touch(); rerender(); } }, `+ ${t('add')}`));
 
   return [
+    ratingCard(),
     h('section', { class: 'card' },
       h('h2', {}, t('personal')),
       ltRow(t('name'), personal, 'fullName'),
@@ -520,6 +522,92 @@ function normalizeOrders() {
   cv().sections.sort((a, b) => a.order - b.order).forEach((s, i) => { s.order = i; });
 }
 
+// ---------------------------------------------------------------- rating
+// The score is a summary of named findings, never a number on its own: each line says what is wrong and what to do.
+const RATE_TEXT = {
+  ar: {
+    contact_none: 'مفيش إيميل ولا تليفون — محدش يقدر يوصلك.',
+    contact_no_email: 'مفيش إيميل. ضيف إيميل.',
+    contact_no_phone: 'مفيش رقم تليفون.',
+    no_name: 'الاسم مش مكتوب.',
+    no_headline: 'مفيش مسمى وظيفي تحت الاسم.',
+    no_location: 'مفيش مدينة أو بلد.',
+    summary_missing: 'مفيش ملخص. اكتب ٣ سطور عن خبرتك.',
+    summary_short: 'الملخص قصير جدًا — وسّعه لـ ٣ سطور.',
+    summary_long: 'الملخص طويل — اختصره لأهم حاجة.',
+    experience_missing: 'مفيش خبرة مكتوبة.',
+    job_no_start: 'شغلانة من غير تاريخ بداية.',
+    job_no_end: 'شغلانة من غير تاريخ نهاية.',
+    job_few_bullets: 'شغلانة بأقل من نقطتين إنجاز.',
+    job_no_company: 'شغلانة من غير اسم الشركة.',
+    no_numbers: 'مفيش أرقام في الإنجازات. رقم واحد بيغيّر القراءة.',
+    few_numbers: 'قليل من الإنجازات فيها أرقام.',
+    weak_bullets: 'نقط كتير بتبدأ باسم مش بفعل.',
+    few_skills: 'مهارات قليلة (أقل من ٥).',
+    no_languages: 'مفيش لغات.',
+    language_no_level: 'لغة من غير مستوى.',
+    no_education: 'مفيش تعليم.',
+    gap: 'فجوة أكتر من سنة بين شغلانتين.',
+    too_long: 'السيرة طويلة عن اللازم.',
+    one_language: 'السيرة بلغة واحدة — النسخة التانية فاضية.',
+  },
+  en: {
+    contact_none: 'No email and no phone — nobody can reach you.',
+    contact_no_email: 'No email address.',
+    contact_no_phone: 'No phone number.',
+    no_name: 'No name.',
+    no_headline: 'No job title under the name.',
+    no_location: 'No city or country.',
+    summary_missing: 'No summary. Three lines about your experience.',
+    summary_short: 'The summary is very short — make it about three lines.',
+    summary_long: 'The summary is long — cut it to the essentials.',
+    experience_missing: 'No experience written.',
+    job_no_start: 'A job with no start date.',
+    job_no_end: 'A job with no end date.',
+    job_few_bullets: 'A job with fewer than two achievement lines.',
+    job_no_company: 'A job with no company.',
+    no_numbers: 'No numbers anywhere. One number changes how a CV reads.',
+    few_numbers: 'Few of the achievement lines carry a number.',
+    weak_bullets: 'Many lines start with a noun instead of a verb.',
+    few_skills: 'Few skills (under five).',
+    no_languages: 'No languages.',
+    language_no_level: 'A language with no level.',
+    no_education: 'No education.',
+    gap: 'A gap of more than a year between two jobs.',
+    too_long: 'The CV is longer than it needs to be.',
+    one_language: 'The CV exists in one language only.',
+  },
+};
+
+function ratingCard() {
+  const card = h('section', { class: 'card rating-card', id: 'rating-card' });
+  paintRating(card);
+  return card;
+}
+
+function paintRating(card) {
+  if (!card) return;
+  const { score, findings } = rateCv({ doc, cv: cv(), pageCount: lastPages || 1 });
+  const words = { excellent: ['ممتازة', 'Excellent'], good: ['جيدة', 'Good'], fair: ['مقبولة', 'Fair'], weak: ['ضعيفة', 'Weak'] }[grade(score)];
+  const top = findings.slice(0, 4);
+  card.replaceChildren(
+    h('div', { class: 'rating-head' },
+      h('div', { class: 'rating-score' }, String(score), h('span', {}, '/100')),
+      h('div', { class: 'rating-grade' },
+        h('strong', {}, uiLang === 'ar' ? words[0] : words[1]),
+        h('span', {}, uiLang === 'ar' ? `تقييم السيرة · ${findings.length} ملاحظة` : `CV rating · ${findings.length} notes`))),
+    top.length
+      ? h('ul', { class: 'rating-list' }, top.map(f => h('li', { class: `rating-item ${f.severity}` },
+        h('span', { class: 'rating-dot' }),
+        h('span', {}, (RATE_TEXT[uiLang] || RATE_TEXT.en)[f.id] || f.id))))
+      : h('p', { class: 'import-hint' }, uiLang === 'ar' ? 'مفيش ملاحظات. السيرة كاملة من ناحية الشكل والمحتوى.' : 'No notes. Nothing structural is missing.'));
+}
+
+function refreshRating() {
+  paintRating(document.getElementById('rating-card'));
+}
+
+
 // ---------------------------------------------------------------- preview
 let previewTimer = 0;
 let rendering = false;
@@ -596,6 +684,7 @@ async function doRender() {
     setStatus(empty ? '' : fitLabel({ pages, level, reached, natural }), empty ? '' : (reached ? 'ok' : 'warn'));
     const btn = document.getElementById('download');
     if (btn) { if (empty) btn.setAttribute('disabled', ''); else btn.removeAttribute('disabled'); }
+    refreshRating();
   } catch (err) {
     setStatus(String(err.message || err), 'error');
   } finally {
