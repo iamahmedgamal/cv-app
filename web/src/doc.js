@@ -36,6 +36,7 @@ export function blankDoc() {
       languages: [{ id: uid('l'), name: lt('', ''), level: '' }],
       courses: [{ id: uid('c'), name: lt('', ''), provider: { und: '' }, date: '' }],
     },
+    applications: [],
     cvs: [{
       id: 'cv1',
       name: ar ? 'سيرتي' : 'My CV',
@@ -54,6 +55,7 @@ const KEY = 'cv-studio.document.v1';
 // A stored document can predate a field, or come from somewhere that never had one (a corpus case, an import). Every
 // CV gets the objects the editor and the resolver read, so a missing style block is a default, not a crash.
 export function normalizeDoc(doc) {
+  if (!Array.isArray(doc.applications)) doc.applications = [];
   for (const cv of doc.cvs) {
     cv.style = cv.style || {};
     cv.style.dateFormat = cv.style.dateFormat || 'MMM YYYY';

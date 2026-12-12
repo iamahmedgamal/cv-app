@@ -10,6 +10,7 @@ import { watchAuth, signIn, signOutNow, loadRemote, saveRemote, finishRedirect, 
 import { mergeOnSignIn, pdfFileName } from './shape.js';
 import { parseCv } from './import/parse.js';
 import { docxLines } from './import/docxtext.js';
+import { mountTracker } from './tracker.js';
 // The worker is emitted as its own asset, so the editor still loads before anyone imports a CV.
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
@@ -54,6 +55,9 @@ const UI = {
     importFound: 'لقينا كذا حقل. شيل علامة أي حقل مش صح قبل ما نضيفه.', importReview: 'راجعه', importApply: 'ضيف للسيرة',
     importCancel: 'إلغاء', importDone: 'اتضافت للسيرة', importSource: 'من السطر', importReplace: 'هيستبدل القسم الحالي',
     importSkipped: 'أسطر مش عرفناها', importNoText: 'الملف ده صور مش نص، فمش بنقدر نقراه.',
+    applications: 'وظائف قدّمت عليها', navApps: 'وظائفي', appHint: 'الصق رابط الوظيفة وهنقرا منه الشركة والوظيفة، وبعدها تسجّل إيه اللي حصل.',
+    appPaste: 'الصق رابط الوظيفة هنا', appAdd: 'أضف', appRole: 'الوظيفة', appCompany: 'الشركة', appOpen: 'افتح الرابط',
+    appTotal: 'وظيفة', status_applied: 'اتقدّمت', status_interview: 'مقابلة', status_offer: 'عرض', status_rejected: 'مرفوض',
   },
   en: {
     dir: 'ltr', edit: 'Edit', preview: 'Preview', download: 'Download PDF', personal: 'Personal details', summary: 'Summary',
@@ -74,6 +78,9 @@ const UI = {
     importFound: 'Found these fields. Untick anything that is wrong before adding it.', importReview: 'check', importApply: 'Add to my CV',
     importCancel: 'Cancel', importDone: 'added to your CV', importSource: 'from', importReplace: 'replaces the current section',
     importSkipped: 'lines we could not place', importNoText: 'That file is images, not text, so it cannot be read.',
+    applications: 'Applications', navApps: 'Applications', appHint: 'Paste a job link: the company and the role are read from it, then you record what came back.',
+    appPaste: 'Paste a job link', appAdd: 'Add', appRole: 'Role', appCompany: 'Company', appOpen: 'Open link',
+    appTotal: 'applications', status_applied: 'Applied', status_interview: 'Interview', status_offer: 'Offer', status_rejected: 'Rejected',
   },
 };
 
@@ -109,6 +116,7 @@ let user = null;
 let syncState = 'local';
 let remoteTimer = 0;
 let adopting = false;
+let view = 'editor';
 const t = (k) => (UI[uiLang] && UI[uiLang][k]) || UI.en[k] || k;
 
 // ---------------------------------------------------------------- tiny DOM helper
@@ -229,16 +237,35 @@ async function accountClick() {
 }
 
 // ---------------------------------------------------------------- field binding
+// A one-line input scrolls its own text sideways when the value is longer than the box, so a mixed "مدير حساب Key
+// Account Manager" shows its tail and hides its head. A single-row textarea that grows to fit the text wraps instead,
+// and the person sees the whole value they typed.
+function autoGrow(el) {
+  if (!el || el.tagName !== 'TEXTAREA') return;
+  el.style.height = 'auto';
+  el.style.height = `${el.scrollHeight}px`;
+}
+
+function growField(tag, props) {
+  if (tag !== 'textarea') return h(tag, props);
+  const el = h('textarea', { ...props, rows: 1, class: `${props.class} grow` });
+  el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } });
+  requestAnimationFrame(() => autoGrow(el));
+  return el;
+}
+
 function bindString(input, obj, key) {
   input.value = obj[key] ?? '';
-  input.addEventListener('input', () => { obj[key] = input.value; touch(); });
+  input.addEventListener('input', () => { obj[key] = input.value; autoGrow(input); touch(); });
+  autoGrow(input);
   return input;
 }
 
 function bindLt(input, obj, key, lang) {
   obj[key] = obj[key] || {};
   input.value = obj[key][lang] ?? '';
-  input.addEventListener('input', () => { obj[key][lang] = input.value; touch(); });
+  input.addEventListener('input', () => { obj[key][lang] = input.value; autoGrow(input); touch(); });
+  autoGrow(input);
   return input;
 }
 
@@ -246,8 +273,7 @@ function bindLt(input, obj, key, lang) {
 // the one the CV's language asks for, so switching the CV to Arabic never loses the English text.
 function ltRow(label, obj, key, { multiline = false, showUnd = false } = {}) {
   const make = (lang) => {
-    const tag = multiline ? 'textarea' : 'input';
-    const el = h(tag, { class: 'field-input', rows: multiline ? 3 : null, dir: lang === 'ar' ? 'rtl' : 'ltr', placeholder: lang === 'ar' ? t('arField') : t('enField') });
+    const el = growField('textarea', { class: 'field-input', rows: multiline ? 3 : 1, dir: lang === 'ar' ? 'rtl' : 'ltr', placeholder: lang === 'ar' ? t('arField') : t('enField') });
     return bindLt(el, obj, key, lang);
   };
   // The CV's own language leads: an English CV puts the English box first, so the box under the cursor is the one the
@@ -260,9 +286,13 @@ function ltRow(label, obj, key, { multiline = false, showUnd = false } = {}) {
 }
 
 function strRow(label, obj, key, { type = 'text', placeholder = '' } = {}) {
+  // A typed text field grows with its value; a date, a month or an email keeps the browser's own control.
+  const el = type === 'text'
+    ? growField('textarea', { class: 'field-input', dir: 'auto', placeholder })
+    : h('input', { class: 'field-input', type, placeholder, dir: type === 'email' || type === 'tel' ? 'ltr' : null });
   return h('label', { class: 'field' },
     h('span', { class: 'field-label' }, label),
-    bindString(h('input', { class: 'field-input', type, placeholder }), obj, key));
+    bindString(el, obj, key));
 }
 
 function fitRow(label) {
@@ -725,6 +755,7 @@ function shell() {
       h('div', { class: 'actions' },
         h('button', { id: 'account', class: 'ghost', onclick: accountClick }, uiLang === 'ar' ? 'دخول بـGoogle' : 'Sign in'),
         h('button', { class: 'ghost', onclick: () => { uiLang = uiLang === 'ar' ? 'en' : 'ar'; localStorage.setItem('cv-studio.ui', uiLang); rerender(); paintSync(); } }, uiLang === 'ar' ? 'English' : 'العربية'),
+        h('button', { id: 'nav-apps', class: 'ghost', onclick: () => showView(view === 'apps' ? 'editor' : 'apps') }, t('navApps')),
         h('button', { id: 'import', class: 'ghost', onclick: openImport }, t('importCv')),
         h('button', { id: 'download', class: 'primary', disabled: true, onclick: download }, t('download')),
         h('button', { class: 'ghost', onclick: () => { if (confirm(t('confirmReset'))) { const fresh = blankDoc(); Object.assign(doc, fresh); touch(); rerender(); } } }, t('reset')))),
@@ -744,8 +775,27 @@ function shell() {
           h('strong', {}, ''),
           h('span', {}, ''),
           h('button', { class: 'ghost', type: 'button' }, '')),
-        h('div', { id: 'pages', class: 'pages', title: t('preview') }))));
+        h('div', { id: 'pages', class: 'pages', title: t('preview') }))),
+    // The tracker is a sibling of the editor layout, not a child of it: hiding the layout must not hide the tracker.
+    h('main', { id: 'tracker', class: 'tracker-view', hidden: true }));
   rerender();
+}
+
+// Two views in one page: the CV, and the list of jobs it went to. The tracker is not a second app, it is the same
+// document's other half, so switching is a swap of what the page shows and nothing reloads.
+function showView(name) {
+  view = name;
+  const layout = document.querySelector('.layout');
+  const tracker = document.getElementById('tracker');
+  const btn = document.getElementById('nav-apps');
+  if (!layout || !tracker) return;
+  layout.hidden = name !== 'editor';
+  tracker.hidden = name !== 'apps';
+  if (btn) btn.classList.toggle('on', name === 'apps');
+  if (name === 'apps') mountTracker(tracker, {
+    doc, t, uiLang,
+    onChange: () => { saveDoc(doc); if (user && !adopting) queueRemote(); },
+  });
 }
 
 function showPanel(e, name) {

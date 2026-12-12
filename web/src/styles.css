@@ -314,3 +314,57 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--ink); }
   .sheet { padding: 16px 14px 56px; max-height: 92vh; }
   .sheet-actions { position: sticky; bottom: 0; background: var(--paper); padding-bottom: 2px; }
 }
+
+/* A field that grows with its text (see autoGrow in app.js): a single-row textarea with no scrollbar and no grabber,
+   so a long mixed-direction value wraps instead of hiding its own beginning. */
+.field-input.grow {
+  resize: none;
+  overflow: hidden;
+  line-height: 1.45;
+  padding-block: 9px;
+  min-height: 38px;
+}
+
+/* ---------------------------------------------------------------- applications
+   The tracker is a view of its own, not a card inside the editor: one column, the same width as the editor, because a
+   list of jobs is read top to bottom. */
+.tracker-view { display: block; max-width: 760px; margin: 0 auto; padding: 14px; }
+.tracker-view[hidden] { display: none; }
+.layout[hidden] { display: none; }
+.tracker-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+.tracker-head h2 { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--muted); }
+.tracker-counts { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
+.pill { padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--wash); }
+.pill.interview { border-color: #cfe3ff; background: #eef5ff; color: #1a4b8f; }
+.pill.offer { border-color: #cdebd8; background: #eefaf1; color: #0f7a4a; }
+.app-add { display: flex; gap: 8px; margin-top: 10px; }
+.app-add .field-input { flex: 1; }
+.app-list { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.app-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px;
+}
+.app-main { display: flex; flex-direction: column; gap: 2px; min-width: 200px; flex: 1; }
+.app-role, .app-company {
+  font: inherit; border: 0; background: transparent; padding: 2px 0; width: 100%; color: var(--ink);
+}
+.app-role { font-size: 15px; font-weight: 600; }
+.app-company { font-size: 13px; color: var(--muted); }
+.app-role:focus, .app-company:focus { outline: none; background: var(--wash); border-radius: 6px; padding-inline: 6px; }
+.app-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.app-date { font: inherit; font-size: 12px; border: 1px solid var(--line); border-radius: 8px; padding: 5px 7px; background: #fcfcfd; color: var(--muted); }
+.app-status { font: inherit; font-size: 12px; border-radius: 999px; padding: 5px 9px; border: 1px solid var(--line); background: var(--wash); }
+.app-status.interview { border-color: #cfe3ff; background: #eef5ff; color: #1a4b8f; }
+.app-status.offer { border-color: #cdebd8; background: #eefaf1; color: #0f7a4a; }
+.app-status.rejected { border-color: #f0d6d2; background: #fdf0ee; color: #8f2a1a; }
+.app-link { font-size: 12px; color: var(--muted); }
+.app-del { font-size: 16px; line-height: 1; padding: 4px 8px; }
+#nav-apps.on { background: var(--wash); color: var(--ink); }
+
+@media (max-width: 900px) {
+  .tracker-view { padding: 10px; }
+  .app-row { align-items: stretch; }
+  .app-meta { justify-content: space-between; width: 100%; }
+  .app-add { flex-direction: column; }
+  .app-add .field-input, .app-add button { min-height: 42px; }
+}
