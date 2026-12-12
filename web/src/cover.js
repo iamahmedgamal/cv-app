@@ -108,7 +108,7 @@ export function buildCoverLetter(input) {
   // argues against the interview it is asking for.
   const { matched, missing } = posting && posting.trim() ? matchPosting(profile, locale, posting) : { matched: [], missing: [] };
   const bullet = strongestBullet(profile, locale);
-  const summary = (profile.summary && profile.summary[locale]) || '';
+  const summary = tidySummary((profile.summary && profile.summary[locale]) || '');
 
   const lines = [];
   if (ar) {
@@ -121,10 +121,10 @@ export function buildCoverLetter(input) {
         : 'أتقدّم لهذه الوظيفة، وأرفق سيرتي الذاتية لهذا الغرض.');
     if (summary) lines.push('', summary);
     if (matched.length) {
-      lines.push('', `ما لاحظته في الإعلان أنه مطلوب — ${listWords(matched.slice(0, 5), 'ar')} — موجود في خبرتي العملية كما هو موضّح في السيرة.`);
+      lines.push('', `من متطلبات الإعلان ${listWords(matched.slice(0, 5).map(printWord), 'ar')}، وكلها موجودة في خبرتي العملية كما هو موضّح في السيرة.`);
     }
-    if (bullet) lines.push('', `ومن أمثلة ما أنجزته: ${bullet.text}`);
-    lines.push('', 'أشكركم على وقتكم، وأنا جاهز لأي استفسار.', '', name || '');
+    if (bullet) lines.push('', `ومن أمثلة ما أنجزته: ${sentence(bullet.text)}`);
+    lines.push('', 'أشكركم على وقتكم، وأنا على استعداد لأي استفسار.', '', name || '');
   } else {
     lines.push('Dear Hiring Manager,');
     lines.push('');
@@ -135,12 +135,34 @@ export function buildCoverLetter(input) {
         : 'I am applying for this role, and my CV is attached.');
     if (summary) lines.push('', summary);
     if (matched.length) {
-      lines.push('', `The posting asks for ${listWords(matched.slice(0, 5), 'en')}, and that is the work my CV describes.`);
+      lines.push('', `The posting asks for ${listWords(matched.slice(0, 5).map(printWord), 'en')}, and that is the work my CV describes.`);
     }
-    if (bullet) lines.push('', `One example: ${bullet.text}`);
+    if (bullet) lines.push('', `One example: ${sentence(bullet.text)}`);
     lines.push('', 'Thank you for your time.', '', name || '');
   }
   return { text: lines.join('\n').replace(/\n{3,}/g, '\n\n').trim(), matched, missing, hasPosting: Boolean(posting && posting.trim()) };
+}
+
+// Words that are abbreviations, not words: they are printed in capitals wherever they appear, in either language,
+// because "sql" inside an Arabic sentence reads like raw data.
+const ACRONYMS = new Set(['sql', 'crm', 'api', 'bi', 'html', 'css', 'js', 'seo', 'sap', 'erp', 'aws', 'gcp', 'ui', 'ux', 'hr', 'pm', 'qa', 'etl', 'c++', 'c#', 'excel']);
+const printWord = (w) => (ACRONYMS.has(w.toLowerCase()) ? w.toUpperCase() : w);
+
+// A summary that came from a bad import can end mid-sentence ("... باستخدام C++ .CRM SQL"). A letter must not repeat
+// that: a trailing fragment with no stop is dropped, so the paragraph ends where a sentence ends.
+function tidySummary(text) {
+  const s = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!s) return '';
+  if (/[.!؟]$/.test(s)) return s;
+  // the last sentence stop, and anything after it that is too short to be a sentence, goes
+  const last = Math.max(s.lastIndexOf('.'), s.lastIndexOf('؟'), s.lastIndexOf('!'));
+  if (last > 20 && s.length - last < 30) return s.slice(0, last).replace(/[\s,،]+$/, '');
+  return s;
+}
+
+function sentence(text) {
+  const t = String(text || '').trim().replace(/[\s,،;؛]+$/, '');
+  return /[.!؟]$/.test(t) ? t : `${t}.`;
 }
 
 function listWords(words, locale) {

@@ -13,6 +13,7 @@ import { docxLines } from './import/docxtext.js';
 import { mountTracker } from './tracker.js';
 import { mountCover } from './coverview.js';
 import { rateCv, grade } from './rate.js';
+import { UI, WORDS, TEMPLATE_LABELS, RATE_TEXT } from './ui.js';
 // The worker is emitted as its own asset, so the editor still loads before anyone imports a CV.
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
@@ -21,107 +22,14 @@ const PRESETS = ['international', 'experienced', 'fresh-graduate', 'service-work
 
 // The ids are the engine's names, not a person's. A picker that reads "sidebarcolour-1" asks the user to learn the
 // registry; these labels say what the look is.
-const TEMPLATE_LABELS = {
-  en: {
-    band: 'Band', bandcolour: 'Band colour', boldheaders: 'Bold headers', cards: 'Cards', classic: 'Classic',
-    clean: 'Clean', compact: 'Compact', creative: 'Creative', executive: 'Executive', framed: 'Framed',
-    institutional: 'Institutional', magazine: 'Magazine', marker: 'Marker', minimal: 'Minimal', organised: 'Organised',
-    sidebar: 'Sidebar', sidebarcolour: 'Sidebar colour', tabular: 'Tabular', timeline: 'Timeline', twotone: 'Two tone',
-  },
-  ar: {
-    band: 'شريط', bandcolour: 'شريط ملوّن', boldheaders: 'عناوين عريضة', cards: 'كروت', classic: 'كلاسيكي',
-    clean: 'نظيف', compact: 'مضغوط', creative: 'إبداعي', executive: 'تنفيذي', framed: 'مؤطّر',
-    institutional: 'مؤسسي', magazine: 'مجلة', marker: 'ماركر', minimal: 'بسيط', organised: 'منظّم',
-    sidebar: 'شريط جانبي', sidebarcolour: 'شريط جانبي ملوّن', tabular: 'جدولي', timeline: 'خط زمني', twotone: 'لونين',
-  },
-};
+
 const templateLabel = (id) => (TEMPLATE_LABELS[uiLang] || TEMPLATE_LABELS.en)[id.replace(/-\d+$/, '')] || id.replace(/-\d+$/, '').replace(/^./, c => c.toUpperCase());
 
-const UI = {
-  ar: {
-    dir: 'rtl', edit: 'تحرير', preview: 'معاينة', download: 'نزّل PDF', personal: 'البيانات الشخصية', summary: 'الملخص',
-    experience: 'الخبرة', education: 'التعليم', skills: 'المهارات', languages: 'اللغات', courses: 'الدورات',
-    sections: 'ترتيب الأقسام وإظهارها', settings: 'إعدادات السيرة', name: 'الاسم', headline: 'المسمى الوظيفي',
-    cvName: 'اسم السيرة (اسم الملف)', photo: 'الصورة', language: 'اللغة',
-    email: 'البريد', phone: 'الهاتف', city: 'المدينة', country: 'البلد', link: 'رابط (LinkedIn مثلًا)',
-    birthDate: 'تاريخ الميلاد', nationality: 'الجنسية', maritalStatus: 'الحالة الاجتماعية', militaryStatus: 'الخدمة العسكرية',
-    drivingLicense: 'رخصة القيادة', title: 'المسمى', company: 'الشركة', location: 'المكان', start: 'من', end: 'إلى',
-    bullets: 'المهام والإنجازات', degree: 'الدرجة', field: 'التخصص', school: 'الجامعة', grade: 'التقدير',
-    skillName: 'المهارة', level: 'المستوى', courseName: 'الدورة', provider: 'الجهة', date: 'التاريخ',
-    add: 'إضافة', remove: 'حذف', template: 'القالب', preset: 'نوع السيرة', locale: 'لغة السيرة', digits: 'الأرقام',
-    dateFormat: 'صيغة التاريخ', fontScale: 'حجم الخط', show: 'إظهار', hide: 'إخفاء', up: 'أعلى', down: 'أسفل',
-    rendering: 'بيجهّز المعاينة…', pages: 'صفحة', empty: 'لسه فاضي', ready: 'المعاينة جاهزة',
-    arField: 'عربي', enField: 'English', newCv: 'سيرة جديدة', reset: 'ابدأ من جديد', confirmReset: 'هتمسح كل حاجة مكتوبة. متأكد؟',
-    importCv: 'استيراد سيرة', importTitle: 'استيراد سيرة موجودة', importHint: 'اختار ملف PDF أو Word، أو اسحب الملف هنا. الملف بيتقرا على جهازك ومش بيتبعت لأي مكان.',
-    importPick: 'اختار ملف', importReading: 'بيقرا الملف…', importNothing: 'مفيش حاجة اتقريت من الملف ده. جرّب ملف تاني أو اكتب السيرة بنفسك.',
-    importFound: 'لقينا كذا حقل. شيل علامة أي حقل مش صح قبل ما نضيفه.', importReview: 'راجعه', importApply: 'ضيف للسيرة',
-    importCancel: 'إلغاء', importDone: 'اتضافت للسيرة', importSource: 'من السطر', importReplace: 'هيستبدل القسم الحالي',
-    importSkipped: 'أسطر مش عرفناها', importNoText: 'الملف ده صور مش نص، فمش بنقدر نقراه.',
-    applications: 'وظائف قدّمت عليها', navApps: 'وظائفي', appHint: 'الصق رابط الوظيفة وهنقرا منه الشركة والوظيفة، وبعدها تسجّل إيه اللي حصل.',
-    appPaste: 'الصق رابط الوظيفة هنا', appAdd: 'أضف', appRole: 'الوظيفة', appCompany: 'الشركة', appOpen: 'افتح الرابط',
-    appTotal: 'وظيفة', status_applied: 'اتقدّمت', status_interview: 'مقابلة', status_offer: 'عرض', status_rejected: 'مرفوض',
-    appAskRole: 'اكتب اسم الوظيفة', appAskCompany: 'اكتب اسم الشركة', appNeeds: 'الرابط مفيهوش اسم الوظيفة — اكتبه هنا',
-    appCheck: 'اتقري من الرابط — راجعه',
-    navCover: 'خطاب التقديم', coverTitle: 'خطاب التقديم', coverHint: 'الصق إعلان الوظيفة، والخطاب هيتكتب من اللي في سيرتك فعلًا. مش بنخترع خبرة مش موجودة.',
-    coverPosting: 'إعلان الوظيفة', coverPaste: 'الصق نص الإعلان هنا', coverGenerate: 'اكتب الخطاب', coverCopy: 'انسخ',
-    coverLetter: 'الخطاب (تقدر تعدّله)', coverMatched: 'كلام الإعلان اللي سيرتك بتغطيه:', coverMissing: 'كلام الإعلان اللي سيرتك مش بتغطيه:',
-    coverNoMatch: 'مفيش كلمات مشتركة بين الإعلان والسيرة — اكتب الفقرة اللي بتوصل خبرتك بالوظيفة بنفسك.',
-    coverHonest: 'الخطاب مبني على حقائق في سيرتك. راجعه قبل ما تبعته، وضيف اللي الإعلان بيطلبه ومش في السيرة.',
-    coverWords: 'كلمة', coverCopied: 'اتنسخ', coverSelect: 'اتحدد — اضغط Ctrl+C',
-  },
-  en: {
-    dir: 'ltr', edit: 'Edit', preview: 'Preview', download: 'Download PDF', personal: 'Personal details', summary: 'Summary',
-    experience: 'Experience', education: 'Education', skills: 'Skills', languages: 'Languages', courses: 'Courses',
-    sections: 'Section order and visibility', settings: 'CV settings', name: 'Name', headline: 'Headline',
-    cvName: 'CV name (file name)', photo: 'Photo', language: 'Language',
-    email: 'Email', phone: 'Phone', city: 'City', country: 'Country', link: 'Link (LinkedIn etc.)',
-    birthDate: 'Date of birth', nationality: 'Nationality', maritalStatus: 'Marital status', militaryStatus: 'Military service',
-    drivingLicense: 'Driving licence', title: 'Title', company: 'Company', location: 'Location', start: 'From', end: 'To',
-    bullets: 'Responsibilities and results', degree: 'Degree', field: 'Field', school: 'School', grade: 'Grade',
-    skillName: 'Skill', level: 'Level', courseName: 'Course', provider: 'Provider', date: 'Date',
-    add: 'Add', remove: 'Remove', template: 'Template', preset: 'CV type', locale: 'CV language', digits: 'Digits',
-    dateFormat: 'Date format', fontScale: 'Text size', show: 'Show', hide: 'Hide', up: 'Up', down: 'Down',
-    rendering: 'Rendering the preview…', pages: 'pages', empty: 'Nothing yet', ready: 'Preview ready',
-    arField: 'عربي', enField: 'English', newCv: 'New CV', reset: 'Start over', confirmReset: 'This clears everything you typed. Sure?',
-    importCv: 'Import a CV', importTitle: 'Import an existing CV', importHint: 'Choose a PDF or Word file, or drop it here. The file is read on your device and is never uploaded.',
-    importPick: 'Choose a file', importReading: 'Reading the file…', importNothing: 'Nothing could be read from that file. Try another file, or type the CV yourself.',
-    importFound: 'Found these fields. Untick anything that is wrong before adding it.', importReview: 'check', importApply: 'Add to my CV',
-    importCancel: 'Cancel', importDone: 'added to your CV', importSource: 'from', importReplace: 'replaces the current section',
-    importSkipped: 'lines we could not place', importNoText: 'That file is images, not text, so it cannot be read.',
-    applications: 'Applications', navApps: 'Applications', appHint: 'Paste a job link: the company and the role are read from it, then you record what came back.',
-    appPaste: 'Paste a job link', appAdd: 'Add', appRole: 'Role', appCompany: 'Company', appOpen: 'Open link',
-    appTotal: 'applications', status_applied: 'Applied', status_interview: 'Interview', status_offer: 'Offer', status_rejected: 'Rejected',
-    appAskRole: 'Type the role', appAskCompany: 'Type the company', appNeeds: 'this link does not name the job — type it here',
-    appCheck: 'read from the link — check it',
-    navCover: 'Cover letter', coverTitle: 'Cover letter', coverHint: 'Paste the job posting and the letter is built from what your CV actually says. It never invents experience.',
-    coverPosting: 'Job posting', coverPaste: 'Paste the posting here', coverGenerate: 'Write the letter', coverCopy: 'Copy',
-    coverLetter: 'The letter (edit it)', coverMatched: 'The posting asks for, and your CV covers:', coverMissing: 'The posting asks for, and your CV does not cover:',
-    coverNoMatch: 'No words in common between the posting and the CV — write the paragraph that connects your experience to this job.',
-    coverHonest: 'Built from facts in your CV. Read it before sending, and add what the posting asks for that the CV does not cover.',
-    coverWords: 'words', coverCopied: 'copied', coverSelect: 'selected — press Ctrl+C',
-  },
-};
+
 
 // The document stores ids, not words: a section kind, a marital status, a language level, a CV type. They are printed
 // through these tables, so a screen is never half Arabic and half English. A value with no entry prints as it is.
-const WORDS = {
-  ar: {
-    section: { personal: 'البيانات الشخصية', summary: 'الملخص', experience: 'الخبرة', education: 'التعليم', skills: 'المهارات', languages: 'اللغات', courses: 'الدورات' },
-    maritalStatus: { single: 'أعزب', married: 'متزوج', divorced: 'مطلق', widowed: 'أرمل' },
-    militaryStatus: { completed: 'أدى الخدمة', postponed: 'مؤجل', exempt: 'معفى' },
-    level: { native: 'اللغة الأم', fluent: 'بطلاقة', advanced: 'متقدم', intermediate: 'متوسط', basic: 'مبتدئ' },
-    preset: { international: 'قالب دولي', experienced: 'ذو خبرة', 'fresh-graduate': 'حديث التخرج', 'service-worker': 'عامل خدمة', 'no-personal-data': 'من غير بيانات شخصية', custom: 'مخصص' },
-    dateFormat: { 'MMM YYYY': 'يناير 2024', 'MM/YYYY': '٠١/٢٠٢٤', YYYY: '٢٠٢٤' },
-  },
-  en: {
-    section: { personal: 'Personal details', summary: 'Summary', experience: 'Experience', education: 'Education', skills: 'Skills', languages: 'Languages', courses: 'Courses' },
-    maritalStatus: { single: 'Single', married: 'Married', divorced: 'Divorced', widowed: 'Widowed' },
-    militaryStatus: { completed: 'Completed', postponed: 'Postponed', exempt: 'Exempt' },
-    level: { native: 'Native', fluent: 'Fluent', advanced: 'Advanced', intermediate: 'Intermediate', basic: 'Basic' },
-    preset: { international: 'International', experienced: 'Experienced', 'fresh-graduate': 'Fresh graduate', 'service-worker': 'Service worker', 'no-personal-data': 'No personal data', custom: 'Custom' },
-    dateFormat: { 'MMM YYYY': 'Jan 2024', 'MM/YYYY': '01/2024', YYYY: '2024' },
-  },
-};
+
 const word = (group, value) => ((WORDS[uiLang] || WORDS.en)[group] || {})[value] || value;
 
 const doc = loadDoc();
@@ -524,60 +432,7 @@ function normalizeOrders() {
 
 // ---------------------------------------------------------------- rating
 // The score is a summary of named findings, never a number on its own: each line says what is wrong and what to do.
-const RATE_TEXT = {
-  ar: {
-    contact_none: 'لا يوجد بريد إلكتروني ولا رقم هاتف، فلا يمكن لأحد أن يتواصل معك. أضِف وسيلة تواصل واحدة على الأقل.',
-    contact_no_email: 'لا يوجد بريد إلكتروني. أضِف بريدًا تتابعه.',
-    contact_no_phone: 'لا يوجد رقم هاتف. أضِف رقمًا يمكن الاتصال به.',
-    no_name: 'الاسم غير مكتوب. اكتبه كما في أوراقك الرسمية.',
-    no_headline: 'لا يوجد مسمّى وظيفي تحت الاسم. أضِف مسمّاك في سطر واحد.',
-    no_location: 'لا توجد مدينة ولا بلد. أضِف المدينة والبلد.',
-    summary_missing: 'لا يوجد ملخص. اكتب ثلاثة أسطر تلخّص خبرتك وأقوى ما أنجزته.',
-    summary_short: 'الملخص قصير جدًا. وسّعه إلى نحو ثلاثة أسطر.',
-    summary_long: 'الملخص طويل. اختصره في أهم ثلاث نقاط.',
-    experience_missing: 'لا توجد خبرة مكتوبة. أضِف وظيفة واحدة على الأقل بتواريخها.',
-    job_no_start: 'إحدى الوظائف بلا تاريخ بداية. أضِف تاريخ البدء.',
-    job_no_end: 'إحدى الوظائف بلا تاريخ نهاية. أضِف تاريخ الانتهاء أو اكتب «حتى الآن».',
-    job_few_bullets: 'إحدى الوظائف بأقل من نقطتي إنجاز. أضِف ما أنجزته فيها.',
-    job_no_company: 'إحدى الوظائف بلا اسم جهة العمل. اكتب اسم الشركة.',
-    no_numbers: 'لا يوجد رقم واحد في الإنجازات. أضِف نسبة أو مبلغًا أو عددًا إلى نقطة واحدة على الأقل.',
-    few_numbers: 'قليل من الإنجازات يحمل رقمًا. أضِف رقمًا إلى نقطة أو نقطتين.',
-    weak_bullets: 'نقاط كثيرة تبدأ باسم لا بفعل. ابدأ كل نقطة بفعل مثل «أدرت» أو «خفّضت».',
-    few_skills: 'المهارات أقل من خمس. أضِف المهارات التي تستخدمها فعلًا.',
-    no_languages: 'لا توجد لغات. أضِف اللغات ومستوى كل لغة.',
-    language_no_level: 'لغة بلا مستوى. حدّد مستواك فيها.',
-    no_education: 'لا يوجد تعليم. أضِف مؤهلك الدراسي.',
-    gap: 'فجوة أكثر من سنة بين وظيفتين. أضِف ما كنت تفعله فيها.',
-    too_long: 'السيرة أطول من اللازم. اختصرها إلى صفحتين.',
-    one_language: 'السيرة بلغة واحدة. املأ حقول اللغة الأخرى إن كنت ستتقدّم بها.',
-  },
-  en: {
-    contact_none: 'There is no email and no phone, so nobody can reach you. Add one way to get in touch.',
-    contact_no_email: 'There is no email address. Add one you actually read.',
-    contact_no_phone: 'There is no phone number. Add one that can be called.',
-    no_name: 'The name is missing. Write it as it appears on your official papers.',
-    no_headline: 'There is no job title under the name. Add it in one line.',
-    no_location: 'There is no city or country. Add both.',
-    summary_missing: 'There is no summary. Write three lines on your experience and your strongest result.',
-    summary_short: 'The summary is very short. Bring it to about three lines.',
-    summary_long: 'The summary is long. Cut it to the three points that matter.',
-    experience_missing: 'There is no experience. Add at least one job with its dates.',
-    job_no_start: 'One job has no start date. Add it.',
-    job_no_end: 'One job has no end date. Add it, or write "present".',
-    job_few_bullets: 'One job has fewer than two achievement lines. Add what you got done there.',
-    job_no_company: 'One job has no employer. Write the company name.',
-    no_numbers: 'Not one number appears in the achievements. Add a percentage, an amount or a count to at least one line.',
-    few_numbers: 'Few achievement lines carry a number. Add one to a line or two.',
-    weak_bullets: 'Many lines open with a noun instead of a verb. Open each with a verb such as "managed" or "cut".',
-    few_skills: 'There are fewer than five skills. Add the ones you actually use.',
-    no_languages: 'There are no languages. Add them, with a level for each.',
-    language_no_level: 'One language has no level. Set it.',
-    no_education: 'There is no education. Add your degree.',
-    gap: 'There is a gap of more than a year between two jobs. Say what you did in it.',
-    too_long: 'The CV is longer than it needs to be. Cut it to two pages.',
-    one_language: 'The CV exists in one language only. Fill the other fields if you will apply with it.',
-  },
-};
+
 
 function ratingCard() {
   const card = h('section', { class: 'card rating-card', id: 'rating-card' });
