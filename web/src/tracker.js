@@ -165,8 +165,10 @@ export function mountTracker(host, ctx) {
       const status = h('select', { class: `app-status ${app.status}` },
         STATUSES.map(s => h('option', { value: s, selected: app.status === s }, t(`status_${s}`))));
       status.addEventListener('change', () => { app.status = status.value; onChange(); render(); });
-      const needs = !app.role && !app.company;
-      const check = app.guessed && !app.checked;
+      // A row without a role is incomplete whatever the company says, and a "check" note only makes sense over a value
+      // that was actually read.
+      const needs = !app.role;
+      const check = !needs && app.guessed && !app.checked;
       return h('li', { class: `app-row${needs ? ' needs' : ''}${check ? ' check' : ''}` },
         h('div', { class: 'app-main' },
           field('role', 'app-role', needs ? t('appAskRole') : t('appRole')),

@@ -104,6 +104,8 @@ export function buildCoverLetter(input) {
   const name = input.name || (profile.personal.fullName && profile.personal.fullName[locale]) || '';
   const role = (input.role || '').trim() || firstRole(profile, locale);
   const company = (input.company || '').trim();
+  // `missing` is returned for the screen only. It never enters the letter: a letter that lists what the person cannot do
+  // argues against the interview it is asking for.
   const { matched, missing } = posting && posting.trim() ? matchPosting(profile, locale, posting) : { matched: [], missing: [] };
   const bullet = strongestBullet(profile, locale);
   const summary = (profile.summary && profile.summary[locale]) || '';
@@ -122,7 +124,6 @@ export function buildCoverLetter(input) {
       lines.push('', `ما لاحظته في الإعلان أنه مطلوب — ${listWords(matched.slice(0, 5), 'ar')} — موجود في خبرتي العملية كما هو موضّح في السيرة.`);
     }
     if (bullet) lines.push('', `ومن أمثلة ما أنجزته: ${bullet.text}`);
-    if (missing.length) lines.push('', `ولم أجد في سيرتي ما يغطي ${listWords(missing.slice(0, 3), 'ar')} بشكل مباشر، وأحب أن أوضّحه في المقابلة.`);
     lines.push('', 'أشكركم على وقتكم، وأنا جاهز لأي استفسار.', '', name || '');
   } else {
     lines.push('Dear Hiring Manager,');
@@ -137,7 +138,6 @@ export function buildCoverLetter(input) {
       lines.push('', `The posting asks for ${listWords(matched.slice(0, 5), 'en')}, and that is the work my CV describes.`);
     }
     if (bullet) lines.push('', `One example: ${bullet.text}`);
-    if (missing.length) lines.push('', `My CV does not speak directly to ${listWords(missing.slice(0, 3), 'en')}, and I would be glad to cover that in an interview.`);
     lines.push('', 'Thank you for your time.', '', name || '');
   }
   return { text: lines.join('\n').replace(/\n{3,}/g, '\n\n').trim(), matched, missing, hasPosting: Boolean(posting && posting.trim()) };
