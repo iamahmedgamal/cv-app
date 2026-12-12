@@ -58,6 +58,7 @@ const UI = {
     applications: 'وظائف قدّمت عليها', navApps: 'وظائفي', appHint: 'الصق رابط الوظيفة وهنقرا منه الشركة والوظيفة، وبعدها تسجّل إيه اللي حصل.',
     appPaste: 'الصق رابط الوظيفة هنا', appAdd: 'أضف', appRole: 'الوظيفة', appCompany: 'الشركة', appOpen: 'افتح الرابط',
     appTotal: 'وظيفة', status_applied: 'اتقدّمت', status_interview: 'مقابلة', status_offer: 'عرض', status_rejected: 'مرفوض',
+    appAskRole: 'اكتب اسم الوظيفة', appAskCompany: 'اكتب اسم الشركة', appNeeds: 'الرابط مفيهوش اسم الوظيفة — اكتبه هنا',
   },
   en: {
     dir: 'ltr', edit: 'Edit', preview: 'Preview', download: 'Download PDF', personal: 'Personal details', summary: 'Summary',
@@ -81,6 +82,7 @@ const UI = {
     applications: 'Applications', navApps: 'Applications', appHint: 'Paste a job link: the company and the role are read from it, then you record what came back.',
     appPaste: 'Paste a job link', appAdd: 'Add', appRole: 'Role', appCompany: 'Company', appOpen: 'Open link',
     appTotal: 'applications', status_applied: 'Applied', status_interview: 'Interview', status_offer: 'Offer', status_rejected: 'Rejected',
+    appAskRole: 'Type the role', appAskCompany: 'Type the company', appNeeds: 'this link does not name the job — type it here',
   },
 };
 

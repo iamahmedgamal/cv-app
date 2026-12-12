@@ -368,3 +368,9 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--ink); }
   .app-add { flex-direction: column; }
   .app-add .field-input, .app-add button { min-height: 42px; }
 }
+
+/* A row the link could not name says so: the fields ask for what is missing and the row is marked, instead of showing
+   two placeholder words that look like data. */
+.app-row.needs { border-color: #f0d6b0; background: #fffcf7; }
+.app-needs { font-size: 11px; color: #8a4b00; }
+.app-role[data-empty="true"]::placeholder, .app-company::placeholder { color: #a08256; font-weight: 500; }

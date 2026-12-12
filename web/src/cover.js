@@ -1,0 +1,146 @@
+// A cover letter drafted from the CV and the job posting, on the device, with no model and no network.
+//
+// This is deliberately not "write me a letter": a letter that invents experience is worse than no letter, and a CV
+// builder that claims things the CV does not contain is a liability for the person sending it. So the letter is
+// assembled from facts that are already in the document, and it names the words the posting asks for that the CV can
+// actually back up. What it cannot find, it says out loud in the review line, and the person writes that part.
+//
+// Everything here is a pure function of (document, posting text), which is why it can be measured in Node.
+
+const STOP = new Set(`a an the and or but if then than that this these those to of in on at for with from by as is are was were be been being
+we you they he she it our your their his her its i me my mine us them will would can could should must may might do does did done have has had
+not no yes all any more most other some such only own same so too very just about into over under again further once here there when where why how
+what which who whom whose while during before after above below up down out off between both each few many much every either neither
+job role position work working experience years year team teams company companies candidate candidates applicant applicants application
+apply applying please required requirements responsibilities responsibility skills skill ability able strong good great excellent
+the and with for you your we our will are is be a an of to in on at as by or from this that it its
+و في من على إلى عن مع أن إن كان كانت هذا هذه ذلك تلك التي الذي الذين ما لا لم لن هل ثم قد كل بعض غير بين عند حتى أو أي أيضا نحن هم هو هي
+لدى خلال بعد قبل حول دون سوف يتم يمكن يجب علينا لديها لديه وظيفة وظائف شركة شركات فريق فرق خبرة سنوات سنة مهارات مهارة مسؤوليات متطلبات
+مطلوب مطلوبة الرجاء يرجى لدينا نبحث نبحث عن مميزات مزايا القدرة قادر جيد جيدة ممتاز ممتازة العمل`
+  .split(/\s+/).filter(Boolean));
+
+const norm = (s) => String(s || '').toLowerCase()
+  .replace(/[\u064B-\u065F\u0670]/g, '')
+  .replace(/[^\p{L}\p{N}\s+#.]/gu, ' ')
+  .replace(/\s+/g, ' ')
+  .trim();
+
+const stripClitic = (w) => (/^[\u0621-\u064A]/.test(w) && w.length > 4 ? w.replace(/^(?:وال|بال|فال|كال|لل|و|ل|ب|ف|ك)(?=[\u0621-\u064A]{3,})/, '') : w);
+
+export function keywords(text, limit = 40) {
+  const counts = new Map();
+  for (const raw of norm(text).split(' ')) {
+    const w = stripClitic(raw.replace(/^[.]+|[.]+$/g, ''));
+    if (w.length < 3 || STOP.has(w)) continue;
+    counts.set(w, (counts.get(w) || 0) + 1);
+  }
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || b[0].length - a[0].length)
+    .slice(0, limit)
+    .map(([w, n]) => ({ word: w, n }));
+}
+
+// What the CV can honestly claim: the words it contains, from skills, titles, summary and bullets.
+export function cvVocabulary(profile, locale) {
+  const parts = [];
+  const push = (v) => { if (v) parts.push(typeof v === 'string' ? v : Object.values(v).join(' ')); };
+  push(profile.summary && profile.summary[locale]);
+  for (const s of profile.skills || []) push(s.name && (s.name.und || s.name[locale]));
+  for (const e of profile.experience || []) {
+    push(e.title && e.title[locale]);
+    push(e.company && e.company.und);
+    for (const b of e.bullets || []) push(b.text && b.text[locale]);
+  }
+  for (const e of profile.education || []) { push(e.degree && e.degree[locale]); push(e.field && e.field[locale]); }
+  for (const c of profile.courses || []) push(c.name && c.name[locale]);
+  return new Set(norm(parts.join(' ')).split(' ').filter(Boolean));
+}
+
+// The posting words this CV can back up, and the ones it cannot. Both are useful: the first is the letter's spine, the
+// second is what the person has to answer themselves.
+export function matchPosting(profile, locale, posting) {
+  const vocab = cvVocabulary(profile, locale);
+  const matched = []; const missing = [];
+  for (const k of keywords(posting, 60)) {
+    if (vocab.has(k.word)) { if (matched.length < 12) matched.push(k.word); }
+    else if (missing.length < 12 && k.word.length > 3) missing.push(k.word);
+  }
+  return { matched, missing };
+}
+
+// A bullet that carries a number is the strongest sentence a CV has; the letter quotes it rather than paraphrasing it
+// into something the person cannot defend.
+export function strongestBullet(profile, locale) {
+  const bullets = [];
+  for (const e of profile.experience || []) for (const b of e.bullets || []) {
+    const t = b.text && b.text[locale];
+    if (t && t.trim()) bullets.push({ text: t.trim(), score: /\d/.test(t) ? 2 : 1, title: (e.title && e.title[locale]) || '' });
+  }
+  bullets.sort((a, b) => b.score - a.score || b.text.length - a.text.length);
+  return bullets[0] || null;
+}
+
+// The role the letter names is the CV's headline, not the first job title: a job title can carry the dates it was
+// printed beside ("مدير حساب يناير 2022"), and a letter that opens with that reads as a machine wrote it.
+const firstRole = (profile, locale) => {
+  const headline = profile.personal && profile.personal.headline && profile.personal.headline[locale];
+  if (headline && headline.trim()) return headline.trim();
+  const e = (profile.experience || [])[0];
+  const t = e && e.title ? (e.title[locale] || '') : '';
+  return t.replace(/\s*(?:\d{4}.*|(?:[A-Za-z]{3,9}\.?\s*)?\d{4})\s*$/, '').trim();
+};
+
+/**
+ * @param {{profile:any, locale:'ar'|'en', posting:string, role?:string, company?:string, name?:string}} input
+ * @returns {{text:string, matched:string[], missing:string[], hasPosting:boolean}}
+ */
+export function buildCoverLetter(input) {
+  const { profile, locale, posting } = input;
+  const ar = locale === 'ar';
+  const name = input.name || (profile.personal.fullName && profile.personal.fullName[locale]) || '';
+  const role = (input.role || '').trim() || firstRole(profile, locale);
+  const company = (input.company || '').trim();
+  const { matched, missing } = posting && posting.trim() ? matchPosting(profile, locale, posting) : { matched: [], missing: [] };
+  const bullet = strongestBullet(profile, locale);
+  const summary = (profile.summary && profile.summary[locale]) || '';
+
+  const lines = [];
+  if (ar) {
+    lines.push('السلام عليكم ورحمة الله وبركاته،');
+    lines.push('');
+    lines.push(role && company
+      ? `أتقدّم لوظيفة ${role} في ${company}، وأرفق سيرتي الذاتية لهذا الغرض.`
+      : role
+        ? `أتقدّم لوظيفة ${role}، وأرفق سيرتي الذاتية لهذا الغرض.`
+        : 'أتقدّم لهذه الوظيفة، وأرفق سيرتي الذاتية لهذا الغرض.');
+    if (summary) lines.push('', summary);
+    if (matched.length) {
+      lines.push('', `ما لاحظته في الإعلان أنه مطلوب — ${listWords(matched.slice(0, 5), 'ar')} — موجود في خبرتي العملية كما هو موضّح في السيرة.`);
+    }
+    if (bullet) lines.push('', `ومن أمثلة ما أنجزته: ${bullet.text}`);
+    if (missing.length) lines.push('', `ولم أجد في سيرتي ما يغطي ${listWords(missing.slice(0, 3), 'ar')} بشكل مباشر، وأحب أن أوضّحه في المقابلة.`);
+    lines.push('', 'أشكركم على وقتكم، وأنا جاهز لأي استفسار.', '', name || '');
+  } else {
+    lines.push('Dear Hiring Manager,');
+    lines.push('');
+    lines.push(role && company
+      ? `I am applying for the ${role} role at ${company}, and my CV is attached.`
+      : role
+        ? `I am applying for the ${role} role, and my CV is attached.`
+        : 'I am applying for this role, and my CV is attached.');
+    if (summary) lines.push('', summary);
+    if (matched.length) {
+      lines.push('', `The posting asks for ${listWords(matched.slice(0, 5), 'en')}, and that is the work my CV describes.`);
+    }
+    if (bullet) lines.push('', `One example: ${bullet.text}`);
+    if (missing.length) lines.push('', `My CV does not speak directly to ${listWords(missing.slice(0, 3), 'en')}, and I would be glad to cover that in an interview.`);
+    lines.push('', 'Thank you for your time.', '', name || '');
+  }
+  return { text: lines.join('\n').replace(/\n{3,}/g, '\n\n').trim(), matched, missing, hasPosting: Boolean(posting && posting.trim()) };
+}
+
+function listWords(words, locale) {
+  const sep = locale === 'ar' ? '، ' : ', ';
+  if (words.length <= 1) return words[0] || '';
+  return `${words.slice(0, -1).join(sep)} ${locale === 'ar' ? 'و' : 'and'} ${words[words.length - 1]}`;
+}

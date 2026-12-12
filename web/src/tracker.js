@@ -42,10 +42,17 @@ export function readJobUrl(raw) {
   try { url = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`); } catch { return null; }
   const host = url.hostname.replace(/^www\./, '');
   const parts = url.pathname.split('/').filter(Boolean);
+  // A slug that is an id is not a name: "9f2c1a3b-77aa", "4012345" and "abc123def456" are all ids, and a role field
+  // holding one looks filled in and tells the person nothing.
+  const looksLikeId = (s) => /^[0-9a-f]{6,}(?:[-_][0-9a-f]{2,})*$/i.test(s) || /^\d{4,}$/.test(s) || /^[0-9a-f]{8}-[0-9a-f]{4}/i.test(s);
   const title = (slug) => {
     const s = decodeURIComponent(slug || '').replace(/\.(html?|php|aspx)$/i, '');
-    if (!s || /^\d+$/.test(s)) return '';
-    return s.replace(/[-_+]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/^./, c => c.toUpperCase()).slice(0, 80);
+    if (!s || looksLikeId(s)) return '';
+    const words = s.replace(/[-_+]+/g, ' ').replace(/\s+/g, ' ').trim();
+    // A segment that is mostly an id ("job 9f2c1a3b 77aa") is dropped rather than shown as a role.
+    const kept = words.split(' ').filter(w => !looksLikeId(w)).join(' ');
+    if (!kept || looksLikeId(kept.replace(/\s/g, ''))) return '';
+    return kept.replace(/^./, c => c.toUpperCase()).slice(0, 80);
   };
   let company = '';
   let role = '';
@@ -114,6 +121,9 @@ export function mountTracker(host, ctx) {
     list.push(blankApplication(parsed));
     onChange();
     render();
+    // If the link said nothing about the job, the cursor lands where the person has to type.
+    const fresh = host.querySelector('.app-row .app-role[data-empty="true"]');
+    if (fresh) fresh.focus();
   };
 
   const render = () => {
@@ -122,6 +132,7 @@ export function mountTracker(host, ctx) {
       const field = (key, cls, placeholder) => {
         const input = h('input', { class: cls, value: app[key] || '', placeholder: placeholder || '', dir: 'auto' });
         input.addEventListener('input', () => { app[key] = input.value; onChange(); });
+        if (!app[key] && key === 'role') input.dataset.empty = 'true';
         return input;
       };
       const date = h('input', { class: 'app-date', type: 'date', value: app.date || '' });
@@ -129,10 +140,12 @@ export function mountTracker(host, ctx) {
       const status = h('select', { class: `app-status ${app.status}` },
         STATUSES.map(s => h('option', { value: s, selected: app.status === s }, t(`status_${s}`))));
       status.addEventListener('change', () => { app.status = status.value; onChange(); render(); });
-      return h('li', { class: 'app-row' },
+      const needs = !app.role && !app.company;
+      return h('li', { class: `app-row${needs ? ' needs' : ''}` },
         h('div', { class: 'app-main' },
-          field('role', 'app-role', t('appRole')),
-          field('company', 'app-company', t('appCompany'))),
+          field('role', 'app-role', needs ? t('appAskRole') : t('appRole')),
+          field('company', 'app-company', needs ? t('appAskCompany') : t('appCompany')),
+          needs ? h('span', { class: 'app-needs' }, t('appNeeds')) : null),
         h('div', { class: 'app-meta' },
           date,
           status,
