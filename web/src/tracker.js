@@ -32,8 +32,12 @@ const today = () => {
 
 /**
  * What a job URL already tells us. Every pattern here is a real board: the company is the first path segment on
- * Greenhouse and Lever, a subdomain on Workable and Recruitee, and the slug on SmartRecruiters. Anything else keeps the
- * host name as a guess the person can overwrite, and the role is left empty rather than invented.
+ * Greenhouse and Lever, a subdomain on Workable and Recruitee, and LinkedIn carries the title in the slug
+ * ("key-account-manager-at-acme-3812345678").
+ *
+ * A value read from a slug is a *guess*, and it is marked as one in the row rather than presented as fact: the person
+ * sees the best reading of their own link and corrects it in place, which is the same pattern the importer uses. A
+ * blank field is the fallback for a link that genuinely carries nothing (a bare numeric job id), not the default.
  */
 export function readJobUrl(raw) {
   const text = String(raw || '').trim();
@@ -42,46 +46,65 @@ export function readJobUrl(raw) {
   try { url = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`); } catch { return null; }
   const host = url.hostname.replace(/^www\./, '');
   const parts = url.pathname.split('/').filter(Boolean);
-  // A slug that is an id is not a name: "9f2c1a3b-77aa", "4012345" and "abc123def456" are all ids, and a role field
-  // holding one looks filled in and tells the person nothing.
-  const looksLikeId = (s) => /^[0-9a-f]{6,}(?:[-_][0-9a-f]{2,})*$/i.test(s) || /^\d{4,}$/.test(s) || /^[0-9a-f]{8}-[0-9a-f]{4}/i.test(s);
-  const title = (slug) => {
-    const s = decodeURIComponent(slug || '').replace(/\.(html?|php|aspx)$/i, '');
-    if (!s || looksLikeId(s)) return '';
-    const words = s.replace(/[-_+]+/g, ' ').replace(/\s+/g, ' ').trim();
-    // A segment that is mostly an id ("job 9f2c1a3b 77aa") is dropped rather than shown as a role.
-    const kept = words.split(' ').filter(w => !looksLikeId(w)).join(' ');
-    if (!kept || looksLikeId(kept.replace(/\s/g, ''))) return '';
-    return kept.replace(/^./, c => c.toUpperCase()).slice(0, 80);
+  // An id, a uuid, or a slug made only of hex pieces: none of them is a role.
+  const looksLikeId = (v) => {
+    const t = String(v || '').replace(/[-_]/g, '');
+    return /^[0-9a-f]{6,}$/i.test(t) && (/\d/.test(t)) || /^\d{3,}$/.test(v);
   };
-  let company = '';
-  let role = '';
+  // Path words that describe the site's plumbing, not the job.
+  const PLUMBING = new Set(['jobs', 'job', 'positions', 'position', 'o', 'j', 'p', 'view', 'careers', 'career', 'apply', 'opening', 'openings', 'detail', 'details']);
+  const HOST_GENERIC = new Set(['careers', 'career', 'jobs', 'job', 'apply', 'boards', 'board', 'hire', 'hiring', 'recruiting', 'talent']);
+  const pretty = (slug) => {
+    if (PLUMBING.has(String(slug || '').toLowerCase())) return '';
+    if (looksLikeId(slug)) return '';
+    const words = decodeURIComponent(slug || '')
+      .replace(/\.(html?|php|aspx)$/i, '')
+      .replace(/[-_+]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const kept = words.split(' ').filter(w => !looksLikeId(w)).join(' ');
+    if (!kept) return '';
+    return kept.replace(/^./, c => c.toUpperCase()).slice(0, 90);
+  };
+  let company = ''; let role = ''; let guessed = false;
+  const fromSlug = (slug, isCompany) => { const v = pretty(slug); if (v) { if (isCompany) company = company || v; else role = role || v; guessed = true; } };
+
   if (host === 'boards.greenhouse.io' || host === 'job-boards.greenhouse.io') {
-    company = title(parts[0]);
-    role = title(parts[2]);
+    fromSlug(parts[0], true);
+    fromSlug(parts[parts.length - 1], false);
+    if (!role && parts.length > 2) fromSlug(parts[parts.length - 2], false);
   } else if (host === 'jobs.lever.co') {
-    company = title(parts[0]);
-    role = title(parts[1]);
+    fromSlug(parts[0], true);
+    fromSlug(parts[1], false);
   } else if (host.endsWith('.workable.com')) {
-    company = title(host.split('.')[0]);
-    role = title(parts[1] || parts[0]);
+    fromSlug(host.split('.')[0], true);
+    fromSlug(parts[1] || parts[0], false);
   } else if (host.endsWith('.recruitee.com')) {
-    company = title(host.split('.')[0]);
-    role = title(parts[1]);
+    fromSlug(host.split('.')[0], true);
+    fromSlug(parts[1], false);
   } else if (host === 'jobs.smartrecruiters.com') {
-    company = title(parts[0]);
-    role = title(parts[1]);
-  } else if (host === 'www.linkedin.com' || host === 'linkedin.com') {
-    // A LinkedIn job id says nothing about the employer, and the page is not fetched to find out.
-    role = '';
-  } else if (host === 'wuzzuf.net' || host === 'www.wuzzuf.net' || host === 'bayt.com' || host === 'www.bayt.com') {
+    fromSlug(parts[0], true);
+    fromSlug(parts[1], false);
+  } else if (host === 'linkedin.com') {
+    // /jobs/view/<title-slug>-at-<company>-<id>, or /jobs/view/<id> when the link carries nothing readable.
+    const slug = parts[0] === 'jobs' && parts[1] === 'view' ? parts.slice(2).join('-') : '';
+    const cleaned = slug.replace(/-?\d{6,}$/, '');
+    const at = cleaned.split(/-at-/i);
+    if (at.length === 2) { role = pretty(at[0]); company = pretty(at[1]); guessed = Boolean(role || company); }
+    else if (cleaned && !looksLikeId(cleaned)) { role = pretty(cleaned); guessed = Boolean(role); }
+  } else if (host === 'wuzzuf.net' || host === 'bayt.com') {
     const last = parts[parts.length - 1] || '';
-    role = title(last.replace(/-jobs?-.*$/i, '').replace(/-j\d+$/i, ''));
+    const cleaned = last.replace(/-jobs?-.*$/i, '').replace(/-j\d+$/i, '');
+    role = pretty(cleaned);
+    guessed = Boolean(role);
   } else {
-    company = title(host.split('.')[0]);
-    role = title(parts[parts.length - 1]);
+    // careers.somecompany.com names the company in the second label, not in "careers".
+    const labels = host.split('.');
+    const companyLabel = labels.find(l => !HOST_GENERIC.has(l)) || labels[0];
+    fromSlug(companyLabel, true);
+    fromSlug(parts[parts.length - 1], false);
   }
-  return { url: url.toString(), host, company, role };
+  return { url: url.toString(), host, company, role, guessed };
 }
 
 export function blankApplication(parsed) {
@@ -89,6 +112,8 @@ export function blankApplication(parsed) {
     id: `a${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`,
     role: (parsed && parsed.role) || '',
     company: (parsed && parsed.company) || '',
+    guessed: Boolean(parsed && parsed.guessed),
+    checked: false,
     url: (parsed && parsed.url) || '',
     date: today(),
     status: 'applied',
@@ -131,7 +156,7 @@ export function mountTracker(host, ctx) {
     const rows = sortApplications(list).map((app) => {
       const field = (key, cls, placeholder) => {
         const input = h('input', { class: cls, value: app[key] || '', placeholder: placeholder || '', dir: 'auto' });
-        input.addEventListener('input', () => { app[key] = input.value; onChange(); });
+        input.addEventListener('input', () => { app[key] = input.value; app.checked = true; onChange(); });
         if (!app[key] && key === 'role') input.dataset.empty = 'true';
         return input;
       };
@@ -141,11 +166,12 @@ export function mountTracker(host, ctx) {
         STATUSES.map(s => h('option', { value: s, selected: app.status === s }, t(`status_${s}`))));
       status.addEventListener('change', () => { app.status = status.value; onChange(); render(); });
       const needs = !app.role && !app.company;
-      return h('li', { class: `app-row${needs ? ' needs' : ''}` },
+      const check = app.guessed && !app.checked;
+      return h('li', { class: `app-row${needs ? ' needs' : ''}${check ? ' check' : ''}` },
         h('div', { class: 'app-main' },
           field('role', 'app-role', needs ? t('appAskRole') : t('appRole')),
           field('company', 'app-company', needs ? t('appAskCompany') : t('appCompany')),
-          needs ? h('span', { class: 'app-needs' }, t('appNeeds')) : null),
+          needs ? h('span', { class: 'app-needs' }, t('appNeeds')) : check ? h('span', { class: 'app-needs' }, t('appCheck')) : null),
         h('div', { class: 'app-meta' },
           date,
           status,

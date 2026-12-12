@@ -60,8 +60,12 @@ export function cvVocabulary(profile, locale) {
 // second is what the person has to answer themselves.
 export function matchPosting(profile, locale, posting) {
   const vocab = cvVocabulary(profile, locale);
+  // The job title's own words are not evidence of anything: "account" and "manager" match because the posting and the
+  // headline both name the job. What is worth naming is the rest — the tools, the methods, the domain.
+  const headline = new Set(norm((profile.personal && profile.personal.headline && profile.personal.headline[locale]) || '').split(' '));
   const matched = []; const missing = [];
   for (const k of keywords(posting, 60)) {
+    if (headline.has(k.word)) continue;
     if (vocab.has(k.word)) { if (matched.length < 12) matched.push(k.word); }
     else if (missing.length < 12 && k.word.length > 3) missing.push(k.word);
   }

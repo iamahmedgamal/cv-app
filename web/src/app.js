@@ -11,6 +11,7 @@ import { mergeOnSignIn, pdfFileName } from './shape.js';
 import { parseCv } from './import/parse.js';
 import { docxLines } from './import/docxtext.js';
 import { mountTracker } from './tracker.js';
+import { mountCover } from './coverview.js';
 // The worker is emitted as its own asset, so the editor still loads before anyone imports a CV.
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
@@ -59,6 +60,13 @@ const UI = {
     appPaste: 'الصق رابط الوظيفة هنا', appAdd: 'أضف', appRole: 'الوظيفة', appCompany: 'الشركة', appOpen: 'افتح الرابط',
     appTotal: 'وظيفة', status_applied: 'اتقدّمت', status_interview: 'مقابلة', status_offer: 'عرض', status_rejected: 'مرفوض',
     appAskRole: 'اكتب اسم الوظيفة', appAskCompany: 'اكتب اسم الشركة', appNeeds: 'الرابط مفيهوش اسم الوظيفة — اكتبه هنا',
+    appCheck: 'اتقري من الرابط — راجعه',
+    navCover: 'خطاب التقديم', coverTitle: 'خطاب التقديم', coverHint: 'الصق إعلان الوظيفة، والخطاب هيتكتب من اللي في سيرتك فعلًا. مش بنخترع خبرة مش موجودة.',
+    coverPosting: 'إعلان الوظيفة', coverPaste: 'الصق نص الإعلان هنا', coverGenerate: 'اكتب الخطاب', coverCopy: 'انسخ',
+    coverLetter: 'الخطاب (تقدر تعدّله)', coverMatched: 'كلام الإعلان اللي سيرتك بتغطيه:', coverMissing: 'كلام الإعلان اللي سيرتك مش بتغطيه:',
+    coverNoMatch: 'مفيش كلمات مشتركة بين الإعلان والسيرة — اكتب الفقرة اللي بتوصل خبرتك بالوظيفة بنفسك.',
+    coverHonest: 'الخطاب مبني على حقائق في سيرتك. راجعه قبل ما تبعته، وضيف اللي الإعلان بيطلبه ومش في السيرة.',
+    coverWords: 'كلمة', coverCopied: 'اتنسخ', coverSelect: 'اتحدد — اضغط Ctrl+C',
   },
   en: {
     dir: 'ltr', edit: 'Edit', preview: 'Preview', download: 'Download PDF', personal: 'Personal details', summary: 'Summary',
@@ -83,6 +91,13 @@ const UI = {
     appPaste: 'Paste a job link', appAdd: 'Add', appRole: 'Role', appCompany: 'Company', appOpen: 'Open link',
     appTotal: 'applications', status_applied: 'Applied', status_interview: 'Interview', status_offer: 'Offer', status_rejected: 'Rejected',
     appAskRole: 'Type the role', appAskCompany: 'Type the company', appNeeds: 'this link does not name the job — type it here',
+    appCheck: 'read from the link — check it',
+    navCover: 'Cover letter', coverTitle: 'Cover letter', coverHint: 'Paste the job posting and the letter is built from what your CV actually says. It never invents experience.',
+    coverPosting: 'Job posting', coverPaste: 'Paste the posting here', coverGenerate: 'Write the letter', coverCopy: 'Copy',
+    coverLetter: 'The letter (edit it)', coverMatched: 'The posting asks for, and your CV covers:', coverMissing: 'The posting asks for, and your CV does not cover:',
+    coverNoMatch: 'No words in common between the posting and the CV — write the paragraph that connects your experience to this job.',
+    coverHonest: 'Built from facts in your CV. Read it before sending, and add what the posting asks for that the CV does not cover.',
+    coverWords: 'words', coverCopied: 'copied', coverSelect: 'selected — press Ctrl+C',
   },
 };
 
@@ -758,6 +773,7 @@ function shell() {
         h('button', { id: 'account', class: 'ghost', onclick: accountClick }, uiLang === 'ar' ? 'دخول بـGoogle' : 'Sign in'),
         h('button', { class: 'ghost', onclick: () => { uiLang = uiLang === 'ar' ? 'en' : 'ar'; localStorage.setItem('cv-studio.ui', uiLang); rerender(); paintSync(); } }, uiLang === 'ar' ? 'English' : 'العربية'),
         h('button', { id: 'nav-apps', class: 'ghost', onclick: () => showView(view === 'apps' ? 'editor' : 'apps') }, t('navApps')),
+        h('button', { id: 'nav-cover', class: 'ghost', onclick: () => showView(view === 'cover' ? 'editor' : 'cover') }, t('navCover')),
         h('button', { id: 'import', class: 'ghost', onclick: openImport }, t('importCv')),
         h('button', { id: 'download', class: 'primary', disabled: true, onclick: download }, t('download')),
         h('button', { class: 'ghost', onclick: () => { if (confirm(t('confirmReset'))) { const fresh = blankDoc(); Object.assign(doc, fresh); touch(); rerender(); } } }, t('reset')))),
@@ -778,8 +794,10 @@ function shell() {
           h('span', {}, ''),
           h('button', { class: 'ghost', type: 'button' }, '')),
         h('div', { id: 'pages', class: 'pages', title: t('preview') }))),
-    // The tracker is a sibling of the editor layout, not a child of it: hiding the layout must not hide the tracker.
-    h('main', { id: 'tracker', class: 'tracker-view', hidden: true }));
+    // The tracker and the letter are siblings of the editor layout, not children of it: hiding the layout must not
+    // hide them.
+    h('main', { id: 'tracker', class: 'tracker-view', hidden: true }),
+    h('main', { id: 'cover', class: 'tracker-view', hidden: true }));
   rerender();
 }
 
@@ -789,15 +807,16 @@ function showView(name) {
   view = name;
   const layout = document.querySelector('.layout');
   const tracker = document.getElementById('tracker');
-  const btn = document.getElementById('nav-apps');
-  if (!layout || !tracker) return;
+  const cover = document.getElementById('cover');
+  if (!layout || !tracker || !cover) return;
   layout.hidden = name !== 'editor';
   tracker.hidden = name !== 'apps';
-  if (btn) btn.classList.toggle('on', name === 'apps');
-  if (name === 'apps') mountTracker(tracker, {
-    doc, t, uiLang,
-    onChange: () => { saveDoc(doc); if (user && !adopting) queueRemote(); },
-  });
+  cover.hidden = name !== 'cover';
+  document.getElementById('nav-apps')?.classList.toggle('on', name === 'apps');
+  document.getElementById('nav-cover')?.classList.toggle('on', name === 'cover');
+  const persist = () => { saveDoc(doc); if (user && !adopting) queueRemote(); };
+  if (name === 'apps') mountTracker(tracker, { doc, t, uiLang, onChange: persist });
+  if (name === 'cover') mountCover(cover, { doc, cv: cv(), t, uiLang, onChange: persist });
 }
 
 function showPanel(e, name) {

@@ -374,3 +374,18 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--ink); }
 .app-row.needs { border-color: #f0d6b0; background: #fffcf7; }
 .app-needs { font-size: 11px; color: #8a4b00; }
 .app-role[data-empty="true"]::placeholder, .app-company::placeholder { color: #a08256; font-weight: 500; }
+
+/* A value read from the link is a guess: the row says so until the person touches the field, then the note goes away. */
+.app-row.check { border-color: #d9e6f5; background: #fbfdff; }
+.app-row.check .app-needs { color: #1a4b8f; }
+
+/* ---------------------------------------------------------------- cover letter */
+.cover-actions { display: flex; gap: 8px; margin-top: 10px; }
+.cover-status { font-size: 12px; color: var(--muted); }
+.cover-text { min-height: 260px; line-height: 1.7; }
+.cover-notes { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.cover-note { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.6; }
+.cover-note strong { color: var(--ink); font-weight: 600; }
+.cover-note.missing { color: #8a4b00; }
+.cover-posting { min-height: 120px; }
+@media (max-width: 900px) { .cover-actions { flex-direction: column; } .cover-actions button { min-height: 42px; } }
