@@ -1,0 +1,56 @@
+// Measures the importer against CVs whose correct values we already know.
+//
+//   node scripts/import-check.mjs ../../contracts/corpus/expected /tmp/out
+//
+// The PDFs are the engine's own renders (same template, same fonts the user prints with), and the expected values come
+// from the corpus case that produced each render, so a field either matches the source CV or it does not. The point is
+// a number, not a demo: "12 of 14 fields" is checkable, "the import works" is not.
+import fs from 'node:fs';
+import path from 'node:path';
+import { parseCv } from '../src/import/parse.js';
+import { pdfLines as extractLines } from '../src/import/pdftext.js';
+
+const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+
+const dir = process.argv[2] || '/tmp/out';
+const cases = process.argv[3] || '../../contracts/corpus/cases';
+let totalFields = 0; let totalHits = 0;
+
+for (const f of fs.readdirSync(dir).filter(x => x.endsWith('.pdf')).sort()) {
+  const caseFile = path.join(cases, f.replace('.pdf', '.json'));
+  if (!fs.existsSync(caseFile)) continue;
+  const expected = JSON.parse(fs.readFileSync(caseFile, 'utf8')).profile;
+  const lines = await extractLines(pdfjs, new Uint8Array(fs.readFileSync(path.join(dir, f))));
+  const r = parseCv(lines);
+  const loc = r.locale;
+  const got = r.profile;
+  const checks = [
+    ['name', expected.personal.fullName?.[loc], got.personal.fullName?.[loc]],
+    ['headline', expected.personal.headline?.[loc], got.personal.headline?.[loc]],
+    ['email', expected.personal.email, got.personal.email],
+    ['phone', expected.personal.phone, got.personal.phone],
+    ['city', expected.personal.city?.[loc], got.personal.city?.[loc]],
+    ['country', expected.personal.country?.[loc], got.personal.country?.[loc]],
+    ['link', expected.personal.links?.[0]?.url, got.personal.links?.[0]?.url],
+    ['summary', expected.summary?.[loc], got.summary?.[loc]],
+    ['experience', (expected.experience || []).length, got.experience.length],
+    ['education', (expected.education || []).length, got.education.length],
+    ['skills', (expected.skills || []).length, got.skills.length],
+    ['languages', (expected.languages || []).length, got.languages.length],
+    ['courses', (expected.courses || []).length, got.courses.length],
+  ];
+  const hits = []; const misses = [];
+  for (const [name, exp, actual] of checks) {
+    if (exp === undefined || exp === null || exp === '') { continue; }
+    const ok = typeof exp === 'number' ? actual === exp : norm(exp) === norm(actual);
+    (ok ? hits : misses).push(`${name}: ${JSON.stringify(exp)}${ok ? '' : ` -> ${JSON.stringify(actual)}`}`);
+  }
+  totalFields += hits.length + misses.length; totalHits += hits.length;
+  console.log(`\n== ${f}  [${loc}]  ${hits.length}/${hits.length + misses.length}`);
+  console.log('  ok   ', hits.join(' | ') || '-');
+  if (misses.length) console.log('  miss ', misses.join(' | '));
+  if (r.skipped.length) console.log('  skipped', r.skipped.slice(0, 3).map(s => JSON.stringify(s.line).slice(0, 70)).join(' | '));
+}
+
+function norm(v) { return String(v ?? '').replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+console.log(`\nTOTAL ${totalHits}/${totalFields} = ${Math.round(100 * totalHits / Math.max(1, totalFields))}%`);

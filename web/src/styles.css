@@ -250,3 +250,67 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--ink); }
   .editor-panel { max-height: none; overflow: visible; }
   .pair { grid-template-columns: 1fr; }
 }
+
+/* ---------------------------------------------------------------- import
+   The import is a sheet over the editor: the file, then the values it found with the line each came from. Nothing in it
+   is a colour the rest of the app does not already use, and the only filled button is the one that adds to the CV. */
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(20, 20, 20, 0.38);
+  backdrop-filter: blur(2px);
+}
+.sheet {
+  width: min(560px, 100%);
+  max-height: min(86vh, 760px);
+  overflow-y: auto;
+  background: var(--paper);
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  box-shadow: 0 18px 60px rgba(20, 20, 20, 0.22);
+  padding: 18px 18px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sheet h2 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+.import-hint { margin: 0; font-size: 13px; line-height: 1.6; color: var(--muted); }
+.sheet-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+.sheet .file-input { padding: 12px; border: 1px dashed var(--line); border-radius: 10px; background: #fcfcfd; }
+
+.review { display: flex; flex-direction: column; gap: 8px; }
+.rev-row {
+  display: flex;
+  align-items: start;
+  gap: 10px;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fdfdfe;
+}
+.rev-row input[type="checkbox"] { margin-top: 3px; }
+.rev-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.rev-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.03em; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.rev-value { font-size: 14px; line-height: 1.5; color: var(--ink); overflow-wrap: anywhere; }
+.rev-source { font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
+.badge {
+  font-size: 10px;
+  letter-spacing: 0;
+  text-transform: none;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #fff4e5;
+  color: #8a4b00;
+  border: 1px solid #f0d6b0;
+}
+.rev-row.low { border-color: #f0d6b0; background: #fffcf7; }
+
+@media (max-width: 900px) {
+  .sheet { padding: 16px 14px 56px; max-height: 92vh; }
+  .sheet-actions { position: sticky; bottom: 0; background: var(--paper); padding-bottom: 2px; }
+}

@@ -8,6 +8,10 @@ import { resolve } from './resolve.generated.js';
 import { preview, pdf, warmUp } from './engine.js';
 import { watchAuth, signIn, signOutNow, loadRemote, saveRemote, finishRedirect, OWNER_EMAIL } from './firebase.js';
 import { mergeOnSignIn, pdfFileName } from './shape.js';
+import { parseCv } from './import/parse.js';
+import { docxLines } from './import/docxtext.js';
+// The worker is emitted as its own asset, so the editor still loads before anyone imports a CV.
+import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
 const TEMPLATES = Object.entries(tokensJson.templates.items).map(([id, t]) => ({ id, colour: t.colour || '#141414', family: t.family }));
 const PRESETS = ['international', 'experienced', 'fresh-graduate', 'service-worker', 'no-personal-data', 'custom'];
@@ -45,6 +49,11 @@ const UI = {
     dateFormat: 'صيغة التاريخ', fontScale: 'حجم الخط', show: 'إظهار', hide: 'إخفاء', up: 'أعلى', down: 'أسفل',
     rendering: 'بيجهّز المعاينة…', pages: 'صفحة', empty: 'لسه فاضي', ready: 'المعاينة جاهزة',
     arField: 'عربي', enField: 'English', newCv: 'سيرة جديدة', reset: 'ابدأ من جديد', confirmReset: 'هتمسح كل حاجة مكتوبة. متأكد؟',
+    importCv: 'استيراد سيرة', importTitle: 'استيراد سيرة موجودة', importHint: 'اختار ملف PDF أو Word، أو اسحب الملف هنا. الملف بيتقرا على جهازك ومش بيتبعت لأي مكان.',
+    importPick: 'اختار ملف', importReading: 'بيقرا الملف…', importNothing: 'مفيش حاجة اتقريت من الملف ده. جرّب ملف تاني أو اكتب السيرة بنفسك.',
+    importFound: 'لقينا كذا حقل. شيل علامة أي حقل مش صح قبل ما نضيفه.', importReview: 'راجعه', importApply: 'ضيف للسيرة',
+    importCancel: 'إلغاء', importDone: 'اتضافت للسيرة', importSource: 'من السطر', importReplace: 'هيستبدل القسم الحالي',
+    importSkipped: 'أسطر مش عرفناها', importNoText: 'الملف ده صور مش نص، فمش بنقدر نقراه.',
   },
   en: {
     dir: 'ltr', edit: 'Edit', preview: 'Preview', download: 'Download PDF', personal: 'Personal details', summary: 'Summary',
@@ -60,6 +69,11 @@ const UI = {
     dateFormat: 'Date format', fontScale: 'Text size', show: 'Show', hide: 'Hide', up: 'Up', down: 'Down',
     rendering: 'Rendering the preview…', pages: 'pages', empty: 'Nothing yet', ready: 'Preview ready',
     arField: 'عربي', enField: 'English', newCv: 'New CV', reset: 'Start over', confirmReset: 'This clears everything you typed. Sure?',
+    importCv: 'Import a CV', importTitle: 'Import an existing CV', importHint: 'Choose a PDF or Word file, or drop it here. The file is read on your device and is never uploaded.',
+    importPick: 'Choose a file', importReading: 'Reading the file…', importNothing: 'Nothing could be read from that file. Try another file, or type the CV yourself.',
+    importFound: 'Found these fields. Untick anything that is wrong before adding it.', importReview: 'check', importApply: 'Add to my CV',
+    importCancel: 'Cancel', importDone: 'added to your CV', importSource: 'from', importReplace: 'replaces the current section',
+    importSkipped: 'lines we could not place', importNoText: 'That file is images, not text, so it cannot be read.',
   },
 };
 
@@ -562,6 +576,137 @@ async function download() {
   }
 }
 
+// ---------------------------------------------------------------- import
+// An import is a suggestion, not a decision. Every value the parser found is shown with the line it came from, and
+// nothing reaches the document until the person presses the button, because a CV that quietly arrives half wrong costs
+// more time than typing it.
+const SECTION_PATHS = ['experience', 'education', 'skills', 'languages', 'courses'];
+
+function importLabel(f) {
+  const section = { experience: 'experience', education: 'education', skills: 'skills', languages: 'languages', courses: 'courses' }[f.path];
+  if (section) return word('section', section);
+  return { 'personal.fullName': t('name'), 'personal.headline': t('headline'), 'personal.email': t('email'), 'personal.phone': t('phone'),
+    'personal.city': t('city'), 'personal.country': t('country'), 'personal.link': t('link'), 'personal.birthDate': t('birthDate'),
+    'personal.nationality': t('nationality'), 'personal.maritalStatus': t('maritalStatus'), 'personal.militaryStatus': t('militaryStatus'),
+    summary: t('summary') }[f.path] || f.label;
+}
+
+function importValue(f) {
+  if (f.path === 'experience') return (f.value ? `${f.value} ${word('section', 'experience')}` : '');
+  if (f.path === 'education') return (f.value ? `${f.value} ${word('section', 'education')}` : '');
+  if (f.path === 'skills' || f.path === 'languages' || f.path === 'courses') return (Array.isArray(f.value) ? f.value.join(' · ') : String(f.value));
+  return String(f.value);
+}
+
+async function readFileLines(file) {
+  const name = (file.name || '').toLowerCase();
+  if (name.endsWith('.docx')) return docxLines(await file.arrayBuffer());
+  if (name.endsWith('.txt')) return (await file.text()).split(/\r?\n/).map(text => ({ text, size: 0 }));
+  if (name.endsWith('.pdf')) {
+    const pdfjs = await import('pdfjs-dist');
+    pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+    const { pdfLines } = await import('./import/pdftext.js');
+    return pdfLines(pdfjs, new Uint8Array(await file.arrayBuffer()));
+  }
+  throw new Error(uiLang === 'ar' ? 'الملف لازم يكون PDF أو Word' : 'the file has to be a PDF or Word document');
+}
+
+function openImport() {
+  const chosen = new Set();
+  let parsed = null;
+  const input = h('input', { type: 'file', accept: '.pdf,.docx,.txt,application/pdf', class: 'file-input', id: 'import-file', dir: 'ltr' });
+  const review = h('div', { class: 'review', id: 'import-review' });
+  const hint = h('p', { class: 'import-hint' }, t('importHint'));
+  const applyBtn = h('button', { class: 'primary', disabled: true, id: 'import-apply' }, t('importApply'));
+  const sheet = h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true' },
+    h('h2', {}, t('importTitle')),
+    hint,
+    input,
+    review,
+    h('div', { class: 'sheet-actions' },
+      h('button', { class: 'ghost', onclick: () => modal.remove() }, t('importCancel')),
+      applyBtn));
+  const modal = h('div', { class: 'modal', id: 'import-modal' }, sheet);
+  document.body.append(modal);
+
+  input.addEventListener('change', async () => {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    review.replaceChildren(h('p', { class: 'import-hint' }, t('importReading')));
+    applyBtn.disabled = true;
+    chosen.clear();
+    try {
+      const lines = await readFileLines(file);
+      if (!lines.length) { review.replaceChildren(h('p', { class: 'import-hint' }, t('importNoText'))); return; }
+      parsed = parseCv(lines);
+      if (!parsed.fields.length) { review.replaceChildren(h('p', { class: 'import-hint' }, t('importNothing'))); return; }
+      review.replaceChildren(
+        h('p', { class: 'import-hint' }, t('importFound')),
+        ...parsed.fields.map((f) => {
+          const box = h('input', { type: 'checkbox', checked: true });
+          box.addEventListener('change', () => { if (box.checked) chosen.add(f); else chosen.delete(f); applyBtn.disabled = !chosen.size; });
+          chosen.add(f);
+          const low = f.confidence < 0.7;
+          return h('label', { class: `rev-row${low ? ' low' : ''}` },
+            box,
+            h('span', { class: 'rev-body' },
+              h('span', { class: 'rev-label' }, importLabel(f), low ? h('span', { class: 'badge' }, t('importReview')) : null),
+              // dir=auto, not the CV's language: a phone number and an email read left to right even inside an
+              // Arabic sheet, and forcing the sheet's direction on them displays "+20 100 123 4567" backwards.
+              h('span', { class: 'rev-value', dir: 'auto' }, importValue(f)),
+              f.source && f.source !== importValue(f) ? h('span', { class: 'rev-source', dir: 'auto' }, `${t('importSource')}: ${f.source.length > 90 ? `${f.source.slice(0, 88)}…` : f.source}`) : null));
+        }),
+        parsed.skipped.length ? h('p', { class: 'import-hint' }, `${parsed.skipped.length} ${t('importSkipped')}: ${parsed.skipped.slice(0, 3).map(s => s.line).join(' · ')}`) : null);
+      applyBtn.disabled = false;
+    } catch (err) {
+      review.replaceChildren(h('p', { class: 'import-hint' }, String(err.message || err)));
+    }
+  });
+
+  applyBtn.addEventListener('click', () => {
+    if (!parsed || !chosen.size) return;
+    const added = applyImport(parsed, [...chosen]);
+    modal.remove();
+    setStatus(`${added} ${t('importDone')}`, 'ok');
+  });
+}
+
+// Writes the chosen values into the document. A section replaces its list outright (there is no honest way to merge two
+// lists of jobs), and a CV that was empty takes the imported language so its page is not blank after the import.
+function applyImport(parsed, chosen) {
+  const loc = parsed.locale;
+  const P = doc.profile;
+  const wasEmpty = cvIsEmpty();
+  let n = 0;
+  for (const f of chosen) {
+    const p = f.path;
+    if (p === 'personal.link') {
+      P.personal.links = [{ id: (P.personal.links && P.personal.links[0] && P.personal.links[0].id) || 'li', url: f.value }];
+      n++;
+    } else if (p.startsWith('personal.')) {
+      const k = p.slice('personal.'.length);
+      if (P.personal[k] && typeof P.personal[k] === 'object') P.personal[k] = { ...P.personal[k], [loc]: f.value };
+      else P.personal[k] = f.value;
+      n++;
+    } else if (p === 'summary') {
+      P.summary = { ...P.summary, [loc]: f.value };
+      n++;
+    } else if (SECTION_PATHS.includes(p)) {
+      P[p] = (parsed.profile[p] || []).map((item, i) => ({
+        ...item,
+        id: item.id || `${p[0]}${Date.now().toString(36)}${i}`,
+        ...(item.bullets ? { bullets: item.bullets.map((b, bi) => ({ ...b, id: b.id || `b${Date.now().toString(36)}${bi}` })) } : {}),
+      }));
+      n++;
+    }
+  }
+  if (wasEmpty && cv().locale !== loc) cv().locale = loc;
+  touch();
+  rerender();
+  schedulePreview();
+  return n;
+}
+
 // ---------------------------------------------------------------- shell
 function rerender() {
   const host = document.getElementById('editor');
@@ -580,6 +725,7 @@ function shell() {
       h('div', { class: 'actions' },
         h('button', { id: 'account', class: 'ghost', onclick: accountClick }, uiLang === 'ar' ? 'دخول بـGoogle' : 'Sign in'),
         h('button', { class: 'ghost', onclick: () => { uiLang = uiLang === 'ar' ? 'en' : 'ar'; localStorage.setItem('cv-studio.ui', uiLang); rerender(); paintSync(); } }, uiLang === 'ar' ? 'English' : 'العربية'),
+        h('button', { id: 'import', class: 'ghost', onclick: openImport }, t('importCv')),
         h('button', { id: 'download', class: 'primary', disabled: true, onclick: download }, t('download')),
         h('button', { class: 'ghost', onclick: () => { if (confirm(t('confirmReset'))) { const fresh = blankDoc(); Object.assign(doc, fresh); touch(); rerender(); } } }, t('reset')))),
     h('main', { class: 'layout' },

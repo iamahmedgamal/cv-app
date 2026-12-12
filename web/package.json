@@ -19,6 +19,7 @@
     "@myriaddreamin/typst-ts-renderer": "^0.7.0",
     "@myriaddreamin/typst-ts-web-compiler": "^0.7.0",
     "@myriaddreamin/typst.ts": "^0.7.0",
-    "firebase": "^13.4.0"
+    "firebase": "^13.4.0",
+    "pdfjs-dist": "^4.10.38"
   }
 }

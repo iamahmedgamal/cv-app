@@ -1,0 +1,521 @@
+// Text lines from an uploaded CV -> the profile fields the editor holds.
+//
+// Pure: no DOM, no PDF library, no network. The caller turns a PDF or a .docx into lines (see pdftext.js and
+// docxtext.js) and this file decides what each line is. Everything it returns is a *candidate*: the review screen
+// shows each value with the line it came from, and the person keeps or drops it. Nothing is written to the document
+// here, because a field that was guessed wrong and silently applied is worse than a field that was not found.
+//
+// A line is { text, size?, y?, x0?, x1?, page? }. Only `text` is required; size (font height in pt) is used to pick
+// the name when a PDF gives it, and y/x are only used by the extractors to build the lines in the first place.
+
+export const FIELD_LABELS = {
+  fullName: 'name', headline: 'headline', email: 'email', phone: 'phone', city: 'city', country: 'country',
+  link: 'link', birthDate: 'birthDate', nationality: 'nationality', summary: 'summary',
+  experience: 'experience', education: 'education', skills: 'skills', languages: 'languages', courses: 'courses',
+};
+
+// Section headings, lowercased and stripped of punctuation. A CV that uses a heading not listed here is reported as a
+// skipped section with its line, not folded into the wrong section.
+const HEADINGS = [
+  ['summary', ['summary', 'professional summary', 'profile', 'about', 'about me', 'objective', 'career objective', 'personal statement',
+    'نبذة', 'نبذة مهنية', 'ملخص', 'الملخص', 'ملخص مهني', 'الهدف الوظيفي', 'هدف وظيفي', 'عني', 'عنّي', 'الملف الشخصي']],
+  ['experience', ['experience', 'work experience', 'professional experience', 'employment', 'employment history', 'work history', 'career history',
+    'الخبرة', 'الخبرات', 'الخبرة العملية', 'الخبرات العملية', 'المسار الوظيفي', 'الخبرة المهنية', 'تاريخ العمل']],
+  ['education', ['education', 'academic background', 'qualifications', 'education and training', 'academic qualifications',
+    'التعليم', 'التعليم والمؤهلات', 'المؤهل', 'المؤهلات', 'المؤهلات العلمية', 'الدراسة', 'التعليم والتأهيل']],
+  ['skills', ['skills', 'key skills', 'technical skills', 'core skills', 'skills and abilities', 'competencies', 'expertise',
+    'المهارات', 'المهارات الأساسية', 'المهارات التقنية', 'الكفاءات', 'القدرات']],
+  ['languages', ['languages', 'language skills', 'اللغات', 'اللغة']],
+  ['courses', ['courses', 'certifications', 'certificates', 'training', 'courses and certifications', 'professional development', 'licences', 'licenses',
+    'الدورات', 'الدورات التدريبية', 'الشهادات', 'الشهادات والدورات', 'التدريب', 'الرخص']],
+  ['personal', ['personal details', 'personal information', 'personal data', 'البيانات الشخصية', 'المعلومات الشخصية', 'بيانات شخصية']],
+];
+
+const LEVELS = {
+  native: ['native', 'mother tongue', 'اللغة الأم', 'لغة أم', 'الأم'],
+  fluent: ['fluent', 'full professional', 'بطلاقة', 'طلاقة', 'إجادة تامة'],
+  advanced: ['advanced', 'professional working', 'متقدم', 'متقدمة', 'جيد جدا', 'جيد جدًا'],
+  intermediate: ['intermediate', 'limited working', 'متوسط', 'متوسطة'],
+  basic: ['basic', 'elementary', 'beginner', 'مبتدئ', 'أساسيات', 'ضعيف'],
+};
+
+const MARITAL = {
+  single: ['single', 'أعزب', 'عازب'],
+  married: ['married', 'متزوج', 'متزوجة'],
+  divorced: ['divorced', 'مطلق', 'مطلقة'],
+  widowed: ['widowed', 'أرمل', 'أرملة'],
+};
+
+const MILITARY = {
+  completed: ['completed', 'finished', 'أدى الخدمة', 'تمت الخدمة', 'أنهى الخدمة', 'خدمة مؤداة'],
+  postponed: ['postponed', 'deferred', 'مؤجل', 'مؤجلة', 'تأجيل'],
+  exempt: ['exempt', 'exemption', 'معفى', 'معفاة', 'إعفاء'],
+};
+
+// ---------------------------------------------------------------- text cleaning
+
+// Bidi marks, zero-width joiners and the extractor's own decorations: none of them belong in a field value, and they
+// make an Arabic line compare unequal to the same line typed by hand.
+export function clean(s) {
+  return String(s || '')
+    .replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, '')
+    .replace(/\u00A0/g, ' ')
+    .replace(/[ \t]+/g, ' ')
+    .trim();
+}
+
+const isArabicChar = (c) => {
+  const n = c.codePointAt(0);
+  return (n >= 0x0600 && n <= 0x06FF) || (n >= 0xFB50 && n <= 0xFDFF) || (n >= 0xFE70 && n <= 0xFEFF);
+};
+export const arabicCount = (s) => [...s].filter(isArabicChar).length;
+export const latinCount = (s) => [...s].filter(c => /[A-Za-z0-9]/.test(c)).length;
+export const looksArabic = (s) => arabicCount(s) > latinCount(s);
+
+// pdf.js walks a page left to right, so an Arabic line arrives in visual order: "أحمد جمال" comes back as "جمال أحمد"
+// and "مدير حساب Key Account Manager" as "Key Account Manager حساب مدير". Arabic words are each intact; only their
+// sequence is mirrored. A Latin run inside the line is different: it renders left to right as a unit, so its own word
+// order survives ("Key Account Manager" stays in that order, "+20 100 123 4567" stays a phone).
+//
+// So the repair reverses the sequence of *units*, where a unit is one non-Latin token or a whole Latin run, and leaves
+// the inside of a Latin run alone. Reversing every token instead would turn "C++ and SQL" into "SQL and C++" and
+// break the phone number apart.
+export function repairRtlLine(s) {
+  if (!looksArabic(s)) return s;
+  const tokens = s.split(' ');
+  const isLatin = (t) => /[A-Za-z0-9]/.test(t);
+  const units = [];
+  for (let i = 0; i < tokens.length;) {
+    if (!isLatin(tokens[i])) { units.push([tokens[i++]]); continue; }
+    let j = i;
+    while (j < tokens.length && isLatin(tokens[j])) j++;
+    units.push(tokens.slice(i, j));
+    i = j;
+  }
+  units.reverse();
+  return units.flat().join(' ');
+}
+
+// ---------------------------------------------------------------- detectors
+const EMAIL = /[A-Za-z0-9._%+'-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
+const URL = /((https?:\/\/)?(www\.)?(linkedin\.com|github\.com|gitlab\.com|behance\.net|dribbble\.com|medium\.com|x\.com|twitter\.com)\/[^\s,;|]+)|((https?:\/\/)[^\s,;|]+)/i;
+// A phone number: 8 to 15 digits, allowing spaces, dashes, dots, parentheses and one leading plus. Anchored on a run so
+// a year range ("2019 - 2021") and a date ("01/2022") are not read as a phone.
+const PHONE = /(\+?\d[\d\s().-]{6,18}\d)/;
+const MONTHS = {
+  jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12,
+  january: 1, february: 2, march: 3, april: 4, june: 6, july: 7, august: 8, september: 9, october: 10, november: 11, december: 12,
+};
+const AR_MONTHS = {
+  'يناير': 1, 'فبراير': 2, 'مارس': 3, 'أبريل': 4, 'ابريل': 4, 'مايو': 5, 'يونيو': 6, 'يوليو': 7,
+  'أغسطس': 8, 'اغسطس': 8, 'سبتمبر': 9, 'أكتوبر': 10, 'اكتوبر': 10, 'نوفمبر': 11, 'ديسمبر': 12,
+};
+const PRESENT = ['present', 'now', 'current', 'date', 'until now', 'till now', 'الآن', 'الان', 'حتى الآن', 'حتي الان', 'حاليا', 'حاليًا', 'تاريخ الحاضر'];
+
+const pad2 = (n) => String(n).padStart(2, '0');
+
+// "Jan 2022", "01/2022", "2022-01", "2022", "يناير 2022", "2022" -> "YYYY-MM" (or "YYYY" when only the year is known,
+// which the editor stores as January of that year and the review screen shows as the year).
+export function parseMonth(text) {
+  const s = clean(text).toLowerCase();
+  let m = s.match(/(\d{4})[-/.](\d{1,2})(?!\d)/);
+  if (m) { const mo = Number(m[2]); if (mo >= 1 && mo <= 12) return `${m[1]}-${pad2(mo)}`; }
+  m = s.match(/(\d{1,2})[-/.](\d{4})/);
+  if (m) { const mo = Number(m[1]); if (mo >= 1 && mo <= 12) return `${m[2]}-${pad2(mo)}`; }
+  const en = s.match(/\b([a-z]{3,9})\.?\s*(\d{4})\b/);
+  if (en && MONTHS[en[1]]) return `${en[2]}-${pad2(MONTHS[en[1]])}`;
+  const ar = s.match(/([\u0600-\u06FF]+)\s*(\d{4})/);
+  if (ar && AR_MONTHS[ar[1]]) return `${ar[2]}-${pad2(AR_MONTHS[ar[1]])}`;
+  m = s.match(/(?:^|[^\d])(\d{4})(?!\d)/);
+  if (m) return m[1];
+  return '';
+}
+
+// The date range on an entry line, in either script, with the separator the CV used.
+const RANGE_SEP = /\s*(?:–|—|-|−|to|until|till|إلى|الي|حتى|حتي)\s*/i;
+export function parseRange(line) {
+  const s = clean(line);
+  if (!/\d{4}/.test(s)) return null;
+  const parts = s.split(RANGE_SEP);
+  if (parts.length < 2) return null;
+  const start = parseMonth(parts[0]);
+  const endRaw = parts.slice(1).join(' ');
+  const end = PRESENT.some(p => endRaw.toLowerCase().includes(p)) ? 'present' : parseMonth(endRaw);
+  if (!start || !end) return null;
+  return { start, end };
+}
+
+// A single-line entry prints its title and its dates on one line, and the tab between them can arrive as a space, so the
+// title keeps the month and year unless they are taken out of it: "Marketing Specialist Feb 2021" is not a job title.
+const stripTrailingDate = (s) => clean(String(s || '')
+  .replace(/[\s,|·–—-]*(?:\d{1,2}[./-]\d{4}|(?:[A-Za-z]{3,9}\.?\s*)?\d{4})\s*$/, '')
+  .replace(/[\s,|·–—-]+$/, ''));
+
+const bulletRe = /^\s*(?:[•·▪◦‣∙*+\-–—]|\u2022)\s*/;
+const numberedRe = /^\s*\d{1,2}[.)]\s+/;
+
+const stripHeading = (s) => clean(s)
+  .toLowerCase()
+  .replace(/[’'`]/g, '')
+  .replace(/[:：.،,؛;\-–—_*#|]+$/g, '')
+  .replace(/^[•·▪◦‣∙*+\-–—\s]+/, '')
+  .replace(/\s+/g, ' ')
+  .trim();
+
+function headingKind(text) {
+  const k = stripHeading(text);
+  if (!k || k.length > 42) return null;
+  for (const [kind, names] of HEADINGS) if (names.includes(k)) return kind;
+  // A heading whose words arrived in the wrong order (an extractor that mirrors a two-word Arabic heading) still names
+  // the section: compare the words as a set before giving up on the line.
+  const key = k.split(' ').sort().join(' ');
+  for (const [kind, names] of HEADINGS) for (const n of names) if (n.split(' ').sort().join(' ') === key) return kind;
+  return null;
+}
+
+// ---------------------------------------------------------------- the parser
+
+/**
+ * @param {{text:string,size?:number}[]} rawLines
+ * @param {{locale?:string}} [opts]
+ * @returns {{
+ *   locale:'ar'|'en', profile:object, fields:{path:string,label:string,value:any,source:string,confidence:number}[],
+ *   skipped:{line:string,count:number}[], counts:{lines:number,fields:number,low:number}
+ * }}
+ */
+export function parseCv(rawLines, opts = {}) {
+  const lines = rawLines
+    .map(l => ({ text: clean(l.text), size: l.size || 0 }))
+    .filter(l => l.text.length > 0);
+
+  const all = lines.map(l => l.text).join(' ');
+  const locale = opts.locale || (arabicCount(all) > latinCount(all) * 0.35 ? 'ar' : 'en');
+  const L = (v) => ({ [locale]: v });
+  const profile = {
+    personal: {
+      fullName: L(''), headline: L(''), email: '', phone: '', city: L(''), country: L(''),
+      links: [{ id: 'li', url: '' }], birthDate: '', nationality: L(''), maritalStatus: '', militaryStatus: '',
+      drivingLicense: L(''),
+    },
+    summary: L(''),
+    experience: [], education: [], skills: [], languages: [], courses: [],
+  };
+  const fields = [];
+  const add = (path, label, value, source, confidence = 1) => {
+    if (value === '' || value === null || value === undefined) return;
+    fields.push({ path, label, value, source, confidence });
+  };
+
+  // ---- 1. the contact block: everything above the first recognised section heading.
+  const firstHeading = lines.findIndex(l => headingKind(l.text));
+  const headEnd = firstHeading === -1 ? Math.min(lines.length, 14) : firstHeading;
+  const head = lines.slice(0, headEnd);
+  const headText = head.map(l => l.text);
+
+  for (const text of headText) {
+    if (!profile.personal.email) {
+      const m = text.match(EMAIL);
+      if (m) { profile.personal.email = m[0]; add('personal.email', 'email', m[0], text); }
+    }
+    if (!profile.personal.links[0].url) {
+      const m = text.match(URL);
+      if (m && !(m[0] === profile.personal.email)) {
+        const url = m[0].replace(/[.,;•·]+$/, '');
+        profile.personal.links[0].url = url; add('personal.link', 'link', url, text);
+      }
+    }
+    if (!profile.personal.phone) {
+      const candidate = text.replace(EMAIL, ' ').replace(URL, ' ');
+      const m = candidate.match(PHONE);
+      if (m) {
+        const digits = m[0].replace(/\D/g, '');
+        // a year range and a postal code are the two shapes that survive the digit test, so they are excluded by size
+        if (digits.length >= 8 && digits.length <= 15) {
+          const phone = m[0].trim().replace(/\s+/g, ' ');
+          profile.personal.phone = phone; add('personal.phone', 'phone', phone, text);
+        }
+      }
+    }
+    const dob = text.match(/(?:born|birth|date of birth|الميلاد|مولود)[^\d]{0,12}(\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|\d{4}-\d{1,2}-\d{1,2})/i);
+    if (dob && !profile.personal.birthDate) {
+      profile.personal.birthDate = toIsoDate(dob[1]); add('personal.birthDate', 'birthDate', profile.personal.birthDate, text, 0.8);
+    }
+    const marital = matchWord(text, MARITAL);
+    if (marital && !profile.personal.maritalStatus) { profile.personal.maritalStatus = marital; add('personal.maritalStatus', 'maritalStatus', marital, text, 0.9); }
+    const mil = matchWord(text, MILITARY);
+    if (mil && !profile.personal.militaryStatus) { profile.personal.militaryStatus = mil; add('personal.militaryStatus', 'militaryStatus', mil, text, 0.9); }
+    const nat = text.match(/(?:nationality|الجنسية)\s*[:：]?\s*([^\s|•·,;]{2,20})/i);
+    if (nat && !profile.personal.nationality[locale]) {
+      const v = clean(nat[1]); profile.personal.nationality[locale] = v; add('personal.nationality', 'nationality', v, text, 0.8);
+    }
+  }
+
+  // The name: the largest text in the header when the extractor reports font size, else the first line that is not a
+  // contact line and reads like a name (2 to 5 words, no digits, no punctuation that belongs to an address).
+  const contactOnly = (t) => EMAIL.test(t) || (URL.test(t) && t.length < 90) || /^[\d\s+().-]+$/.test(t);
+  const nameCandidates = head.filter(l => !contactOnly(l.text) && !headingKind(l.text)
+    && !/[0-9]/.test(l.text) && l.text.length <= 60 && l.text.split(' ').length <= 6);
+  const sized = nameCandidates.filter(l => l.size > 0);
+  const nameLine = (sized.length ? sized.reduce((a, b) => (b.size > a.size ? b : a)) : nameCandidates[0]) || null;
+  if (nameLine) {
+    profile.personal.fullName[locale] = nameLine.text;
+    add('personal.fullName', 'name', nameLine.text, nameLine.text, sized.length ? 0.95 : 0.8);
+    // The headline is the next non-contact line in the header, if there is one before the first section.
+    const idx = head.indexOf(nameLine);
+    for (let i = idx + 1; i < head.length; i++) {
+      const t = head[i].text;
+      if (contactOnly(t) || headingKind(t) || t.length > 90) continue;
+      if (sized.length && head[i].size && head[i].size >= nameLine.size) continue;
+      profile.personal.headline[locale] = t;
+      add('personal.headline', 'headline', t, t, 0.7);
+      break;
+    }
+    // City and country: the last "City, Country" pair in the header, which is where both scripts put it.
+    for (const t of headText) {
+      // The city and country usually share a line with the email and the phone ("... | Giza, Egypt"), so the contact
+      // details come out of the line before it is read as an address.
+      const stripped = clean(t.replace(EMAIL, ' ').replace(URL, ' ').replace(PHONE, ' ').replace(/[|•·]+/g, ' '));
+      if (stripped.length < 4) continue;
+      const pair = stripped.match(/([^\s|•·,;:：]{2,24})\s*[,،]\s*[•·|]?\s*([^\s|•·,;:：]{2,24})/);
+      if (pair && !/\d/.test(pair[1] + pair[2])) {
+        const city = clean(pair[1]); const country = clean(pair[2]);
+        if (!profile.personal.city[locale]) { profile.personal.city[locale] = city; add('personal.city', 'city', city, t, 0.6); }
+        if (!profile.personal.country[locale]) { profile.personal.country[locale] = country; add('personal.country', 'country', country, t, 0.6); }
+        break;
+      }
+    }
+  }
+
+  // ---- 2. sections, in the order they appear.
+  const sections = [];
+  lines.forEach((l, i) => {
+    const kind = headingKind(l.text);
+    if (kind && !sections.some(s => s.kind === kind && s.start === i)) sections.push({ kind, start: i, head: l.text });
+  });
+  sections.forEach((s, i) => { s.end = i + 1 < sections.length ? sections[i + 1].start : lines.length; s.body = lines.slice(s.start + 1, s.end); });
+
+  const skipped = [];
+  for (const s of sections) {
+    const body = s.body.filter(l => l.text.length > 0);
+    if (!body.length) continue;
+    if (s.kind === 'summary') {
+      const text = joinLines(body.map(b => b.text));
+      if (text) { profile.summary[locale] = text; add('summary', 'summary', text, body[0].text, 0.85); }
+    } else if (s.kind === 'experience' || s.kind === 'education') {
+      const parsed = s.kind === 'experience' ? parseExperience(body, locale) : parseEducation(body, locale);
+      if (parsed.items.length) {
+        (s.kind === 'experience' ? profile.experience : profile.education).push(...parsed.items);
+        add(s.kind, s.kind, parsed.items.length, `${parsed.items.length} ${s.kind === 'experience' ? 'entries' : 'entries'}`, parsed.confidence);
+      }
+      if (parsed.leftovers.length) skipped.push({ line: parsed.leftovers[0], count: parsed.leftovers.length });
+    } else if (s.kind === 'skills') {
+      const items = splitSkills(body.map(b => b.text));
+      if (items.length) { profile.skills.push(...items.map(name => ({ id: `s${profile.skills.length}`, name: { und: name } }))); add('skills', 'skills', items, body[0].text, 0.85); }
+    } else if (s.kind === 'languages') {
+      const items = parseLanguages(body.map(b => b.text), locale);
+      if (items.length) { profile.languages.push(...items); add('languages', 'languages', items.map(i => i.name[locale]), body[0].text, 0.85); }
+    } else if (s.kind === 'courses') {
+      const items = parseCourses(body, locale);
+      if (items.length) { profile.courses.push(...items); add('courses', 'courses', items.length, body[0].text, 0.8); }
+    } else if (s.kind === 'personal') {
+      // A "Personal details" block is a list of label: value lines; anything not already filled is offered here.
+      for (const l of body) {
+        const m = l.text.match(/^([^:：]{2,28})[:：]\s*(.+)$/);
+        if (!m) { skipped.push({ line: l.text, count: 1 }); continue; }
+        const label = stripHeading(m[1]); const value = clean(m[2]);
+        const map = { nationality: 'nationality', 'الجنسية': 'nationality', 'date of birth': 'birthDate', 'تاريخ الميلاد': 'birthDate',
+          'marital status': 'maritalStatus', 'الحالة الاجتماعية': 'maritalStatus', 'military status': 'militaryStatus', 'الخدمة العسكرية': 'militaryStatus',
+          address: 'city', 'العنوان': 'city', city: 'city', 'المدينة': 'city', country: 'country', 'البلد': 'country',
+          'driving licence': 'drivingLicense', 'driving license': 'drivingLicense', 'رخصة القيادة': 'drivingLicense' };
+        const target = map[label];
+        if (!target) { skipped.push({ line: l.text, count: 1 }); continue; }
+        if (target === 'birthDate') { const iso = toIsoDate(value); if (iso && !profile.personal.birthDate) { profile.personal.birthDate = iso; add('personal.birthDate', 'birthDate', iso, l.text, 0.8); } continue; }
+        if (target === 'maritalStatus') { const v = matchWord(value, MARITAL); if (v) { profile.personal.maritalStatus = v; add('personal.maritalStatus', 'maritalStatus', v, l.text, 0.8); } continue; }
+        if (target === 'militaryStatus') { const v = matchWord(value, MILITARY); if (v) { profile.personal.militaryStatus = v; add('personal.militaryStatus', 'militaryStatus', v, l.text, 0.8); } continue; }
+        if (profile.personal[target] && typeof profile.personal[target] === 'object') {
+          if (!profile.personal[target][locale]) { profile.personal[target][locale] = value; add(`personal.${target}`, target, value, l.text, 0.8); }
+        }
+      }
+    }
+  }
+
+  // Any header line that belonged to no section and was not the name or a contact detail is reported, not guessed at.
+  const claimed = new Set([nameLine && nameLine.text]);
+  for (const f of fields) if (f.source) claimed.add(f.source);
+  for (const l of head) {
+    if (claimed.has(l.text) || headingKind(l.text) || l.text.length < 3) continue;
+    if (EMAIL.test(l.text) || URL.test(l.text) || /^[\d\s+().-]+$/.test(l.text)) continue;
+    skipped.push({ line: l.text, count: 1 });
+  }
+
+  const low = fields.filter(f => f.confidence < 0.7).length;
+  return { locale, profile, fields, skipped, counts: { lines: lines.length, fields: fields.length, low } };
+}
+
+// ---------------------------------------------------------------- section parsers
+
+function joinLines(texts) {
+  // A wrapped summary is joined with a space; a line that already ends a sentence keeps its stop.
+  return clean(texts.join(' '));
+}
+
+function splitSkills(texts) {
+  const out = [];
+  for (const t of texts) {
+    for (const part of t.split(/\s*[•·▪◦‣∙|,،;؛/]\s*|\s{2,}/)) {
+      const v = clean(part).replace(/^[-–—*]\s*/, '');
+      if (v && v.length <= 40 && !/^\d+$/.test(v)) out.push(v);
+    }
+  }
+  return [...new Set(out)];
+}
+
+function parseLanguages(texts, locale) {
+  const out = [];
+  for (const t of texts) {
+    for (const part of t.split(/\s*[•·▪◦‣∙|]\s*/)) {
+      const v = clean(part);
+      if (!v) continue;
+      const level = matchWord(v, LEVELS);
+      const name = clean(v.replace(/[:：–—-]\s*(native|fluent|advanced|intermediate|basic|full professional|professional working|limited working|mother tongue).*$/i, '')
+        .replace(/(اللغة الأم|بطلاقة|طلاقة|متقدم|متوسط|مبتدئ|جيد جدا|جيد جدًا).*$/, '')
+        .replace(/[:：–—-]\s*$/, ''));
+      if (name && name.length <= 30) out.push({ id: `l${out.length}`, name: { [locale]: name }, level: level || '' });
+    }
+  }
+  return out;
+}
+
+// A course entry is a name, a provider and a date, in any of the orders a CV prints them. The date is the anchor when
+// there is one; a line that carries only a provider joins the entry above it instead of becoming an entry of its own.
+function parseCourses(body, locale) {
+  const out = [];
+  let cur = null;
+  const push = () => { if (cur && cur.name[locale]) out.push(cur); cur = null; };
+  for (const l of body) {
+    const t = clean(l.text);
+    if (!t) continue;
+    const range = parseRange(t);
+    const date = range ? range.start : (parseMonth(t) && !/\d{1,2}[:/]\d{1,2}/.test(t) ? parseMonth(t) : '');
+    const withoutDate = range
+      ? clean(t.split(RANGE_SEP)[0])
+      : clean(t.replace(/\b(?:19|20)\d{2}\b.*$/, ''));
+    const name = clean(withoutDate.replace(bulletRe, '').trim());
+    if (cur && !date && (!name || cur.provider.und)) { push(); }
+    if (!cur) cur = { id: `c${out.length}`, name: { [locale]: '' }, provider: { und: '' }, date: '' };
+    if (!cur.name[locale] && name) { cur.name[locale] = name; cur.date = cur.date || date; continue; }
+    if (!cur.provider.und && name) { cur.provider.und = name; cur.date = cur.date || date; continue; }
+    if (date && !cur.date) { cur.date = date; continue; }
+    push();
+    cur = { id: `c${out.length}`, name: { [locale]: name || '' }, provider: { und: '' }, date };
+  }
+  push();
+  return out;
+}
+
+// An entry is: a title line, optional company/location lines, then bullets. The date range is the anchor: it is the
+// one part of an entry that has an unambiguous shape in both scripts. A block with no date range is kept as a title
+// plus its bullets rather than dropped.
+function parseExperience(body, locale) {
+  const items = []; const leftovers = []; let conf = 0.8;
+  let cur = null;
+  const push = () => { if (cur && (cur.title[locale] || cur.bullets.length)) items.push(cur); cur = null; };
+  for (const l of body) {
+    const t = clean(l.text);
+    if (!t) continue;
+    const isBullet = bulletRe.test(t) || numberedRe.test(t);
+    if (isBullet) {
+      if (!cur) { cur = blankExperience(locale); conf = Math.min(conf, 0.6); }
+      const text = clean(t.replace(bulletRe, '').replace(numberedRe, ''));
+      if (text) cur.bullets.push({ id: `b${cur.bullets.length}`, text: { [locale]: text } });
+      continue;
+    }
+    const range = parseRange(t);
+    if (range) {
+      // The date line may also carry the title ("Key Account Manager    Jan 2022 - Jun 2024"), which is how a
+      // single-column PDF prints it.
+      const withoutDates = clean(t.replace(new RegExp(`\\s*(?:${escapeRe(t.match(RANGE_SEP.source) ? t.split(RANGE_SEP)[0] : '')}).*$`), ''));
+      const titlePart = stripTrailingDate(clean(t.split(RANGE_SEP)[0] || ''));
+      if (cur && !cur.start && !cur.title[locale]) {
+        cur.start = range.start; cur.end = range.end;
+        if (titlePart && titlePart !== t) cur.title[locale] = titlePart;
+      } else if (cur && cur.title[locale] && !cur.start) {
+        cur.start = range.start; cur.end = range.end;
+      } else {
+        push();
+        cur = blankExperience(locale);
+        cur.start = range.start; cur.end = range.end;
+        if (titlePart && titlePart !== t) cur.title[locale] = titlePart;
+      }
+      void withoutDates;
+      continue;
+    }
+    // A non-bullet, non-date line: title if the entry has none yet, else company, else location.
+    if (!cur) { cur = blankExperience(locale); }
+    if (!cur.title[locale]) { cur.title[locale] = t; continue; }
+    if (!cur.company.und) { cur.company.und = t; continue; }
+    if (!cur.location[locale]) { cur.location[locale] = t; continue; }
+    leftovers.push(t);
+  }
+  push();
+  for (const it of items) if (!it.title[locale] || !it.start) conf = Math.min(conf, 0.6);
+  return { items, leftovers, confidence: conf };
+}
+
+function blankExperience(locale) {
+  return { id: '', title: { [locale]: '' }, company: { und: '' }, location: { [locale]: '' }, start: '', end: '', bullets: [] };
+}
+
+function parseEducation(body, locale) {
+  const items = []; const leftovers = []; let conf = 0.8;
+  let cur = null;
+  const push = () => { if (cur && cur.degree[locale]) items.push(cur); else if (cur) leftovers.push(cur.degree[locale] || ''); cur = null; };
+  for (const l of body) {
+    const t = clean(l.text);
+    if (!t) continue;
+    const range = parseRange(t);
+    if (range) {
+      const head = stripTrailingDate(clean(t.split(RANGE_SEP)[0] || ''));
+      if (cur && !cur.start) { cur.start = range.start; cur.end = range.end; if (head && head !== t && !cur.degree[locale]) cur.degree[locale] = head; }
+      else { push(); cur = blankEducation(locale); cur.start = range.start; cur.end = range.end; if (head && head !== t) cur.degree[locale] = head; }
+      continue;
+    }
+    if (!cur) cur = blankEducation(locale);
+    if (!cur.degree[locale]) { cur.degree[locale] = t; continue; }
+    if (!cur.school[locale]) { cur.school[locale] = t; continue; }
+    if (!cur.grade[locale]) { cur.grade[locale] = t; continue; }
+    leftovers.push(t);
+  }
+  push();
+  for (const it of items) if (!it.school[locale]) conf = Math.min(conf, 0.65);
+  return { items, leftovers, confidence: conf };
+}
+
+function blankEducation(locale) {
+  return { id: '', degree: { [locale]: '' }, field: { [locale]: '' }, school: { [locale]: '' }, start: '', end: '', grade: { [locale]: '' } };
+}
+
+// ---------------------------------------------------------------- small helpers
+
+function matchWord(text, table) {
+  const s = clean(text).toLowerCase();
+  for (const [key, words] of Object.entries(table)) for (const w of words) if (s.includes(w)) return key;
+  return '';
+}
+
+function escapeRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+
+export function toIsoDate(v) {
+  const s = clean(v);
+  let m = s.match(/(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+  if (m) return `${m[1]}-${pad2(m[2])}-${pad2(m[3])}`;
+  m = s.match(/(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/);
+  if (m) {
+    const a = Number(m[1]); const b = Number(m[2]);
+    // 21/12/1996 is day-first outside the US; a first number above 12 settles it, and so does an Egyptian CV
+    const dayFirst = a > 12 || b <= 12;
+    const day = dayFirst ? a : b; const month = dayFirst ? b : a;
+    return `${m[3]}-${pad2(month)}-${pad2(day)}`;
+  }
+  return '';
+}
