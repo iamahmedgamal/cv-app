@@ -1,0 +1,21 @@
+// Prints the letter and shoots the same screen in one run, so the picture and the printed text cannot disagree.
+import puppeteer from 'puppeteer-core';
+import fs from 'node:fs';
+const [url, docFile, out] = process.argv.slice(2);
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+const p = await b.newPage();
+await p.setViewport({ width: 1440, height: 1000 });
+p.on('pageerror', e => console.log('[pageerror]', e.message));
+await p.goto(url, { waitUntil: 'domcontentloaded' });
+await p.evaluate((d) => { localStorage.clear(); localStorage.setItem('cv-studio.document.v1', d); }, fs.readFileSync(docFile, 'utf8'));
+await p.reload({ waitUntil: 'domcontentloaded' });
+await p.waitForFunction(() => document.querySelectorAll('#pages canvas').length > 0, { timeout: 90000 });
+await p.click('#nav-cover');
+await p.waitForSelector('#cover-generate');
+await p.type('.cover-posting', 'مطلوب مدير حساب لديه خبرة في إدارة العملاء والتفاوض و SQL و CRM، ويفضل من لديه خبرة في تحليل البيانات.');
+await p.click('#cover-generate');
+await new Promise(r => setTimeout(r, 600));
+const text = await p.$eval('.cover-text', el => el.value);
+await p.screenshot({ path: out });
+console.log(text);
+await b.close();

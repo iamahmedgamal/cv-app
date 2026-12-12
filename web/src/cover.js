@@ -72,13 +72,26 @@ export function matchPosting(profile, locale, posting) {
   return { matched, missing };
 }
 
+// Text that came out of a PDF's text layer can carry marks in the wrong place ("حساًيبا" for "حسابًا"). That is visible
+// and fixable in the import review sheet, where the person sees it next to the line it came from. It is not acceptable in
+// a letter that goes to an employer, so a field carrying harakat is never quoted: the letter falls back to the next
+// achievement, and to no sentence at all rather than a broken one.
+const HARAKAT = /[\u064B-\u065F\u0670\u06D6-\u06ED]/;
+export function quotable(s) {
+  const text = String(s || '');
+  if (!text.trim()) return false;
+  if (HARAKAT.test(text)) return false;
+  if (/(^|\s)[\u064B-\u065F\u0670]/.test(text)) return false;
+  return true;
+}
+
 // A bullet that carries a number is the strongest sentence a CV has; the letter quotes it rather than paraphrasing it
 // into something the person cannot defend.
 export function strongestBullet(profile, locale) {
   const bullets = [];
   for (const e of profile.experience || []) for (const b of e.bullets || []) {
     const t = b.text && b.text[locale];
-    if (t && t.trim()) bullets.push({ text: t.trim(), score: /\d/.test(t) ? 2 : 1, title: (e.title && e.title[locale]) || '' });
+    if (t && t.trim() && quotable(t)) bullets.push({ text: t.trim(), score: /\d/.test(t) ? 2 : 1, title: (e.title && e.title[locale]) || '' });
   }
   bullets.sort((a, b) => b.score - a.score || b.text.length - a.text.length);
   return bullets[0] || null;
@@ -108,7 +121,8 @@ export function buildCoverLetter(input) {
   // argues against the interview it is asking for.
   const { matched, missing } = posting && posting.trim() ? matchPosting(profile, locale, posting) : { matched: [], missing: [] };
   const bullet = strongestBullet(profile, locale);
-  const summary = tidySummary((profile.summary && profile.summary[locale]) || '');
+  const rawSummary = (profile.summary && profile.summary[locale]) || '';
+  const summary = quotable(rawSummary) ? tidySummary(rawSummary) : '';
 
   const lines = [];
   if (ar) {

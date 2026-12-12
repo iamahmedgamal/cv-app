@@ -1,42 +1,35 @@
-// The web's copy, checked against the same rules the contract applies to the app's copy:
-//   1. every key exists in both languages, with the same shape;
-//   2. no dialect words in Arabic (the app's Arabic is neutral MSA);
+// The web's copy, checked where it now lives: contracts/i18n/ui.ar.json and ui.en.json, under `ui.web.*`.
+//   1. every web key exists in both languages;
+//   2. no dialect words in Arabic (the product's Arabic is neutral MSA);
 //   3. no Latin letters glued to Arabic letters (they render jumbled);
-//   4. no empty string, and no placeholder-looking value.
+//   4. no empty value, and every group the screens read is present.
 //
 //   node scripts/ui-keys-check.mjs
-import { UI, WORDS, TEMPLATE_LABELS, RATE_TEXT } from '../src/ui.js';
+import fs from 'node:fs';
 
-const DIALECT = ['بكرة', 'تقدر', 'حاجة', 'بعدين', 'كمان', 'إيدك', 'دلوقتي', 'عشان', 'إزاي', 'ازاي', 'كده', 'مش', 'شيل', 'شيلها', 'شيلوا', 'لسه', 'خالص'];
+const AR = JSON.parse(fs.readFileSync(new URL('../../contracts/i18n/ui.ar.json', import.meta.url), 'utf8'));
+const EN = JSON.parse(fs.readFileSync(new URL('../../contracts/i18n/ui.en.json', import.meta.url), 'utf8'));
+const DIALECT = ['بكرة', 'تقدر', 'حاجة', 'بعدين', 'كمان', 'إيدك', 'دلوقتي', 'عشان', 'إزاي', 'ازاي', 'كده', 'مش', 'شيل', 'شيلها', 'شيلوا', 'لسه', 'خالص', 'هيتب', 'هنق'];
+const GROUPS = ['ui.web.ui', 'ui.web.words', 'ui.web.template', 'ui.web.rate'];
+
 let bad = 0;
-const fail = (msg) => { console.error('  ✗ ' + msg); bad++; };
+const fail = (m) => { console.error(`  ✗ ${m}`); bad++; };
 
-function walk(obj, path = '') {
-  const out = [];
-  for (const [k, v] of Object.entries(obj)) {
-    if (v && typeof v === 'object') out.push(...walk(v, path ? `${path}.${k}` : k));
-    else out.push([path ? `${path}.${k}` : k, String(v)]);
-  }
-  return out;
+for (const g of GROUPS) {
+  const ar = Object.keys(AR).filter(k => k.startsWith(`${g}.`));
+  const en = Object.keys(EN).filter(k => k.startsWith(`${g}.`));
+  if (!ar.length) fail(`${g}: no keys`);
+  const onlyAr = ar.filter(k => !EN[k]); const onlyEn = en.filter(k => !AR[k]);
+  if (onlyAr.length) fail(`${g}: only in Arabic: ${onlyAr.join(', ')}`);
+  if (onlyEn.length) fail(`${g}: only in English: ${onlyEn.join(', ')}`);
+  console.log(`${g}: ${ar.length} keys in both languages`);
 }
-
-for (const [name, table] of Object.entries({ UI, WORDS, TEMPLATE_LABELS, RATE_TEXT })) {
-  const ar = walk(table.ar); const en = walk(table.en);
-  const arKeys = ar.map(([k]) => k).sort().join('|');
-  const enKeys = en.map(([k]) => k).sort().join('|');
-  if (arKeys !== enKeys) {
-    const a = new Set(ar.map(([k]) => k)); const e = new Set(en.map(([k]) => k));
-    fail(`${name}: keys differ between languages: only-ar ${[...a].filter(k => !e.has(k)).join(', ') || '-'}; only-en ${[...e].filter(k => !a.has(k)).join(', ') || '-'}`);
-  }
-  for (const [key, value] of ar) {
-    if (!value.trim()) fail(`${name}.ar.${key}: empty`);
-    for (const w of DIALECT) {
-      if (new RegExp('(^|[^\\u0600-\\u06FF])' + w + '($|[^\\u0600-\\u06FF])').test(value)) fail(`${name}.ar.${key}: dialect word "${w}" — ${JSON.stringify(value)}`);
-    }
-    if (/[\u0621-\u064A][A-Za-z]|[A-Za-z][\u0621-\u064A]/.test(value)) fail(`${name}.ar.${key}: Latin glued to Arabic — ${JSON.stringify(value)}`);
-  }
-  for (const [key, value] of en) if (!value.trim()) fail(`${name}.en.${key}: empty`);
-  console.log(`${name}: ${ar.length} keys per language`);
+for (const [k, v] of Object.entries(AR)) {
+  if (!k.startsWith('ui.web.')) continue;
+  if (!String(v).trim()) fail(`${k}: empty`);
+  if (!EN[k]) continue;
+  for (const w of DIALECT) if (new RegExp(`(^|[^\\u0600-\\u06FF])${w}($|[^\\u0600-\\u06FF])`).test(v)) fail(`${k}: dialect word "${w}" — ${JSON.stringify(v)}`);
+  if (/[\u0621-\u064A][A-Za-z]|[A-Za-z][\u0621-\u064A]/.test(v)) fail(`${k}: Latin glued to Arabic — ${JSON.stringify(v)}`);
 }
-console.log(bad ? `\n${bad} problem(s)` : '\nCOPY OK (parity, MSA, no glued scripts)');
+console.log(bad ? `\n${bad} problem(s)` : '\nCOPY OK (parity, MSA, no glued scripts, every group present)');
 process.exit(bad ? 1 : 0);
