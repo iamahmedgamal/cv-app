@@ -16,7 +16,11 @@ apply applying please required requirements responsibilities responsibility skil
 the and with for you your we our will are is be a an of to in on at as by or from this that it its
 و في من على إلى عن مع أن إن كان كانت هذا هذه ذلك تلك التي الذي الذين ما لا لم لن هل ثم قد كل بعض غير بين عند حتى أو أي أيضا نحن هم هو هي
 لدى خلال بعد قبل حول دون سوف يتم يمكن يجب علينا لديها لديه وظيفة وظائف شركة شركات فريق فرق خبرة سنوات سنة مهارات مهارة مسؤوليات متطلبات
-مطلوب مطلوبة الرجاء يرجى لدينا نبحث نبحث عن مميزات مزايا القدرة قادر جيد جيدة ممتاز ممتازة العمل`
+مطلوب مطلوبة الرجاء يرجى لدينا نبحث عن مميزات مزايا القدرة قادر جيد جيدة ممتاز ممتازة العمل
+يفضل تفضل نفضل يطلب تطلب نطلب يشترط تشترط لديه لديها خبره خبرة سنوات سنة عام أعوام عمل وظائف شاغر شاغرة
+دوام كامل جزئي مؤهل مؤهلات بكالوريوس دبلوم شهادة يجيد تجيد إجادة اتقان إتقان معرفة خبرات مسؤول مسؤولة
+المهام الواجبات المسؤوليات المؤهلات المتطلبات الشروط الراتب التأمين بدل بدلات مزاياها شركتنا مؤسستنا
+للمتقدمين المتقدمين للتقديم التقديم السيرة الذاتية سيرتك سيرتنا الوظيفة الشاغرة`
   .split(/\s+/).filter(Boolean));
 
 const norm = (s) => String(s || '').toLowerCase()
@@ -66,8 +70,12 @@ export function matchPosting(profile, locale, posting) {
   const matched = []; const missing = [];
   for (const k of keywords(posting, 60)) {
     if (headline.has(k.word)) continue;
+    // A token that lost letters to the prefix strip, or is too short to carry meaning, is not a term: it is left out
+    // rather than printed, because a list of what the posting asks for cannot contain a fragment.
+    const isTerm = k.word.length >= 4 && !STOP.has(k.word) && /[\u0621-\u064A]{4,}|[A-Za-z]{3,}/.test(k.word);
+    if (!isTerm) continue;
     if (vocab.has(k.word)) { if (matched.length < 12) matched.push(k.word); }
-    else if (missing.length < 12 && k.word.length > 3) missing.push(k.word);
+    else if (missing.length < 12) missing.push(k.word);
   }
   return { matched, missing };
 }
@@ -82,6 +90,9 @@ export function quotable(s) {
   if (!text.trim()) return false;
   if (HARAKAT.test(text)) return false;
   if (/(^|\s)[\u064B-\u065F\u0670]/.test(text)) return false;
+  // A single Arabic letter standing as its own word is a word the extractor split ("تجا ز" for "تجاوز"), not a word.
+  // (a lone conjunction "و" or "ف" is legitimate; any other single letter is a split word)
+  if (/(^|\s)[\u0621-\u064A](\s|$)/.test(text.replace(/(^|\s)[وف](\s|$)/g, '$1$2'))) return false;
   return true;
 }
 
@@ -91,7 +102,15 @@ export function strongestBullet(profile, locale) {
   const bullets = [];
   for (const e of profile.experience || []) for (const b of e.bullets || []) {
     const t = b.text && b.text[locale];
-    if (t && t.trim() && quotable(t)) bullets.push({ text: t.trim(), score: /\d/.test(t) ? 2 : 1, title: (e.title && e.title[locale]) || '' });
+    if (t && t.trim() && quotable(t)) {
+      const clean = t.trim();
+      const last = clean.split(/\s+/).pop() || '';
+      const prev = clean.split(/\s+/).slice(-2, -1)[0] || '';
+      // A bullet that ends on a Latin product name ("... خلال C# و .NET") is a fragment in Arabic: prefer one that ends
+      // on a word or a number, and let the Latin-ending one win only when there is nothing else.
+      const score = (/\d/.test(clean) ? 2 : 1) - (/^[.A-Za-z]/.test(last) ? 2 : 0) - (/^(خلال|باستخدام|using|with)$/i.test(prev) ? 1 : 0);
+      bullets.push({ text: clean, score, title: (e.title && e.title[locale]) || '' });
+    }
   }
   bullets.sort((a, b) => b.score - a.score || b.text.length - a.text.length);
   return bullets[0] || null;
@@ -137,7 +156,7 @@ export function buildCoverLetter(input) {
     if (matched.length) {
       lines.push('', `من متطلبات الإعلان ${listWords(matched.slice(0, 5).map(printWord), 'ar')}، وكلها موجودة في خبرتي العملية كما هو موضّح في السيرة.`);
     }
-    if (bullet) lines.push('', `ومن أمثلة ما أنجزته: ${sentence(bullet.text)}`);
+    if (bullet) lines.push('', `ومن أمثلة ما أنجزته: ${sentence(cutTrailingClause(attachConjunction(bullet.text)))}`);
     lines.push('', 'أشكركم على وقتكم، وأنا على استعداد لأي استفسار.', '', name || '');
   } else {
     lines.push('Dear Hiring Manager,');
@@ -151,7 +170,7 @@ export function buildCoverLetter(input) {
     if (matched.length) {
       lines.push('', `The posting asks for ${listWords(matched.slice(0, 5).map(printWord), 'en')}, and that is the work my CV describes.`);
     }
-    if (bullet) lines.push('', `One example: ${sentence(bullet.text)}`);
+    if (bullet) lines.push('', `One example: ${sentence(cutTrailingClause(attachConjunction(bullet.text)))}`);
     lines.push('', 'Thank you for your time.', '', name || '');
   }
   return { text: lines.join('\n').replace(/\n{3,}/g, '\n\n').trim(), matched, missing, hasPosting: Boolean(posting && posting.trim()) };
@@ -161,6 +180,16 @@ export function buildCoverLetter(input) {
 // because "sql" inside an Arabic sentence reads like raw data.
 const ACRONYMS = new Set(['sql', 'crm', 'api', 'bi', 'html', 'css', 'js', 'seo', 'sap', 'erp', 'aws', 'gcp', 'ui', 'ux', 'hr', 'pm', 'qa', 'etl', 'c++', 'c#', 'excel']);
 const printWord = (w) => (ACRONYMS.has(w.toLowerCase()) ? w.toUpperCase() : w);
+
+// "و .NET" is not how anyone writes it: the conjunction attaches to the Latin word it joins.
+const attachConjunction = (t) => String(t).replace(/(^|\s)و\s+(?=[.A-Za-z])/g, '$1و');
+
+// "خفض معدل فقدان العملاء بنسبة 12% خلال C# و.NET" ends on a technology name bolted on by a preposition. Cutting the
+// clause leaves a sentence the person could have written ("... بنسبة 12%.") and adds nothing that is not in the CV.
+const cutTrailingClause = (t) => {
+  const m = String(t).match(/^(.*?)\s+(?:من خلال|باستخدام|خلال|using|with)\s+[.A-Za-z][\w.#+ ]*$/i);
+  return m && m[1].trim().length > 20 ? m[1].trim() : t;
+};
 
 // A summary that came from a bad import can end mid-sentence ("... باستخدام C++ .CRM SQL"). A letter must not repeat
 // that: a trailing fragment with no stop is dropped, so the paragraph ends where a sentence ends.
@@ -180,7 +209,10 @@ function sentence(text) {
 }
 
 function listWords(words, locale) {
-  const sep = locale === 'ar' ? '، ' : ', ';
   if (words.length <= 1) return words[0] || '';
-  return `${words.slice(0, -1).join(sep)} ${locale === 'ar' ? 'و' : 'and'} ${words[words.length - 1]}`;
+  if (locale === 'ar') {
+    // Arabic attaches the conjunction to the word it joins: "إدارة والمبيعات والعملاء", never "و العملاء".
+    return words.map((w, i) => (i ? `و${w}` : w)).join(' ');
+  }
+  return `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
 }
