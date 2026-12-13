@@ -24,7 +24,14 @@ for (const f of fs.readdirSync(dir).filter(x => x.endsWith('.pdf')).sort()) {
   const caseFile = path.join(cases, f.replace('.pdf', '.json'));
   if (!fs.existsSync(caseFile)) continue;
   matched++;
-  const expected = JSON.parse(fs.readFileSync(caseFile, 'utf8')).profile;
+  const caseData = JSON.parse(fs.readFileSync(caseFile, 'utf8'));
+  const expected = caseData.profile;
+  // A case can print only some of its sections: the service-worker preset hides the summary, the education and the
+  // courses, and the render then has no such text. Scoring the importer on text the document does not contain is a
+  // harness defect, not an importer one, so the hidden kinds are skipped and named.
+  const shown = caseData.cvs && caseData.cvs[0] && caseData.cvs[0].sections
+    ? new Set(caseData.cvs[0].sections.filter(x => x.visible !== false).map(x => x.kind))
+    : null;
   const lines = await extractLines(pdfjs, new Uint8Array(fs.readFileSync(path.join(dir, f))));
   const r = parseCv(lines);
   const loc = r.locale;
@@ -44,10 +51,14 @@ for (const f of fs.readdirSync(dir).filter(x => x.endsWith('.pdf')).sort()) {
     ['languages', (expected.languages || []).length, got.languages.length],
     ['courses', (expected.courses || []).length, got.courses.length],
   ];
-  const hits = []; const misses = []; const engineMisses = [];
+  const hits = []; const misses = []; const engineMisses = []; const notPrinted = [];
   const caseName = f.replace('.pdf', '');
   for (const [name, exp, actual] of checks) {
     if (exp === undefined || exp === null || exp === '') { continue; }
+    if (shown && !shown.has(name) && ['summary', 'experience', 'education', 'skills', 'languages', 'courses'].includes(name)) {
+      notPrinted.push(name);
+      continue;
+    }
     const ok = typeof exp === 'number' ? actual === exp : norm(exp) === norm(actual);
     const line = `${name}: ${JSON.stringify(exp)}${ok ? '' : ` -> ${JSON.stringify(actual)}`}`;
     if (ok) hits.push(line);
@@ -58,6 +69,7 @@ for (const f of fs.readdirSync(dir).filter(x => x.endsWith('.pdf')).sort()) {
   console.log(`\n== ${f}  [${loc}]  ${hits.length}/${hits.length + misses.length}`);
   console.log('  ok   ', hits.join(' | ') || '-');
   if (misses.length) console.log('  miss ', misses.join(' | '));
+  if (notPrinted.length) console.log('  not printed by this case', notPrinted.join(', '));
   if (engineMisses.length) console.log('  engine-limited', engineMisses.map(m => m.split(':')[0]).join(', '), '(letter drawn, absent from the text layer)');
   if (r.skipped.length) console.log('  skipped', r.skipped.slice(0, 3).map(s => JSON.stringify(s.line).slice(0, 70)).join(' | '));
 }
