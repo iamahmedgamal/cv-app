@@ -78,6 +78,18 @@ text rendering mode, its text matrix, or the fact that the run's only letter is 
 directional isolate. Dump the operator list around that x with the font and the render mode, and
 compare against a run pdf.js does keep. Do not change the extractor until that answers it.
 
+## The patch, and why it is not small
+
+Time-boxed look at pdf.js's own code, same evening. The text a caller sees is assembled in the worker
+(`pdf.worker.mjs`): each text run becomes a chunk, `runBidiTransform` joins the chunk's strings and hands them to
+`bidi()`, and the result becomes one item. The drop is inside that worker-side assembly, before any string reaches the
+API, so a fix means patching `pdf.worker.mjs` itself, keeping the patch applied through every install, and a test that
+fails loudly when the patch disappears. That is a fork in practice, and a fork of the extractor every import depends on
+is not something to start without a decision and daylight.
+
+What we shipped instead is the floor: the assembler notices the hole the missing run leaves, and the import sheet marks
+any row taken from a line with a hole as one to check, with the raw source line beside it.
+
 ## Why it matters, and the floor
 
 Nobody can hit this today: nothing is deployed. The person it would mislead is the user, in a review
