@@ -18,12 +18,15 @@ for (const f of ['i18n/ar.json', 'i18n/en.json', 'i18n/ui.ar.json', 'i18n/ui.en.
       if (f.includes('en.json') && nAr > nLa && k !== 'ui.ed.ar.sample') { console.error(f, k, 'English catalog holds Arabic prose (swapped with ui.ar.json?)'); bad++; } }
     for (const [r, why] of typos) if (r.test(v)) { console.error(f, k, why); bad++; } }
 }
-// The landing page carries its Arabic inline rather than in the catalog, and that is where the dialect actually shipped:
-// the whole page spoke Egyptian while the app spoke MSA. Every quoted Arabic string in it goes through the same list.
-const landing = fs.readFileSync('../web/src/landing.js', 'utf8');
-for (const m of landing.matchAll(/'([^'\\\n]*[\u0600-\u06FF][^'\\\n]*)'/g)) {
-  for (const w of colloquial) if (new RegExp('(^|[^\\u0600-\\u06FF])' + w + '($|[^\\u0600-\\u06FF])').test(m[1])) {
-    console.error('web/src/landing.js', 'colloquial word', w, '(app Arabic is neutral MSA)'); bad++;
+// Some of the web app's Arabic is inline rather than in the catalog (the landing page carries all of its copy, the
+// rating panel has a fallback line), and that is exactly where the dialect shipped. Every quoted Arabic string in
+// web/src goes through the same list, so inline copy cannot drift into a register the catalog forbids.
+for (const file of fs.readdirSync('../web/src').filter(f => f.endsWith('.js'))) {
+  const src = fs.readFileSync('../web/src/' + file, 'utf8');
+  for (const m of src.matchAll(/'([^'\\\n]*[\u0600-\u06FF][^'\\\n]*)'/g)) {
+    for (const w of colloquial) if (new RegExp('(^|[^\\u0600-\\u06FF])' + w + '($|[^\\u0600-\\u06FF])').test(m[1])) {
+      console.error('web/src/' + file, 'colloquial word', w, '(app Arabic is neutral MSA)'); bad++;
+    }
   }
 }
 if (bad) process.exit(1); console.log('STRING RULES OK (no third-party menu names, no dialect words, typo list clean)');

@@ -219,7 +219,7 @@ export function mountTracker(host, ctx) {
       list.length
         ? h('ul', { class: 'app-list' }, rows)
         : h('section', { class: 'card' }, h('p', { class: 'import-hint' }, ar
-          ? 'لسه مفيش وظائف. الصق رابط وظيفة فوق وهيتضاف هنا، وتقدر تسجّل إنك اتبعتّ السيرة وإيه اللي حصل بعدها.'
+          ? 'لا توجد وظائف بعد. الصق رابط وظيفة في الأعلى وسيُضاف هنا، ويمكنك تسجيل إرسال السيرة وما حدث بعدها.'
           : 'No applications yet. Paste a job link above and it lands here, so you can record that the CV went out and what came back.')));
   };
 

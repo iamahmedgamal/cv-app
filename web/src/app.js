@@ -223,7 +223,7 @@ function strRow(label, obj, key, { type = 'text', placeholder = '' } = {}) {
 
 function fitRow(label) {
   const c = cv();
-  const sel = h('select', { class: 'field-input' }, [1, 2, 9].map(n => h('option', { value: String(n), selected: Number(c.style.fitTarget || 1) === n }, n === 9 ? (uiLang === 'ar' ? 'من غير ضغط' : 'no squeezing') : n === 1 ? (uiLang === 'ar' ? 'صفحة واحدة' : 'one page') : (uiLang === 'ar' ? 'صفحتين' : 'two pages'))));
+  const sel = h('select', { class: 'field-input' }, [1, 2, 9].map(n => h('option', { value: String(n), selected: Number(c.style.fitTarget || 1) === n }, n === 9 ? (uiLang === 'ar' ? 'دون ضغط' : 'no squeezing') : n === 1 ? (uiLang === 'ar' ? 'صفحة واحدة' : 'one page') : (uiLang === 'ar' ? 'صفحتين' : 'two pages'))));
   sel.addEventListener('change', () => { c.style.fitTarget = Number(sel.value); touch(); schedulePreview(); });
   return h('label', { class: 'field' }, h('span', { class: 'field-label' }, label), sel);
 }
@@ -455,7 +455,7 @@ function paintRating(card) {
       ? h('ul', { class: 'rating-list' }, top.map(f => h('li', { class: `rating-item ${f.severity}` },
         h('span', { class: 'rating-dot' }),
         h('span', {}, (RATE_TEXT[uiLang] || RATE_TEXT.en)[f.id] || f.id))))
-      : h('p', { class: 'import-hint' }, uiLang === 'ar' ? 'مفيش ملاحظات. السيرة كاملة من ناحية الشكل والمحتوى.' : 'No notes. Nothing structural is missing.'));
+      : h('p', { class: 'import-hint' }, uiLang === 'ar' ? 'لا توجد ملاحظات. السيرة كاملة من ناحية الشكل والمحتوى.' : 'No notes. Nothing structural is missing.'));
 }
 
 function refreshRating() {
@@ -731,7 +731,7 @@ function shell() {
         h('div', { id: 'empty-hint', class: 'empty-hint', hidden: true },
           h('strong', {}, t('empty')),
           h('span', {}, uiLang === 'ar'
-            ? 'لسه مفيش حاجة مكتوبة. ابدأ بالبيانات الشخصية من تبويب «تحرير»، والمعاينة هتتحدّث لوحدها.'
+            ? 'لا يوجد شيء مكتوب بعد. ابدأ بالبيانات الشخصية من تبويب «تحرير»، وستتحدث المعاينة تلقائيًا.'
             : 'Nothing written yet. Start with your personal details in the Edit tab; the preview updates by itself.')),
         h('div', { id: 'lang-hint', class: 'empty-hint', hidden: true },
           h('strong', {}, ''),

@@ -10,11 +10,14 @@ toolchain needs to produce the first real APK, and it is written so that lane do
 GRADLE=/path/to/gradle-7.6.4/bin/gradle python3 scripts/local-build.py :app:assembleRelease
 ```
 
-For a debug APK (no keystore needed):
+For a debug APK:
 
 ```bash
 GRADLE=/path/to/gradle-7.6.4/bin/gradle python3 scripts/local-build.py :app:assembleDebug
 ```
+
+Either task produces an unsigned APK. Signing is a separate step with the keystore, which is not in the repo:
+`android/scripts/sign-apk.sh` takes `app/build/outputs/apk/release/app-release-unsigned.apk` and writes a signed copy.
 
 `scripts/local-build.py` is the entry point, not a convenience wrapper: it runs the Firebase preflight first and refuses
 to start Gradle when the client configuration is missing or does not match the project. It then resolves Gradle in this
@@ -25,12 +28,12 @@ a build log always says what ran.
 
 | Requirement | Why | How to check |
 |---|---|---|
-| JDK 17 | AGP 7.4 / Kotlin in this tree | `java -version` |
+| JDK 11 or newer (17 is what earlier lanes used) | AGP 7.4.2 and Kotlin 1.9.22 target Java 11 | `java -version` |
 | Android SDK, platform 33 + build-tools | `compileSdk = 33`, `targetSdk = 33` | `sdkmanager --list_installed` |
 | `ANDROID_HOME` (or `sdk.dir` in `android/local.properties`) | without it `settings.gradle.kts` leaves `:app` out and only `:core` builds | `echo $ANDROID_HOME` |
 | Gradle 7.6.4 | there is no wrapper in the tree and Gradle is not vendored | `gradle --version` |
 | `android/app/google-services.json` for project `rafeeq-cv` | the Google-services plugin reads it; it is gitignored and must not be committed | the preflight |
-| release keystore + `android/signing.properties` | only for `assembleRelease`; `assembleDebug` needs neither | `android/scripts/check-signer.sh` |
+| release keystore + `android/keystore/signing.properties` | only to turn the unsigned release APK into an installable one; the build itself needs neither, because the tree has no `signingConfig` | `android/scripts/check-signer.sh` |
 
 The preflight checks, in order: the file exists, it is valid JSON, `project_info.project_id` is `rafeeq-cv` with project
 number `32466981374`, exactly one Android client for `app.cvbuilder.local`, the web token audience is present, and git
@@ -38,12 +41,21 @@ still ignores the file. It never prints a key.
 
 ## What was verified here, and what was not
 
+Everything in that table except `google-services.json` is a free download or an environment variable, and none of the
+downloads needs an account. The one thing that is not a download is
+`android/app/google-services.json`: it belongs to the Firebase project and git ignores it. **This box does not have it**,
+so a lane that builds needs it supplied from the Firebase console for `rafeeq-cv` / `app.cvbuilder.local`, or the copy
+reconstructed from the December 8 release APK. Without it the preflight refuses before Gradle starts.
+
 Verified in this box, without an SDK:
 
 - The preflight runs and refuses cleanly when the configuration is absent:
   `Build preflight refused: download google-services.json for rafeeq-cv / app.cvbuilder.local into android/app`.
 - With a structurally valid configuration present the preflight passes and the script resolves Gradle from `$GRADLE`
-  (proved with `GRADLE=/bin/echo`, which printed `Using gradle: /bin/echo` and then the task name).
+  (proved with `GRADLE=/bin/echo`, which printed `Using gradle: /bin/echo` and then the task name). That configuration
+  was hand-written to the same shape as the real one, and it passed: the preflight checks the shape of the file, not
+  that Firebase issued it. It cannot tell a reconstructed config from a real one, so a passing preflight is not evidence
+  that the app will sign in.
 - `settings.gradle.kts` includes `:app` only when an SDK or `includeApp` is present, so a machine without the SDK builds
   `:core` alone instead of failing at configuration.
 
