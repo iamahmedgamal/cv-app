@@ -7,13 +7,16 @@ toolchain needs to produce the first real APK, and it is written so that lane do
 ## The one command
 
 ```bash
-GRADLE=/path/to/gradle-7.6.4/bin/gradle python3 scripts/local-build.py :app:assembleRelease
+GRADLE=$HOME/dl/gradle-7.6.4/bin/gradle python3 scripts/local-build.py :app:assembleRelease
 ```
+
+`$HOME/dl/gradle-7.6.4/bin/gradle` is the layout earlier lanes used; substitute wherever the distribution was unpacked.
+If `gradle` is on `PATH`, `GRADLE` can be left off entirely and the script will find it.
 
 For a debug APK:
 
 ```bash
-GRADLE=/path/to/gradle-7.6.4/bin/gradle python3 scripts/local-build.py :app:assembleDebug
+GRADLE=$HOME/dl/gradle-7.6.4/bin/gradle python3 scripts/local-build.py :app:assembleDebug
 ```
 
 Either task produces an unsigned APK. Signing is a separate step with the keystore, which is not in the repo:
@@ -34,6 +37,10 @@ a build log always says what ran.
 | Gradle 7.6.4 | there is no wrapper in the tree and Gradle is not vendored | `gradle --version` |
 | `android/app/google-services.json` for project `rafeeq-cv` | the Google-services plugin reads it; it is gitignored and must not be committed | the preflight |
 | release keystore + `android/keystore/signing.properties` | only to turn the unsigned release APK into an installable one; the build itself needs neither, because the tree has no `signingConfig` | `android/scripts/check-signer.sh` |
+
+The preflight checks the *shape* of `google-services.json`, not that Firebase issued it: a hand-written file with the
+right fields passes it, and that is what happened in this box. A green preflight means the build will configure, not that
+sign-in will work.
 
 The preflight checks, in order: the file exists, it is valid JSON, `project_info.project_id` is `rafeeq-cv` with project
 number `32466981374`, exactly one Android client for `app.cvbuilder.local`, the web token audience is present, and git
