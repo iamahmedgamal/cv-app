@@ -188,7 +188,7 @@ function headingKind(text) {
  */
 export function parseCv(rawLines, opts = {}) {
   const lines = rawLines
-    .map(l => ({ text: clean(l.text), size: l.size || 0 }))
+    .map(l => ({ text: clean(l.text), size: l.size || 0, hole: Boolean(l.hole) }))
     .filter(l => l.text.length > 0);
 
   const all = lines.map(l => l.text).join(' ');
@@ -204,9 +204,14 @@ export function parseCv(rawLines, opts = {}) {
     experience: [], education: [], skills: [], languages: [], courses: [],
   };
   const fields = [];
+  // A line the extractor had to read across a hole is a line a letter may have fallen out of. Anything taken from such
+  // a line is marked, so the review sheet asks the person to check it instead of presenting it as what the file said.
+  const holed = new Set(lines.filter(l => l.hole).map(l => l.text));
+  let sectionHoled = false;
   const add = (path, label, value, source, confidence = 1) => {
     if (value === '' || value === null || value === undefined) return;
-    fields.push({ path, label, value, source, confidence });
+    const certain = sectionHoled || holed.has(source) ? Math.min(confidence, 0.6) : confidence;
+    fields.push({ path, label, value, source, confidence: certain });
   };
 
   // ---- 1. the contact block: everything above the first recognised section heading.
@@ -300,6 +305,7 @@ export function parseCv(rawLines, opts = {}) {
   const skipped = [];
   for (const s of sections) {
     const body = s.body.filter(l => l.text.length > 0);
+    sectionHoled = body.some(l => l.hole);
     if (!body.length) continue;
     if (s.kind === 'summary') {
       const text = joinLines(body.map(b => b.text));

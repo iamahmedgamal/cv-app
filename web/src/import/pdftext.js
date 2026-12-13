@@ -98,6 +98,28 @@ export function joinRuns(items, rtl) {
  * @param {Uint8Array} data
  * @returns {Promise<{text:string,size:number,page:number}[]>}
  */
+// A hole in a line is a gap wider than a space with nothing in it. pdf.js drops text runs that carry a directional
+// control, and what it leaves behind is exactly that: the line reads on with a hole where the run used to be, and the
+// letter that was in the run is gone. The line is still worth reading, so it is not thrown away; it is marked, and the
+// importer asks the person to check anything it took from a marked line rather than presenting it as fact.
+export function hasHole(items, size) {
+  // Every item counts, spaces included: a space the PDF set sits between two words and closes the gap, so what is left
+  // is a gap nothing was drawn in. A column gap is much wider than a letter, so the window is bounded at both ends.
+  const SEPARATOR = /^[•·▪◦‣∙|–—-]$/;
+  const all = items.slice().sort((a, b) => a.x - b.x);
+  const min = size * 0.6;
+  const max = size * 1.2;
+  for (let i = 1; i < all.length; i++) {
+    const prev = all[i - 1];
+    const next = all[i];
+    const gap = next.x - (prev.x + (prev.w || 0));
+    // A gap the width of a letter or two with nothing in it is a run that was dropped. A column gap is far wider, and
+    // a gap beside a bullet or a pipe is the layout of the line, not a hole in it.
+    if (gap > min && gap < max && !SEPARATOR.test(prev.str.trim()) && !SEPARATOR.test(next.str.trim())) return true;
+  }
+  return false;
+}
+
 export async function pdfLines(pdfjs, data) {
   const doc = await pdfjs.getDocument({ data, isEvalSupported: false, useSystemFonts: true }).promise;
   const pages = [];
@@ -142,9 +164,10 @@ export async function pdfLines(pdfjs, data) {
     for (const { items } of rows) {
       const lineArabic = items.some(i => hasArabic(i.str));
       const text = joinRuns(items, docRtl && lineArabic);
+      const size = Math.max(...items.map(i => i.size));
       // A line of two stray marks is shaping debris, not content.
       if (!text || [...text].filter(c => hasLetter(c)).length < 2) continue;
-      lines.push({ text, size: Math.max(...items.map(i => i.size)), page: p });
+      lines.push({ text, size, page: p, hole: hasHole(items, size) });
     }
   }
   return lines;
