@@ -422,7 +422,10 @@ function parseCourses(body, locale) {
     const withoutDate = range
       ? clean(t.split(RANGE_SEP)[0])
       : clean(t.replace(/\b(?:19|20)\d{2}\b.*$/, ''));
-    const name = clean(withoutDate.replace(bulletRe, '').trim());
+    // The month word belongs to the date, not to the course: the render puts the month on the name's line and the year
+    // on the next, so a trailing month left the course called "Negotiation Basics May".
+    const MONTH_TAIL = /\s+(?:يناير|فبراير|مارس|أبريل|ابريل|إبريل|مايو|يونيو|يوليو|أغسطس|اغسطس|سبتمبر|أكتوبر|اكتوبر|نوفمبر|ديسمبر|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?$/i;
+    const name = clean(withoutDate.replace(bulletRe, '').replace(MONTH_TAIL, '').trim());
     if (cur && !date && (!name || cur.provider.und)) { push(); }
     if (!cur) cur = { id: `c${out.length}`, name: { [locale]: '' }, provider: { und: '' }, date: '' };
     if (!cur.name[locale] && name) { cur.name[locale] = name; cur.date = cur.date || date; continue; }
