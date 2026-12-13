@@ -67,7 +67,16 @@ export function readJobUrl(raw) {
     return kept.replace(/^./, c => c.toUpperCase()).slice(0, 90);
   };
   let company = ''; let role = ''; let guessed = false;
-  const fromSlug = (slug, isCompany) => { const v = pretty(slug); if (v) { if (isCompany) company = company || v; else role = role || v; guessed = true; } };
+  // `guessed` is about the role only, because the role is the one field the row puts a "read from the link, check it"
+  // note over. A company name that came from the board's own subdomain is not something anyone needs to re-check, and
+  // marking the row for it made a link with no role in it look like a link with a guessed role.
+  const fromSlug = (slug, isCompany) => {
+    const v = pretty(slug);
+    if (!v) return;
+    if (isCompany) { company = company || v; return; }
+    role = role || v;
+    guessed = true;
+  };
 
   if (host === 'boards.greenhouse.io' || host === 'job-boards.greenhouse.io') {
     fromSlug(parts[0], true);
@@ -90,12 +99,17 @@ export function readJobUrl(raw) {
     const slug = parts[0] === 'jobs' && parts[1] === 'view' ? parts.slice(2).join('-') : '';
     const cleaned = slug.replace(/-?\d{6,}$/, '');
     const at = cleaned.split(/-at-/i);
-    if (at.length === 2) { role = pretty(at[0]); company = pretty(at[1]); guessed = Boolean(role || company); }
+    if (at.length === 2) { role = pretty(at[0]); company = pretty(at[1]); guessed = Boolean(role); }
     else if (cleaned && !looksLikeId(cleaned)) { role = pretty(cleaned); guessed = Boolean(role); }
   } else if (host === 'wuzzuf.net' || host === 'bayt.com') {
-    const last = parts[parts.length - 1] || '';
-    const cleaned = last.replace(/-jobs?-.*$/i, '').replace(/-j\d+$/i, '');
-    role = pretty(cleaned);
+    // The slug runs "<id>-<title>-<city>-<employer>", so the title ends at the first place name. Cutting there gives a
+    // role instead of a role with a city and a company stuck to its tail.
+    const PLACES = new Set(['cairo', 'giza', 'alexandria', 'alex', 'egypt', 'riyadh', 'jeddah', 'dubai', 'doha', 'kuwait',
+      'manama', 'muscat', 'amman', 'beirut', 'casablanca', 'tunis', 'algiers', 'remote', 'onsite', 'hybrid']);
+    const words = (parts[parts.length - 1] || '').replace(/\.(html?|php|aspx)$/i, '').split('-').filter(Boolean);
+    const cut = words.findIndex(w => PLACES.has(w.toLowerCase()));
+    const title = (cut > 0 ? words.slice(0, cut) : words).join('-');
+    role = pretty(title);
     guessed = Boolean(role);
   } else {
     // careers.somecompany.com names the company in the second label, not in "careers".

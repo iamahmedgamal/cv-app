@@ -2,9 +2,11 @@
 //
 //   node scripts/tracker-urls.mjs
 //
-// Every row is a real board's URL shape. `role` and `company` are what the row will show; `guessed` means it was read
-// from a slug and the row marks it as one to check; an empty field with needs=true is a link that genuinely carries
-// nothing, and the row asks for it instead of pretending.
+// Every row is a real board's URL shape. `role` and `company` are what the row will show, and the third column is the
+// row's own state, computed the way the tracker computes it: `check` means the role was read from the link and the row
+// marks it as one to check, `asks` means the link carried no role and the row asks for one instead of pretending,
+// `plain` means a role that did not come from a slug. A link that carries only a company asks for the role; it is not
+// counted as a link that told us the job.
 import { readJobUrl } from '../src/tracker.js';
 
 const urls = [
@@ -20,14 +22,16 @@ const urls = [
   'https://careers.somecompany.com/positions/head-of-sales',
 ];
 
-let ok = 0; let total = 0;
+let withRole = 0; let withAny = 0; let total = 0;
 for (const u of urls) {
   const r = readJobUrl(u);
-  const needs = r && !r.role && !r.company;
   total++;
-  if (r && (r.role || r.company)) ok++;
+  if (r && r.role) withRole++;
+  if (r && (r.role || r.company)) withAny++;
+  // the tracker's own rule, line for line: needs = !role, check = !needs && guessed && !checked
+  const state = !r || !r.role ? 'asks ' : r.guessed ? 'check' : 'plain';
   console.log(
-    `${(r.role || '-').padEnd(26)} | ${(r.company || '-').padEnd(16)} | ${r.guessed ? 'check' : 'plain'} | ${needs ? 'asks' : 'ok   '} | ${u}`,
+    `${(r.role || '-').padEnd(26)} | ${(r.company || '-').padEnd(16)} | ${state} | ${u}`,
   );
 }
-console.log(`\n${ok}/${total} links produced at least one value; the rest ask for it.`);
+console.log(`\n${withRole}/${total} links named the role; ${withAny}/${total} named the role or the company; the rest ask for it.`);

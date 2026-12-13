@@ -22,6 +22,7 @@ for (const link of [
   'https://boards.greenhouse.io/acme/jobs/4012345',
   'https://www.linkedin.com/jobs/view/3812345678',
   'https://jobs.lever.co/niletech/9f2c1a3b-77aa',
+  'https://www.wuzzuf.net/jobs/p/9f2c1a3b-senior-account-manager-cairo-acme',
 ]) {
   await p.type('#app-url', link);
   await p.click('#app-add');
@@ -29,6 +30,15 @@ for (const link of [
 }
 const rows = await p.$$('.app-row');
 console.log('rows', rows.length);
+// The rendered state of every row, read off the DOM the person is looking at: what each field shows, which state class
+// the row carries, and the note it displays. This is the check that the row never marks a field it left blank.
+console.log(JSON.stringify(await p.evaluate(() => [...document.querySelectorAll('.app-row')].map(r => ({
+  role: r.querySelector('.app-role').value,
+  rolePlaceholder: r.querySelector('.app-role').placeholder,
+  company: r.querySelector('.app-company').value,
+  cls: r.className,
+  note: (r.querySelector('.app-needs') || {}).textContent || null,
+}))), null, 1));
 const first = await p.$$('.app-status');
 await first[1].select('interview');
 await new Promise(r => setTimeout(r, 300));

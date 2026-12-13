@@ -1,7 +1,10 @@
 // Two rules. (1) No catalog value may name a third-party menu item (it expires). (2) Known Arabic typo classes that change meaning.
 import fs from 'node:fs'; let bad = 0;
 const menu = [/settings (and|&) privacy/i, /data privacy/i, /get a copy of your data/i, /الإعدادات والخصوصية/, /خصوصية البيانات/, /الحصول على نسخة من بياناتك/];
-const colloquial = ['بكرة','تقدر','حاجة','بعدين','كمان','إيدك','دلوقتي','عشان','إزاي','ازاي','كده','مش','شيل','شيلها','شيلوا'];
+// Egyptian dialect words that reached the web catalog once (the tracker notes, the import hint). The list is not a
+// grammar of the dialect; it is the words that actually slipped through, kept so they cannot slip through again.
+const colloquial = ['بكرة','تقدر','حاجة','بعدين','كمان','إيدك','دلوقتي','عشان','إزاي','ازاي','كده','مش','شيل','شيلها','شيلوا',
+  'اللي','اختار','اتقري','مفيهوش','بيقرا','بيتقرا','بيجهّز','بيتعرض','بيحدد','بيتشطب','بيتبعت','عايز','عاوز','خلي','من غير'];
 const typos = [[/تزيل/, 'تزيل (remove) where تنزيل (download) is meant'], [/\bتحمل بياناتك/, 'تحمل (bear) where تحميل/تنزيل is meant']];
 for (const f of ['i18n/ar.json', 'i18n/en.json', 'i18n/ui.ar.json', 'i18n/ui.en.json']) {
   const d = JSON.parse(fs.readFileSync(f, 'utf8'));
@@ -15,4 +18,12 @@ for (const f of ['i18n/ar.json', 'i18n/en.json', 'i18n/ui.ar.json', 'i18n/ui.en.
       if (f.includes('en.json') && nAr > nLa && k !== 'ui.ed.ar.sample') { console.error(f, k, 'English catalog holds Arabic prose (swapped with ui.ar.json?)'); bad++; } }
     for (const [r, why] of typos) if (r.test(v)) { console.error(f, k, why); bad++; } }
 }
-if (bad) process.exit(1); console.log('STRING RULES OK (no third-party menu names, typo list clean)');
+// The landing page carries its Arabic inline rather than in the catalog, and that is where the dialect actually shipped:
+// the whole page spoke Egyptian while the app spoke MSA. Every quoted Arabic string in it goes through the same list.
+const landing = fs.readFileSync('../web/src/landing.js', 'utf8');
+for (const m of landing.matchAll(/'([^'\\\n]*[\u0600-\u06FF][^'\\\n]*)'/g)) {
+  for (const w of colloquial) if (new RegExp('(^|[^\\u0600-\\u06FF])' + w + '($|[^\\u0600-\\u06FF])').test(m[1])) {
+    console.error('web/src/landing.js', 'colloquial word', w, '(app Arabic is neutral MSA)'); bad++;
+  }
+}
+if (bad) process.exit(1); console.log('STRING RULES OK (no third-party menu names, no dialect words, typo list clean)');
