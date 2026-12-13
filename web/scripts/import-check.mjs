@@ -1,6 +1,6 @@
 // Measures the importer against CVs whose correct values we already know.
 //
-//   node scripts/import-check.mjs ../../contracts/corpus/expected /tmp/out
+//   node scripts/import-check.mjs /tmp/out ../contracts/corpus/cases      (run from web/)
 //
 // The PDFs are the engine's own renders (same template, same fonts the user prints with), and the expected values come
 // from the corpus case that produced each render, so a field either matches the source CV or it does not. The point is
@@ -13,12 +13,14 @@ import { pdfLines as extractLines } from '../src/import/pdftext.js';
 const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
 
 const dir = process.argv[2] || '/tmp/out';
-const cases = process.argv[3] || '../../contracts/corpus/cases';
+const cases = process.argv[3] || path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../contracts/corpus/cases');
 let totalFields = 0; let totalHits = 0;
 
+let matched = 0;
 for (const f of fs.readdirSync(dir).filter(x => x.endsWith('.pdf')).sort()) {
   const caseFile = path.join(cases, f.replace('.pdf', '.json'));
   if (!fs.existsSync(caseFile)) continue;
+  matched++;
   const expected = JSON.parse(fs.readFileSync(caseFile, 'utf8')).profile;
   const lines = await extractLines(pdfjs, new Uint8Array(fs.readFileSync(path.join(dir, f))));
   const r = parseCv(lines);
@@ -53,4 +55,8 @@ for (const f of fs.readdirSync(dir).filter(x => x.endsWith('.pdf')).sort()) {
 }
 
 function norm(v) { return String(v ?? '').replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+if (!matched) {
+  console.error(`no case file matched the PDFs in ${dir}; the cases directory is ${cases}. A 0/0 score is a wrong path, not a failed import.`);
+  process.exit(1);
+}
 console.log(`\nTOTAL ${totalHits}/${totalFields} = ${Math.round(100 * totalHits / Math.max(1, totalFields))}%`);
