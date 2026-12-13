@@ -500,6 +500,7 @@
  "ui.web.ui.importDone": "added to your CV",
  "ui.web.ui.importFound": "Found these fields. Untick anything that is wrong before adding it.",
  "ui.web.ui.importHint": "Choose a PDF or Word file, or drop it here. The file is read on your device and is never uploaded.",
+ "ui.web.ui.importCheckNote": "Rows marked check were read from the file with a gap we could not read. Check the value before adding it.",
  "ui.web.ui.importNoText": "That file is images, not text, so it cannot be read.",
  "ui.web.ui.importNothing": "Nothing could be read from that file. Try another file, or type the CV yourself.",
  "ui.web.ui.importPick": "Choose a file",

@@ -631,8 +631,12 @@ function openImport() {
       if (!lines.length) { review.replaceChildren(h('p', { class: 'import-hint' }, t('importNoText'))); return; }
       parsed = parseCv(lines);
       if (!parsed.fields.length) { review.replaceChildren(h('p', { class: 'import-hint' }, t('importNothing'))); return; }
+      const uncertain = parsed.fields.filter(f => f.confidence < 0.7).length;
       review.replaceChildren(
         h('p', { class: 'import-hint' }, t('importFound')),
+        // A line the extractor read across a hole may be missing a letter, so the sheet says so once at the top and
+        // marks each affected row, rather than letting the person add a mangled value as if the file had said it.
+        uncertain ? h('p', { class: 'import-hint', id: 'import-check-note' }, t('importCheckNote')) : null,
         ...parsed.fields.map((f) => {
           const box = h('input', { type: 'checkbox', checked: true });
           box.addEventListener('change', () => { if (box.checked) chosen.add(f); else chosen.delete(f); applyBtn.disabled = !chosen.size; });
