@@ -21,6 +21,35 @@ runs at any y.
 So: the Android path is fine on content (ordering still needs the assembler), the web path loses a
 letter before the assembler ever sees it.
 
+## The size of the loss
+
+Characters on page 1 after stripping spaces and directional controls, same file, five readers:
+
+| reader | characters |
+|---|---|
+| mupdf `mutool` | 623 |
+| poppler `pdftotext` | 621 |
+| `pypdf` | 618 |
+| Apache PDFBox 2.0.30 | 618 |
+| **pdf.js** (the web importer) | **612** |
+
+Nine characters short of poppler, on a 621-character page. So it is not one letter: it is every letter
+that shares a run with a directional control.
+
+## The rule
+
+`pypdf` returns 279 chunks for the page. 103 of them carry a directional formatting character, and six
+of those 103 also carry an Arabic letter, all six identical: `"و\u2066"`, a waw followed by a
+left-to-right isolate. pdf.js returns **zero** items containing any directional control and **zero**
+standalone waws. So pdf.js drops the run that carries the control, and when that run also carries a
+letter the letter goes with it. Nine characters lost on this page is consistent with six waws plus a
+few more from the same class.
+
+That is the rule, and it is pdf.js's, not ours: it strips the directional characters correctly and
+loses the text they were attached to. It is not an option we can set; `disableNormalization` does not
+change it, and a 5.x build of pdf.js returns the same 222 items and the same nine waw-bearing items as
+4.10.38.
+
 ## What the file says about that letter
 
 From `pypdf`'s chunk visitor, the standalone waw is its own text run:
