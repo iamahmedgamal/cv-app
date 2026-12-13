@@ -116,11 +116,15 @@ const AR_MONTHS = {
 const PRESENT = ['present', 'now', 'current', 'date', 'until now', 'till now', 'الآن', 'الان', 'حتى الآن', 'حتي الان', 'حاليا', 'حاليًا', 'تاريخ الحاضر'];
 
 const pad2 = (n) => String(n).padStart(2, '0');
+// A CV can print its dates in Arabic-Indic digits (٢٠٢٢). The date helpers only understand ASCII ones, so a range
+// written that way was not recognised as a range at all and the whole line became a job title.
+const toAsciiDigits = (t) => String(t).replace(/[\u0660-\u0669]/g, c => String(c.charCodeAt(0) - 0x0660))
+  .replace(/[\u06F0-\u06F9]/g, c => String(c.charCodeAt(0) - 0x06F0));
 
 // "Jan 2022", "01/2022", "2022-01", "2022", "يناير 2022", "2022" -> "YYYY-MM" (or "YYYY" when only the year is known,
 // which the editor stores as January of that year and the review screen shows as the year).
 export function parseMonth(text) {
-  const s = clean(text).toLowerCase();
+  const s = toAsciiDigits(clean(text)).toLowerCase();
   let m = s.match(/(\d{4})[-/.](\d{1,2})(?!\d)/);
   if (m) { const mo = Number(m[2]); if (mo >= 1 && mo <= 12) return `${m[1]}-${pad2(mo)}`; }
   m = s.match(/(\d{1,2})[-/.](\d{4})/);
@@ -137,7 +141,7 @@ export function parseMonth(text) {
 // The date range on an entry line, in either script, with the separator the CV used.
 const RANGE_SEP = /\s*(?:–|—|-|−|to|until|till|إلى|الي|حتى|حتي)\s*/i;
 export function parseRange(line) {
-  const s = clean(line);
+  const s = toAsciiDigits(clean(line));
   if (!/\d{4}/.test(s)) return null;
   const parts = s.split(RANGE_SEP);
   if (parts.length < 2) return null;
