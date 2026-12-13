@@ -1,0 +1,91 @@
+name: apk-install
+
+# Puts a handed-over debug APK on a clean emulator and captures what the screen shows. Nothing is
+# built here and nothing leaves this repo: the APK is a release asset, its digest is checked before
+# the install, and the frames come back as an artifact.
+
+on:
+  push:
+    branches:
+      - "apk-check/**"
+
+concurrency:
+  group: apk-install-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: fetch the apk and its digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p shots
+          gh release download apk-check --pattern 'cv-app-x86-debug.apk*' --dir .
+          ls -l cv-app-x86-debug.apk
+          cat cv-app-x86-debug.apk.sha256
+          sha256sum -c cv-app-x86-debug.apk.sha256
+
+      - name: enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: install and capture
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            mkdir -p shots
+            dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml "$1" >/dev/null 2>&1; }
+            shot() { adb shell screencap -p /sdcard/s.png && adb pull /sdcard/s.png "$1" >/dev/null; }
+
+            echo "== install ==" | tee shots/install.txt
+            adb install -r cv-app-x86-debug.apk 2>&1 | tee -a shots/install.txt
+            echo "== launch ==" | tee shots/launch.txt
+            adb shell am start -W -n app.cvbuilder.local/.MainActivity 2>&1 | tee -a shots/launch.txt
+            sleep 8
+
+            shot shots/01-home.png
+            dump shots/ui-01-home.xml
+
+            echo "== tap New CV ==" | tee shots/steps.txt
+            read -r x y _ < <(python3 scripts/apk-uifind.py shots/ui-01-home.xml "New CV" "سيرة جديدة" || true)
+            if [ -n "${x:-}" ]; then
+              adb shell input tap "$x" "$y"; sleep 3
+              shot shots/02-new-cv-dialog.png
+              dump shots/ui-02-dialog.xml
+              read -r cx cy _ < <(python3 scripts/apk-uifind.py shots/ui-02-dialog.xml "Create" "إنشاء" || true)
+              if [ -n "${cx:-}" ]; then
+                adb shell input tap "$cx" "$cy"; sleep 5
+                shot shots/03-editor.png
+                dump shots/ui-03-editor.xml
+              else
+                echo "no Create button in the dialog" | tee -a shots/steps.txt
+              fi
+            else
+              echo "no New CV control on the first screen" | tee -a shots/steps.txt
+            fi
+
+            echo "== process ==" | tee shots/process.txt
+            ( adb shell pidof app.cvbuilder.local || echo "PROCESS NOT RUNNING" ) | tee -a shots/process.txt
+            adb logcat -d -b crash 2>&1 | tail -200 > shots/logcat-crash.txt || true
+            adb logcat -d 2>&1 | tail -800 > shots/logcat.txt || true
+
+      - name: upload what the run saw
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-install
+          path: shots/
+          if-no-files-found: warn
