@@ -303,8 +303,11 @@ export function parseCv(rawLines, opts = {}) {
   sections.forEach((s, i) => { s.end = i + 1 < sections.length ? sections[i + 1].start : lines.length; s.body = lines.slice(s.start + 1, s.end); });
 
   const skipped = [];
+  // A page footer is not content. Left in, "أحمد جمال صفحة 4 من 4" becomes a second course and a page number becomes
+  // a job. The pattern is the one a printed page carries, in either language.
+  const isFooter = (t) => /صفحة\s*\d+\s*من\s*\d+|page\s+\d+\s+(of|\/)\s*\d+/i.test(t);
   for (const s of sections) {
-    const body = s.body.filter(l => l.text.length > 0);
+    const body = s.body.filter(l => l.text.length > 0 && !isFooter(l.text));
     sectionHoled = body.some(l => l.hole);
     if (!body.length) continue;
     if (s.kind === 'summary') {
@@ -373,6 +376,9 @@ function splitSkills(texts) {
   for (const t of texts) {
     for (const part of t.split(/\s*[•·▪◦‣∙|,،;؛/]\s*|\s{2,}/)) {
       const v = clean(part).replace(/^[-–—*]\s*/, '');
+      // A segment that ends in a colon is the label of a group ("Tools:", "Soft skills:"), not a skill. Reading it as
+      // one added two skills that do not exist to every grouped skills line.
+      if (/[:：]$/.test(v)) continue;
       if (v && v.length <= 40 && !/^\d+$/.test(v)) out.push(v);
     }
   }

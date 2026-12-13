@@ -41,7 +41,9 @@ export function joinRuns(items, rtl) {
     if (!it.str.trim()) { if ((it.w || 0) > 0.5) pendingSpace = true; continue; }
     // A list marker belongs to the line, not to the run it happens to touch: it is lifted out here so grouping and run
     // order cannot push it into the middle of the sentence, which is what happened to every bullet in an Arabic list.
-    if (/^[•·▪◦‣∙]$/.test(it.str.trim())) { bullet = true; continue; }
+    // A bullet is lifted out of the line; a middle dot is not a bullet, it is the separator a skills or courses line
+    // uses between its items, and lifting it joined every item on the line into one.
+    if (/^[•▪◦‣∙]$/.test(it.str.trim())) { bullet = true; continue; }
     words.push({ ...it, spaceBefore: pendingSpace });
     pendingSpace = false;
   }
@@ -51,8 +53,8 @@ export function joinRuns(items, rtl) {
   const units = [];
   for (const w of words) {
     if (!hasLetter(w.str)) {
-      const last = units[units.length - 1];
-      if (last && !w.spaceBefore) { last.items.push(w); last.w = Math.max(last.w, w.x + w.w - last.x); continue; }
+      // A separator is its own unit and nothing else: its x position is what puts it between the two words it separates,
+      // and gluing it to a neighbour either strands it at the end of a right-to-left line or buries it inside a word.
       units.push({ items: [w], latin: false, x: w.x, w: w.w });
       continue;
     }
