@@ -1,0 +1,11 @@
+import puppeteer from 'puppeteer-core';
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox','--disable-dev-shm-usage','--font-render-hinting=none'] });
+const p = await b.newPage();
+await p.setViewport({ width: 1320, height: 900, deviceScaleFactor: 2 });
+await p.goto('http://localhost:4173/', { waitUntil: 'domcontentloaded' });
+await p.evaluate(() => { localStorage.clear(); localStorage.setItem('cv-studio.landing','ar'); });
+await p.reload({ waitUntil: 'domcontentloaded' });
+await new Promise(r => setTimeout(r, 800));
+await p.screenshot({ path: '/downloads/cvshots/after-copy/landing-ar-real.png', fullPage: true });
+console.log(await p.evaluate(() => document.documentElement.lang + ' ' + document.documentElement.dir + ' | ' + document.querySelector('h1').textContent));
+await b.close();
