@@ -1,0 +1,57 @@
+# The importer loses a standalone waw, and where that happens
+
+Written after a wrong conclusion was caught. Recorded so the next run starts from evidence instead of from the argument.
+
+## What is true
+
+Our exported PDF carries every letter. Four extractors that are not ours read the file and all four find the waw:
+
+| tool | what it returns for the summary line |
+|---|---|
+| poppler `pdftotext` | `Orange Egypt و Vodafone`, `و SQL و CRM` |
+| mupdf `mutool draw -F txt` | `وCRM`, `تجاوز هدف المبيعات الشهري بنسبة 130%` |
+| `pypdf` | the same, with the bidi marks around the waw |
+| Apache PDFBox 2.0.30 (what pdfbox-android is ported from) | `Orange Egypt و Vodafone`, `وSQL … وCRM` |
+
+pdf.js, the extractor the web importer uses, returns nothing for that glyph. On page 1 of
+`01-ar-experienced.pdf` it returns 9 items containing a waw and every one is inside a word
+(سنوات، يونيو، مليون، مندوب، بكالوريوس، الدورات، التفاوض، مايو). Nothing sits between the two Latin
+runs at any y.
+
+So: the Android path is fine on content (ordering still needs the assembler), the web path loses a
+letter before the assembler ever sees it.
+
+## What the file says about that letter
+
+From `pypdf`'s chunk visitor, the standalone waw is its own text run:
+
+```
+'و\u2066'   /SZKHFI+NotoNaskhArabic-Regular   /Type0   /Identity-H
+```
+
+A waw followed by U+2066 (left-to-right isolate), in the Arabic regular font, not the Latin one that
+carries `Vodafone` and `Orange`.
+
+## What has been ruled out
+
+- Not a missing glyph mapping: the ToUnicode CMap of that font has 62 entries and one of them maps a
+  waw (`SZKHFI+NotoNaskhArabic-Regular`, and the bold Arabic font likewise). The Latin fonts map none.
+- Not an option: `getTextContent` with default, `disableNormalization`, `disableCombineTextItems` and
+  `includeMarkedContent` all return zero standalone waws (222, 222, 222 and 1068 items).
+- Not a marked-content artefact: with marked content included, the only item between x 280 and 305 on
+  that baseline is `Orange`.
+
+## The next experiment
+
+`page.getOperatorList()` gives 253 showText operations on the page while `getTextContent()` returns
+222 items, so pdf.js drops or merges 31 runs. The question is what is special about this one: its
+text rendering mode, its text matrix, or the fact that the run's only letter is followed by a
+directional isolate. Dump the operator list around that x with the font and the render mode, and
+compare against a run pdf.js does keep. Do not change the extractor until that answers it.
+
+## Why it matters, and the floor
+
+Nobody can hit this today: nothing is deployed. The person it would mislead is the user, in a review
+sheet that shows a mangled line as if the file said it. If the font work does not produce a real fix
+quickly, the fallback is a check that compares what came out against a second extractor and warns on
+the review sheet when they disagree. That is not a fix, but it is honest.
