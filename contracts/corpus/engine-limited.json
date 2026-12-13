@@ -1,0 +1,10 @@
+{
+  "_why": "Fields whose expected value cannot be recovered from the PDF because the engine's own text layer does not carry the letter: the glyph is drawn and there is no text item for it. Proven with web/scripts/pdf-line-dump.mjs and web/scripts/text-layer-check.mjs. These are counted separately from importer failures so the import score does not mix two different problems.",
+  "cases": {
+    "01-ar-experienced": { "summary": "waw between two Latin runs is drawn, absent from the text layer" },
+    "03-ar-arabic-indic-digits": { "summary": "same loss; expected also uses Arabic-Indic digits, the render uses western ones" },
+    "04-ar-service-worker": { "summary": "same loss" },
+    "06-ar-multi-page": { "summary": "same loss" },
+    "11-ar-skill-groups": { "summary": "same loss" }
+  }
+}

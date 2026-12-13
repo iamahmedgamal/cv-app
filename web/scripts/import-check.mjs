@@ -8,6 +8,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseCv } from '../src/import/parse.js';
+// Fields the engine cannot hand over: the letter is drawn and missing from the text layer. Listed once, counted apart.
+const limited = JSON.parse(fs.readFileSync(new URL('../../contracts/corpus/engine-limited.json', import.meta.url), 'utf8')).cases;
+let limitedFields = 0;
 import { pdfLines as extractLines } from '../src/import/pdftext.js';
 
 const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
@@ -41,16 +44,21 @@ for (const f of fs.readdirSync(dir).filter(x => x.endsWith('.pdf')).sort()) {
     ['languages', (expected.languages || []).length, got.languages.length],
     ['courses', (expected.courses || []).length, got.courses.length],
   ];
-  const hits = []; const misses = [];
+  const hits = []; const misses = []; const engineMisses = [];
+  const caseName = f.replace('.pdf', '');
   for (const [name, exp, actual] of checks) {
     if (exp === undefined || exp === null || exp === '') { continue; }
     const ok = typeof exp === 'number' ? actual === exp : norm(exp) === norm(actual);
-    (ok ? hits : misses).push(`${name}: ${JSON.stringify(exp)}${ok ? '' : ` -> ${JSON.stringify(actual)}`}`);
+    const line = `${name}: ${JSON.stringify(exp)}${ok ? '' : ` -> ${JSON.stringify(actual)}`}`;
+    if (ok) hits.push(line);
+    else if (limited[caseName] && limited[caseName][name]) { engineMisses.push(line); limitedFields++; }
+    else misses.push(line);
   }
-  totalFields += hits.length + misses.length; totalHits += hits.length;
+  totalFields += hits.length + misses.length + engineMisses.length; totalHits += hits.length;
   console.log(`\n== ${f}  [${loc}]  ${hits.length}/${hits.length + misses.length}`);
   console.log('  ok   ', hits.join(' | ') || '-');
   if (misses.length) console.log('  miss ', misses.join(' | '));
+  if (engineMisses.length) console.log('  engine-limited', engineMisses.map(m => m.split(':')[0]).join(', '), '(letter drawn, absent from the text layer)');
   if (r.skipped.length) console.log('  skipped', r.skipped.slice(0, 3).map(s => JSON.stringify(s.line).slice(0, 70)).join(' | '));
 }
 
@@ -59,4 +67,7 @@ if (!matched) {
   console.error(`no case file matched the PDFs in ${dir}; the cases directory is ${cases}. A 0/0 score is a wrong path, not a failed import.`);
   process.exit(1);
 }
-console.log(`\nTOTAL ${totalHits}/${totalFields} = ${Math.round(100 * totalHits / Math.max(1, totalFields))}%`);
+const importerFields = totalFields - limitedFields;
+console.log(`\nIMPORTER ${totalHits}/${importerFields} = ${Math.round(100 * totalHits / Math.max(1, importerFields))}% of the fields the engine can hand over`);
+console.log(`ENGINE-LIMITED ${limitedFields} field(s) not counted above: drawn on the page, missing from the text layer`);
+console.log(`ALL FIELDS ${totalHits}/${totalFields} = ${Math.round(100 * totalHits / Math.max(1, totalFields))}%`);
