@@ -442,6 +442,20 @@ function ratingCard() {
 
 function paintRating(card) {
   if (!card) return;
+  // No score before there is something to score. A brand-new visitor used to be met with "0/100 Weak" and thirteen
+  // notes before typing a character, which tells them the program thinks they are bad at a CV they have not written.
+  // The rating appears once there is a name and at least one job, which is the least a CV needs to be a CV.
+  const name = (doc.profile && doc.profile.personal && doc.profile.personal.fullName) || {};
+  const hasName = String(name[cv().locale] || name.ar || name.en || '').trim().length > 0;
+  const hasExperience = ((doc.profile && doc.profile.experience) || []).length > 0;
+  if (!hasName || !hasExperience) {
+    card.replaceChildren(
+      h('div', { class: 'rating-head' },
+        h('div', { class: 'rating-grade' },
+          h('strong', {}, t('rateEmptyTitle')),
+          h('span', {}, t('rateEmptyHint')))));
+    return;
+  }
   const { score, findings } = rateCv({ doc, cv: cv(), pageCount: lastPages || 1 });
   const words = { excellent: ['ممتازة', 'Excellent'], good: ['جيدة', 'Good'], fair: ['مقبولة', 'Fair'], weak: ['ضعيفة', 'Weak'] }[grade(score)];
   const top = findings.slice(0, 4);
