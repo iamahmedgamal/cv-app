@@ -2,7 +2,7 @@
 // resolve.generated.js turns it into the resolved document the template prints, and engine.js compiles that to the
 // PDF shown in the preview and handed to the user on download.
 import tokensJson from '../../contracts/tokens.json';
-import { APP_NAME } from './brand.js';
+import { APP_NAME, APP_VERSION } from './brand.js';
 import { loadDoc, saveDoc, blankDoc, currentCv, SECTION_KINDS, uid } from './doc.js';
 import { resolve } from './resolve.generated.js';
 import { preview, pdf, warmUp } from './engine.js';
@@ -715,7 +715,7 @@ function shell() {
   app.replaceChildren(
     h('header', { class: 'topbar' },
       h('div', { class: 'brand-line' },
-        h('div', { class: 'brand' }, h('span', { class: 'mark' }, APP_NAME), h('span', { class: 'tag' }, 'v0.1.0-local')),
+        h('div', { class: 'brand' }, h('span', { class: 'mark' }, APP_NAME), h('span', { class: 'tag' }, `v${APP_VERSION}`)),
         h('span', { id: 'sync', class: 'sync' }, '')),
       h('div', { class: 'actions' },
         h('button', { id: 'account', class: 'ghost', onclick: accountClick }, uiLang === 'ar' ? 'دخول بـGoogle' : 'Sign in'),
