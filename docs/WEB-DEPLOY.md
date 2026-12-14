@@ -27,6 +27,8 @@ pasting it anywhere. The account id is in every dashboard URL; it is not a secre
 ## What a deploy does not prove
 
 - Nothing about Android.
-- Nothing about the importer's text-layer loss (see IMPORT-TEXT-LAYER.md); the live site has the same extractor.
+- The importer's text-layer loss is fixed in the shipped worker (see IMPORT-TEXT-LAYER.md). The live site serves the
+  patched worker; `curl` the asset named in `dist/assets/` and look for the `PDFJS-TEXT-FIX` marker if you need to
+  confirm which copy is live.
 - The product name on the link is the working name in `web/src/brand.js`. Changing it changes the site, not the URL: the
   pages.dev subdomain is fixed to the project name.

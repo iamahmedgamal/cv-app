@@ -135,3 +135,7 @@ the numbers below.
 poppler's `pdftotext` reads 621 characters on that page; the remaining three are not letters we use.
 The one field the importer still does not return is a 200-character email address that the contract
 rejects on purpose (`contracts/`, `zz-extreme`).
+
+The patch is published as its own repository so the diff is readable without this one:
+<https://github.com/iamahmedgamal/pdfjs-text-fix> (private, under the same account). It carries the patch against
+`mozilla/pdf.js` v4.10.38, the applier, the fixture and a test that fails if the recovery stops working.
