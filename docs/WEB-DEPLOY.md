@@ -1,0 +1,32 @@
+# Putting the web app on a link
+
+The app is live at **https://cv-studio-0i4.pages.dev/** (landing) and **/app** (the editor), on Cloudflare Pages, free
+plan, no custom domain and nothing paid.
+
+## Deploy
+
+```bash
+cd web
+npm run build                                   # writes dist/, ~14 MB, including the wasm engine
+CLOUDFLARE_API_TOKEN=… CLOUDFLARE_ACCOUNT_ID=… \
+  ./node_modules/.bin/wrangler pages deploy dist --project-name=cv-studio --branch=main
+```
+
+The token is the vault entry "Cloudflare (ahmedgamalhq) API token"; read it with `tools vault write-file` rather than
+pasting it anywhere. The account id is in every dashboard URL; it is not a secret, but it is not in this repo either.
+`--branch=main` is what makes a deployment the production one; without it you get a preview URL that nobody bookmarks.
+
+## What the live site proved, and how
+
+- `https://cv-studio-0i4.pages.dev/` and `/app` return the built pages (Pages serves `app.html` as `/app`).
+- The editor renders a page in a real browser: one canvas, status "1 page", and the 10.8 MB wasm engine loads from the
+  same origin. That is the check that matters, because a static host that serves the HTML but not the engine looks fine
+  until the preview stays blank.
+- Both screenshots are in the handover for the evening of 13–14 December 2026.
+
+## What a deploy does not prove
+
+- Nothing about Android.
+- Nothing about the importer's text-layer loss (see IMPORT-TEXT-LAYER.md); the live site has the same extractor.
+- The product name on the link is the working name in `web/src/brand.js`. Changing it changes the site, not the URL: the
+  pages.dev subdomain is fixed to the project name.
