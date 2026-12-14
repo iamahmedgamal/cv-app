@@ -14,8 +14,11 @@ import { mountTracker } from './tracker.js';
 import { mountCover } from './coverview.js';
 import { rateCv, grade } from './rate.js';
 import { UI, WORDS, TEMPLATE_LABELS, RATE_TEXT } from './ui.js';
-// The worker is emitted as its own asset, so the editor still loads before anyone imports a CV.
-import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+// The worker is emitted as its own asset, so the editor still loads before anyone imports a CV. It is the patched copy
+// in vendor/pdfjs, not the package's own: upstream drops the letter of any glyph whose ToUnicode mapping ends in a
+// directional isolate, which is every standalone Arabic waw in our exports. vendor/pdfjs/apply.mjs holds the fix and
+// the measurements; the build fails rather than ship a worker without it.
+import pdfWorkerUrl from '../vendor/pdfjs/pdf.worker.min.mjs?url';
 
 const TEMPLATES = Object.entries(tokensJson.templates.items).map(([id, t]) => ({ id, colour: t.colour || '#141414', family: t.family }));
 const PRESETS = ['international', 'experienced', 'fresh-graduate', 'service-worker', 'no-personal-data', 'custom'];

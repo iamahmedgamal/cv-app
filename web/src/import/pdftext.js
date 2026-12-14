@@ -67,6 +67,20 @@ export function joinRuns(items, rtl) {
     units.push({ items: [w], latin: hasLatin(w.str) && !hasArabic(w.str), x: w.x, w: w.w });
   }
 
+  // 2b. a percent sign belongs to the number it follows. The engine draws "٢٥%" as two runs, and in a right-to-left
+  //     line the sign sits to the *left* of the digits, so leaving it as a run of its own reverses it into "%٢٥".
+  const isNumber = (u) => u && u.items.length === 1 && /^[0-9\u0660-\u0669\u06F0-\u06F9]+$/.test(u.items[0].str.trim());
+  for (let i = 0; i < units.length; i++) {
+    const u = units[i];
+    if (!(u.items.length === 1 && /^[%\u2030]$/.test(u.items[0].str.trim()))) continue;
+    const host = isNumber(units[i + 1]) ? units[i + 1] : isNumber(units[i - 1]) ? units[i - 1] : null;
+    if (!host) continue;
+    host.items.push({ ...u.items[0], after: true });
+    host.w = Math.max(host.w, u.x + u.w - host.x);
+    units.splice(i, 1);
+    i--;
+  }
+
   // 3. order the runs. A right-to-left paragraph reads its runs from the right; inside a run the words keep their own
   //    left-to-right order, which is the order they were collected in.
   const ordered = rtl ? units.slice().reverse() : units;
@@ -76,7 +90,7 @@ export function joinRuns(items, rtl) {
   let markBefore = false;
   for (const unit of ordered) {
     const inside = unit.items
-      .sort((a, b) => a.x - b.x)
+      .sort((a, b) => (a.after ? 1 : 0) - (b.after ? 1 : 0) || a.x - b.x)
       .map((it, i) => (i && it.spaceBefore ? ` ${it.str}` : it.str))
       .join('');
     if (!text) { text = inside; prev = unit; continue; }

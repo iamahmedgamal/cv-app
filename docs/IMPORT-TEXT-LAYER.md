@@ -96,3 +96,42 @@ Nobody can hit this today: nothing is deployed. The person it would mislead is t
 sheet that shows a mangled line as if the file said it. If the font work does not produce a real fix
 quickly, the fallback is a check that compares what came out against a second extractor and warns on
 the review sheet when they disagree. That is not a fix, but it is honest.
+
+## What it was, and the fix
+
+The experiment above answers it. `getOperatorList()` on page 1 of `01-ar-experienced.pdf` carries the
+standalone waw as its own `showText`: one glyph whose ToUnicode mapping is two characters,
+`U+0648 U+2066` (waw, then a left-to-right isolate). The operator list has it; `getTextContent()`
+does not. So the drop is in pdf.js's text-content layer, not in the PDF and not in our assembler.
+
+pdf.js classifies each glyph with `getCharUnicodeCategory`, whose format-mark test is
+`^(\s)|(\p{Mn})|(\p{Cf})$`. The third alternative is anchored at the **end** of the string, so a glyph
+that maps to a letter followed by an isolate counts as a format mark, and `getTextContent` skips the
+whole glyph: the letter leaves with the mark. Upstream files: `src/core/unicode.js`
+(`SpecialCharRegExp`) and `src/core/evaluator.js` (`getTextContent`, the `isInvisibleFormatMark`
+branch).
+
+Two halves to the fix, and the second one only showed up by measuring:
+
+1. A glyph whose text is longer than one character keeps its letters: strip the format characters out
+   of it and skip only what is left empty.
+2. A glyph that *is* a format mark is no longer skipped either. Skipping it also skips its cursor
+   advance, so the next glyph starts further from the last drawn position than pdf.js allows, pdf.js
+   decides that glyph is "not in page", and drops it too. With half 1 alone the page recovered 1 of
+   its 6 waws; with both, all 6.
+
+Where it lives: `web/vendor/pdfjs/apply.mjs` patches the worker and `web/vendor/pdfjs/pdf.worker.min.mjs`
+is the patched copy the editor loads (`web/src/app.js`). `npm run build` runs `apply.mjs --check` first
+and fails rather than ship a worker without the fix. `node web/scripts/text-recovery-check.mjs` prints
+the numbers below.
+
+| measure, page 1 of `01-ar-experienced.pdf` | before | after |
+|---|---|---|
+| characters in the text layer | 612 | **618** |
+| standalone waws | 0 | **6** |
+| summary tail | `C++ SQL CRM` | **`C++ و SQL و CRM`** |
+| importer, whole corpus | 141/146 | **145/146** |
+
+poppler's `pdftotext` reads 621 characters on that page; the remaining three are not letters we use.
+The one field the importer still does not return is a 200-character email address that the contract
+rejects on purpose (`contracts/`, `zz-extreme`).

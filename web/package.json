@@ -5,7 +5,8 @@
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "build": "node scripts/prepare-wasm.mjs && vite build"
+    "build": "node vendor/pdfjs/apply.mjs --check && node scripts/prepare-wasm.mjs && vite build",
+    "check:text": "node vendor/pdfjs/apply.mjs --check && node scripts/text-recovery-check.mjs"
   },
   "keywords": [],
   "author": "",
