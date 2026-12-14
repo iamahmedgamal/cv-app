@@ -1,7 +1,7 @@
 // The site's front door. It carries no engine and no document: it says what the product does, and the only two actions
 // on it open the editor. Every string is in the two tables below, and the product name comes from brand.js, so a real
 // name is one line.
-import { APP_NAME } from './brand.js';
+import { APP_NAME, APP_VERSION } from './brand.js';
 
 const TEXT = {
   ar: {
@@ -15,7 +15,7 @@ const TEXT = {
     bandTitle: 'بياناتك تبقى معك',
     bandText: 'تُحفظ السيرة على جهازك، ويُقرأ الاستيراد داخل المتصفح. لا حساب إلزامي، ولا رفع إلى مكان آخر إلا إذا فعّلت المزامنة بنفسك.',
     privacy: 'الخصوصية',
-    note: 'نسخة محلية، لم تُنشر بعد',
+    note: `v${APP_VERSION}`,
     features: [
       ['استيراد من PDF وWord', 'اقرأ سيرتك الموجودة، راجع كل حقل قبل ما يتضاف، وصحّح ما قُرئ خطأً.'],
       ['عشرين قالبًا', 'قوالب مبنية على الأكثر استخدامًا عند أصحاب العمل، مع تبديل فوري بينها.'],
@@ -36,7 +36,7 @@ const TEXT = {
     bandTitle: 'Your data stays with you',
     bandText: 'The CV is stored on your device and the import is read in the browser. No account is required, and nothing leaves the machine unless you turn on sync yourself.',
     privacy: 'Privacy',
-    note: 'local build, not published yet',
+    note: `v${APP_VERSION}`,
     features: [
       ['Import from PDF and Word', 'Read the CV you already have, review every field before it lands, and fix what was read wrong.'],
       ['Twenty templates', 'Looks built on what employers read most, switched instantly.'],
