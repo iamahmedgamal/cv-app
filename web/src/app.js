@@ -6,7 +6,7 @@ import { loadDoc, saveDoc, blankDoc, currentCv, SECTION_KINDS, uid, watchSaveSta
 import { SIX_TEMPLATES, templateMeta, atsCheck, keywordMatch, duplicateCv, languageTwin, deleteCv, importStartsTicked, arrangeImportedSection, mergeImportedSection, jsonBackup, parseBackup, docxBytes } from './studio.js';
 import { resolve } from './resolve.generated.js';
 import { preview, pdf, warmUp } from './engine.js';
-import { watchAuth, signIn, signOutNow, loadRemote, saveRemote, finishRedirect, deleteAccountData } from './firebase.js';
+import { watchAuth, signIn, signOutNow, loadRemote, saveRemote, watchRemote, finishRedirect, deleteAccountData } from './firebase.js';
 import { mergeOnSignIn, pdfFileName } from './shape.js';
 import { parseCv } from './import/parse.js';
 import { docxLines } from './import/docxtext.js';
@@ -49,6 +49,11 @@ let adopting = false;
 let view = 'editor';
 let localSave = { state: 'saved', at: 0 };
 let syncConflict = null;
+// Signing in must never push this device's CV into an account on its own. When the account is empty and this device
+// already holds a CV, the person chooses: upload it, or keep it on the device. 'pending' waits for that answer,
+// 'device' means the account is signed in but this CV stays here until they say otherwise.
+let uploadChoice = null;
+let stopWatch = null;
 let jobPosting = '';
 const t = (k) => (UI[uiLang] && UI[uiLang][k]) || UI.en[k] || k;
 
@@ -95,6 +100,8 @@ function touch(profileChanged = true) {
 function queueRemote() {
   clearTimeout(remoteTimer);
   if (!user) return;
+  // Nothing is uploaded while the person has not chosen, or while they chose to keep this CV on the device.
+  if (uploadChoice !== 'uploaded') return;
   const uid = user.uid;
   syncState = 'saving';
   paintSync();
@@ -118,8 +125,11 @@ function paintSync() {
     ? (uiLang === 'ar' ? 'الحفظ على الجهاز فشل — صدّر نسخة JSON' : 'local save failed — export a JSON backup')
     : localSave.state === 'saving' ? (uiLang === 'ar' ? 'بيحفظ على الجهاز…' : 'saving on device…')
     : (uiLang === 'ar' ? `محفوظ على الجهاز${time ? ' ' + time : ''}` : `saved on device${time ? ' ' + time : ''}`);
+  const who = user && user.email ? ` · ${user.email}` : '';
   const syncLabel = !user ? (uiLang === 'ar' ? 'بدون حساب — المزامنة اختيارية' : 'no account — sync is optional')
-    : syncState === 'synced' ? (uiLang === 'ar' ? 'متزامن مع حسابك' : 'synced to your account')
+    : uploadChoice === 'pending' ? (uiLang === 'ar' ? `داخل بحسابك${who} — اختر مصير سيرتك` : `signed in${who} — choose what happens to this CV`)
+    : uploadChoice === 'device' ? (uiLang === 'ar' ? `سيرتك على الجهاز — مش مرفوعة للحساب${who}` : `on this device — not uploaded${who}`)
+    : syncState === 'synced' ? (uiLang === 'ar' ? `متزامن مع حسابك${who}` : `synced to your account${who}`)
     : syncState === 'error' ? (uiLang === 'ar' ? 'المزامنة فشلت، والنسخة المحلية محفوظة' : 'sync failed, local copy is safe')
     : (uiLang === 'ar' ? 'بيزامن…' : 'syncing…');
   el.textContent = `${localLabel} · ${syncLabel}`;
@@ -127,6 +137,59 @@ function paintSync() {
   const btn = document.getElementById('account');
   if (btn) btn.textContent = user ? (uiLang === 'ar' ? 'خروج' : 'Sign out') : (uiLang === 'ar' ? 'دخول للمزامنة' : 'Sign in to sync');
   paintConflict();
+  paintChoice();
+}
+
+// The upload choice: shown once, when a signed-in account is empty and this device already holds a CV.
+function paintChoice() {
+  const box = document.getElementById('sync-choice');
+  if (!box) return;
+  box.hidden = !user || uploadChoice === 'uploaded' || uploadChoice === null;
+  if (box.hidden) return;
+  const ar = uiLang === 'ar';
+  const who = user && user.email ? user.email : '';
+  const upload = h('button', { class: 'primary', type: 'button', onclick: async () => {
+    uploadChoice = 'uploaded';
+    syncState = 'saving'; paintSync(); paintChoice();
+    try { await saveRemote(user.uid, doc); syncState = 'synced'; startWatch(user.uid); }
+    catch (err) { syncState = 'error'; console.warn('upload failed', err.message); }
+    paintSync(); paintChoice();
+  } }, ar ? 'ارفع سيرتي لحسابي' : 'Upload my CV to my account');
+  const keep = h('button', { class: 'ghost', type: 'button', onclick: () => { uploadChoice = 'device'; paintSync(); paintChoice(); } },
+    ar ? 'احتفظ بها على الجهاز' : 'Keep it on this device');
+  if (uploadChoice === 'pending') {
+    box.replaceChildren(
+      h('strong', {}, ar ? 'دخلت بحسابك' : 'You are signed in'),
+      h('span', {}, ar
+        ? `الحساب (${who}) فاضي، والسيرة اللي على الجهاز فيها شغل مكتوب. مش هرفعها لوحدي — اختار:`
+        : `The account (${who}) is empty and this device already holds a CV. Nothing is uploaded until you choose:`),
+      upload, keep);
+  } else {
+    box.replaceChildren(
+      h('strong', {}, ar ? 'سيرتك على الجهاز' : 'Your CV is on this device'),
+      h('span', {}, ar
+        ? `مش مرفوعة للحساب (${who}). تقدر ترفعها في أي وقت، وساعتها بس هتتزامن.`
+        : `Not uploaded to ${who}. You can upload it at any time, and only then does it sync.`),
+      upload);
+  }
+}
+
+function startWatch(uid) {
+  if (stopWatch) { stopWatch(); stopWatch = null; }
+  stopWatch = watchRemote(uid, (remote) => {
+    if (!user || adopting || !remote || remote.deleted) return;
+    // Our own write echoes back through the snapshot; only an account copy that is actually newer is adopted.
+    const remoteStamp = remote.profileUpdatedAtMillis || 0;
+    const localStamp = doc.profileUpdatedAtMillis || 0;
+    if (remoteStamp <= localStamp) return;
+    const merged = mergeOnSignIn(doc, remote);
+    syncConflict = (merged.conflict || (merged.cvConflicts && merged.cvConflicts.length))
+      ? { profile: merged.conflict || null, cvs: merged.cvConflicts || [] } : null;
+    adoptRemote(merged);
+    saveDoc(doc);
+    syncState = 'synced';
+    paintSync();
+  });
 }
 
 function paintConflict() {
@@ -192,7 +255,11 @@ function adoptRemote(remote) {
 async function initAuth() {
   watchAuth(async (u) => {
     user = u;
-    if (!u) { syncState = 'local'; paintSync(); return; }
+    if (!u) {
+      if (stopWatch) { stopWatch(); stopWatch = null; }
+      uploadChoice = null;
+      syncState = 'local'; paintSync(); return;
+    }
     syncState = 'saving'; paintSync();
     try {
       const remote = await loadRemote(u.uid);
@@ -202,6 +269,7 @@ async function initAuth() {
         await deleteAccountData(u);
         user = null; syncState = 'local';
         clearLocalDoc(); Object.assign(doc, blankDoc()); cvId = doc.cvs[0].id; syncConflict = null;
+        uploadChoice = null;
         saveDoc(doc); rerender(); schedulePreview();
         setStatus(uiLang === 'ar' ? 'اكتمل حذف الحساب والبيانات' : 'Account and data deletion completed', 'ok');
         paintSync(); return;
@@ -213,12 +281,21 @@ async function initAuth() {
         syncConflict = (merged.conflict || (merged.cvConflicts && merged.cvConflicts.length))
           ? { profile: merged.conflict || null, cvs: merged.cvConflicts || [] } : null;
         adoptRemote(merged);
+        uploadChoice = 'uploaded';
         await saveRemote(u.uid, doc);
         saveDoc(doc);
         syncState = 'synced';
+        startWatch(u.uid);
+      } else if (!cvIsEmpty()) {
+        // The account is empty and this device already holds a CV. Uploading it here is how a demo document ends up
+        // in someone's real account, so the person chooses first and nothing is written until they do.
+        uploadChoice = 'pending';
+        syncState = 'synced';
       } else {
+        uploadChoice = 'uploaded';
         await saveRemote(u.uid, doc);
         syncState = 'synced';
+        startWatch(u.uid);
       }
     } catch (err) {
       syncState = 'error';
@@ -233,7 +310,17 @@ async function accountClick() {
     if (user) { await signOutNow(); return; }
     await signIn();
   } catch (err) {
-    setStatus(String(err.message || err), 'error');
+    if (err && err.code === 'popup-blocked') {
+      setStatus(uiLang === 'ar'
+        ? 'المتصفح منع نافذة تسجيل الدخول. اسمح بالنوافذ المنبثقة لهذا الموقع، وبعدها اضغط «دخول للمزامنة» تاني.'
+        : 'The browser blocked the sign-in window. Allow pop-ups for this site, then press sign in again.', 'error');
+      return;
+    }
+    if (err && err.code === 'auth/popup-closed-by-user') {
+      setStatus(uiLang === 'ar' ? 'اتقفلت نافذة تسجيل الدخول قبل ما تخلص.' : 'The sign-in window closed before it finished.', 'warn');
+      return;
+    }
+    setStatus(String((err && err.message) || err), 'error');
   }
 }
 
@@ -1054,12 +1141,13 @@ function shell() {
         h('button', { id: 'nav-apps', class: 'ghost', onclick: () => showView(view === 'apps' ? 'editor' : 'apps') }, t('navApps')),
         h('button', { id: 'nav-cover', class: 'ghost', onclick: () => showView(view === 'cover' ? 'editor' : 'cover') }, t('navCover')),
         h('button', { id: 'import', class: 'ghost', onclick: openImport }, t('importCv')),
-        h('button', { id: 'download', class: 'primary', disabled: true, onclick: download }, 'PDF'),
+        h('button', { id: 'download', class: 'primary', disabled: true, onclick: download }, t('download')),
         h('button', { id: 'download-docx', class: 'ghost', onclick: downloadDocx }, 'Word'),
         h('button', { id: 'download-json', class: 'ghost', onclick: downloadJson }, 'JSON'),
         h('button', { id: 'restore-json', class: 'ghost', onclick: openBackup }, uiLang === 'ar' ? 'استرجاع' : 'Restore'),
         h('button', { class: 'ghost', onclick: resetClick }, t('reset')))),
     h('div', { id: 'sync-conflict', class: 'conflict-banner', hidden: true }),
+    h('div', { id: 'sync-choice', class: 'conflict-banner', hidden: true }),
     h('main', { class: 'layout' },
       h('div', { class: 'tabs' },
         h('button', { class: 'tab active', 'data-panel': 'editor', onclick: (e) => showPanel(e, 'editor') }, t('edit')),
@@ -1112,5 +1200,10 @@ watchSaveState((st) => { localSave = st; paintSync(); });
 shell();
 paintSync();
 warmUp().then(() => schedulePreview()).catch(err => setStatus(`engine: ${err.message}`, 'error'));
-finishRedirect().catch(err => setStatus(String(err.message || err), 'error')).finally(initAuth);
+// A redirect that never comes back must not leave the page without its auth state: the check gets six seconds,
+// and the app starts either way.
+Promise.race([
+  finishRedirect().catch(err => { setStatus(String(err.message || err), 'error'); return null; }),
+  new Promise(resolve => setTimeout(() => resolve(null), 6000)),
+]).finally(initAuth);
 

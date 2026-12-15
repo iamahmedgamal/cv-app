@@ -2,8 +2,8 @@
 // users/{uid}/{document=**}, allowed only when request.auth.uid == uid. The Firebase web config is public by design
 // (it ships in every client); what protects the data is the rule, not the key.
 import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged, deleteUser, reauthenticateWithPopup } from 'firebase/auth';
-import { getFirestore, doc, getDoc, setDoc, collection, getDocs, deleteDoc } from 'firebase/firestore';
+import { getAuth, GoogleAuthProvider, signInWithPopup, getRedirectResult, signOut, onAuthStateChanged, deleteUser, reauthenticateWithPopup } from 'firebase/auth';
+import { getFirestore, doc, getDoc, setDoc, collection, getDocs, deleteDoc, onSnapshot } from 'firebase/firestore';
 import { readAccount, planSave } from './shape.js';
 
 const firebaseConfig = {
@@ -37,19 +37,23 @@ export function watchAuth(cb) {
   return onAuthStateChanged(auth, user => cb(user));
 }
 
-// A full-page redirect, not a popup. The popup came back from Google and the app never saw the result, which is the
-// usual cross-origin-opener failure, and a phone browser blocks popups anyway.
-// Popup first, because it keeps the work in the tab the user is looking at; a browser that blocks the popup, or a
-// cross-origin handoff that never arrives, falls back to a full-page redirect.
+// Popup only, never a full-page redirect. The redirect leaves the tab on the Firebase auth handler page, and when
+// that handoff does not come back the first sign-in looks like a dead end: the tab sits on a blank handler page and
+// the app never changes. A blocked popup is its own answer, so the app can ask for permission and let the person try
+// again in the tab they are already looking at.
 export async function signIn() {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
   try {
-    await signInWithPopup(auth, provider);
+    const result = await signInWithPopup(auth, provider);
+    return result ? result.user : null;
   } catch (err) {
-    if (['auth/popup-blocked', 'auth/popup-closed-by-user', 'auth/cancelled-popup-request', 'auth/operation-not-supported-in-this-environment'].includes(err.code)) {
-      await signInWithRedirect(auth, provider);
-      return;
+    // A second click while the first popup is still open is not a failure: the first popup carries the sign-in.
+    if (err.code === 'auth/cancelled-popup-request') return null;
+    if (err.code === 'auth/popup-blocked' || err.code === 'auth/operation-not-supported-in-this-environment') {
+      const blocked = new Error('popup-blocked');
+      blocked.code = 'popup-blocked';
+      throw blocked;
     }
     throw err;
   }
@@ -79,6 +83,32 @@ export async function loadRemote(uid) {
   // the wipe instead of uploading the local document over the marker.
   if (deletedAtMillis != null) return { deleted: true, deletedAtMillis, cvs: [] };
   return document;
+}
+
+// Live sync: the account is watched, not polled. A CV written on another device (or on the phone) arrives here as a
+// snapshot and the caller decides what to do with it, so two devices never have to reload the page to see each other
+// — and a stale copy cannot quietly write over a newer one. The snapshots carry the data, so a change costs no extra
+// reads beyond the documents Firestore sends.
+export function watchRemote(uid, onChange) {
+  let profileData = null;
+  let cvs = new Map();
+  let stopped = false;
+  let timer = 0;
+  const emit = () => {
+    if (stopped) return;
+    const { document, seen, deletedAtMillis } = readAccount(profileData, [...cvs]);
+    previouslySeen = seen;
+    if (deletedAtMillis != null) { onChange({ deleted: true, deletedAtMillis, cvs: [] }); return; }
+    onChange(document);
+  };
+  const schedule = () => { clearTimeout(timer); timer = setTimeout(emit, 120); };
+  const stopProfile = onSnapshot(profileRef(uid), snap => { profileData = snap.exists() ? snap.data() : null; schedule(); },
+    () => {});
+  const stopCvs = onSnapshot(cvsRef(uid), snap => {
+    cvs = new Map(snap.docs.map(d => [d.id, d.data() || {}]));
+    schedule();
+  }, () => {});
+  return () => { stopped = true; clearTimeout(timer); stopProfile(); stopCvs(); };
 }
 
 export async function saveRemote(uid, document) {
