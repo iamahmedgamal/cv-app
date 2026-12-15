@@ -676,6 +676,16 @@ function refreshRating() {
   if (ats && document.activeElement?.tagName !== 'TEXTAREA') ats.replaceWith(atsCard());
 }
 
+// The ATS card is not repainted while the cursor is in a text field, so a repaint cannot take the caret away
+// mid-word. The price was a measured PDF line still claiming to be valid after the text changed; leaving the
+// field is the moment to bring the card up to date, without needing a full rerender.
+document.addEventListener('focusout', (e) => {
+  if (!e.target || e.target.tagName !== 'TEXTAREA') return;
+  setTimeout(() => {
+    if (document.activeElement?.tagName !== 'TEXTAREA') refreshRating();
+  }, 0);
+});
+
 
 // ---------------------------------------------------------------- preview
 let previewTimer = 0;
@@ -902,18 +912,30 @@ function openImport() {
       if (!lines.length) { review.replaceChildren(h('p', { class: 'import-hint' }, t('importNoText'))); return; }
       parsed = parseCv(lines);
       if (!parsed.fields.length) { review.replaceChildren(h('p', { class: 'import-hint' }, t('importNothing'))); return; }
-      const uncertain = parsed.fields.filter(f => !importStartsTicked(f)).length;
+      // A field this device already holds text for is the person's own writing: the imported value starts
+      // unticked, so one press of apply cannot replace the name or the summary they typed.
+      const written = (f) => {
+        const loc = parsed.locale;
+        const has = (v) => Boolean(String(v == null ? '' : v).trim());
+        if (f.path === 'summary') return has(doc.profile.summary && doc.profile.summary[loc]);
+        if (f.path === 'personal.fullName') {
+          return has(doc.profile.personal && doc.profile.personal.fullName && doc.profile.personal.fullName[loc]);
+        }
+        return false;
+      };
+      const startsTicked = (f) => importStartsTicked(f) && !written(f);
+      const uncertain = parsed.fields.filter(f => !startsTicked(f)).length;
       const boxes = [];
       const bulk = (mode) => () => {
         chosen.clear();
         parsed.fields.forEach((f, i) => {
-          const on = mode === 'all' || (mode === 'confident' && importStartsTicked(f));
+          const on = mode === 'all' || (mode === 'confident' && startsTicked(f));
           boxes[i].checked = on;
           if (on) chosen.add(f);
         });
         applyBtn.disabled = !chosen.size;
       };
-      review.replaceChildren(
+      review.replaceChildren(...[
         parsed.source === 'linkedin' ? h('p', { class: 'import-hint', id: 'import-linkedin-note' },
           uiLang === 'ar' ? 'ده ملف LinkedIn — راجع الخبرة والتعليم والمهارات قبل ما تضيفهم.' : 'This is a LinkedIn export — check the experience, education and skills before adding them.') : null,
         h('p', { class: 'import-hint' }, t('importFound')),
@@ -926,10 +948,10 @@ function openImport() {
           h('button', { class: 'ghost', type: 'button', onclick: bulk('all') }, uiLang === 'ar' ? 'الكل' : 'All'),
           h('button', { class: 'ghost', type: 'button', onclick: bulk('none') }, uiLang === 'ar' ? 'ولا حاجة' : 'None')),
         ...parsed.fields.map((f) => {
-          const box = h('input', { type: 'checkbox', checked: importStartsTicked(f) });
+          const box = h('input', { type: 'checkbox', checked: startsTicked(f) });
           boxes.push(box);
           box.addEventListener('change', () => { if (box.checked) chosen.add(f); else chosen.delete(f); applyBtn.disabled = !chosen.size; });
-          if (importStartsTicked(f)) chosen.add(f);
+          if (startsTicked(f)) chosen.add(f);
           const low = f.confidence < 0.7;
           return h('label', { class: `rev-row${low ? ' low' : ''}` },
             box,
@@ -942,7 +964,8 @@ function openImport() {
               // source lines are shown as provenance.
               f.source && !SECTION_PATHS.includes(f.path) && f.source !== importValue(f, parsed) ? h('span', { class: 'rev-source', dir: 'auto' }, `${t('importSource')}: ${f.source.length > 90 ? `${f.source.slice(0, 88)}…` : f.source}`) : null));
         }),
-        parsed.skipped.length ? h('p', { class: 'import-hint' }, `${parsed.skipped.length} ${t('importSkipped')}: ${parsed.skipped.slice(0, 3).map(s => s.line).join(' · ')}`) : null);
+        parsed.skipped.length ? h('p', { class: 'import-hint' }, `${parsed.skipped.length} ${t('importSkipped')}: ${parsed.skipped.slice(0, 3).map(s => s.line).join(' · ')}`) : null,
+      ].filter(Boolean));
       applyBtn.disabled = !chosen.size;
     } catch (err) {
       review.replaceChildren(h('p', { class: 'import-hint' }, String(err.message || err)));

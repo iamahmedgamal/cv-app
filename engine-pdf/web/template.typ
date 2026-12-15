@@ -141,7 +141,7 @@
 #let rail-fg = if side-colour { white } else { ink }
 #let rail-muted = if side-colour { white } else { c333 }
 // reversed: the header text sits inside a colour fill and is painted white
-#let reversed = if rb != none and "band" in rb { rb.band.reversed } else { tpl in ("bandcolour-1", "twotone-1") }
+#let reversed = if rb != none and "band" in rb { rb.band.reversed } else { tpl in ("bandcolour-1", "twotone-1", "creative-1") }
 #let tt-skip = tpl == "twotone-1" and data.sections.len() > 0 and data.sections.at(0).kind == "summary"
 #let dg(n, chars) = str(n).clusters().map(c => chars.clusters().at(int(c))).join()
 // Footer (v2.1): hairline, document name on the start edge, "Page k of N" on the end edge; only on CVs of 2 or more pages. It sits inside the existing bottom margin (no extra margin, so 1-page capacity is unchanged).
@@ -312,7 +312,7 @@
   #text(size: P.contact, fill: if reversed { white } else { c333 })[#contacts-line]
 ]
 ]
-#let band-fill = if use-rb and "band" in rb { rgb(rb.band.fill) } else if tpl == "bandcolour-1" { accent } else if tpl == "creative-1" { rgb("#EDEDED") } else { rgb("#F2F2F2") }
+#let band-fill = if use-rb and "band" in rb { rgb(rb.band.fill) } else if tpl == "bandcolour-1" { accent } else if tpl == "creative-1" { rgb("#5B2333") } else { rgb("#F2F2F2") }
 #let bpad = if use-rb and "band" in rb { ptv(rb.band.padding) } else { 0pt }
 #let bset = if use-rb and "band" in rb { ptv(rb.band.outset) } else if tpl == "creative-1" { 8pt } else { 6pt }
 #let band-inset-top = if use-rb and "band" in rb { ptv(rb.band.insetTop) } else { 6.5pt * pad }

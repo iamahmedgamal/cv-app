@@ -223,27 +223,39 @@ export function arrangeImportedSection(kind, items) {
 // Replacing the whole list meant ticking one imported section silently deleted entries the file did
 // not mention; a merge can be undone entry by entry, a replacement cannot.
 export function mergeImportedSection(kind, existing, imported) {
-  const flat = (v) => {
-    if (v == null) return '';
-    if (typeof v === 'object') return [v.und, v.ar, v.en].filter(Boolean).join('|');
-    return String(v);
+  // One value per row, not every language glued together: an imported row may carry only the language it was read
+  // in, and comparing "العربية|Arabic" with "العربية" is how the same language arrived twice.
+  const vals = (v) => {
+    if (v == null) return [];
+    const one = (x) => String(x == null ? '' : x).trim().toLowerCase().replace(/\s+/g, ' ');
+    if (typeof v === 'object') return [v.und, v.ar, v.en].map(one).filter(Boolean);
+    return one(v) ? [one(v)] : [];
   };
-  const norm = (v) => flat(v).trim().toLowerCase().replace(/\s+/g, ' ');
-  const keyOf = (item) => {
-    if (!item || typeof item !== 'object') return '';
-    if (kind === 'experience') return [norm(item.title), norm(item.company), norm(item.start)].join('::');
-    if (kind === 'education') return [norm(item.degree), norm(item.school), norm(item.start)].join('::');
-    return norm(item.name);
+  const same = (a, b) => {
+    const va = vals(a);
+    return vals(b).some(y => va.includes(y));
   };
-  const seen = new Set();
+  // A degree read out of a PDF often carries its field ("بكالوريوس تجارة | محاسبة") where the row on this device
+  // says only the degree, so one containing the other is the same degree.
+  const sameDegree = (a, b) => {
+    if (same(a, b)) return true;
+    const vb = vals(b);
+    return vals(a).some(x => vb.some(y => x.length > 3 && y.length > 3 && (x.includes(y) || y.includes(x))));
+  };
+  const isDuplicate = (item, kept) => {
+    if (!item || typeof item !== 'object') return false;
+    if (kind === 'experience') {
+      return kept.some(k => same(item.title, k.title) && same(item.company, k.company)
+        && vals(item.start).join('') === vals(k.start).join(''));
+    }
+    if (kind === 'education') return kept.some(k => same(item.school, k.school) && sameDegree(item.degree, k.degree));
+    return kept.some(k => same(item.name, k.name));
+  };
   const kept = [];
   for (const item of [...(existing || []), ...(imported || [])]) {
-    const k = keyOf(item);
-    // An entry with no identifying text at all (a blank row the editor added) is kept once, not merged away.
-    if (k.replace(/:/g, '')) {
-      if (seen.has(k)) continue;
-      seen.add(k);
-    }
+    // An entry with no identifying text at all (a blank row the editor added) is kept, not merged away.
+    const blank = !vals(item && item.name).length && !(item && (item.title || item.degree));
+    if (!blank && isDuplicate(item, kept)) continue;
     kept.push(item);
   }
   // Dated sections re-sort newest first; name lists keep the person's own order (existing first),

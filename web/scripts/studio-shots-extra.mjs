@@ -126,14 +126,14 @@ await sleep(2000);
 const nameInput = await page.$('.personal-card .field-input');
 await nameInput.click({ clickCount: 3 });
 await page.keyboard.type('أحمد جمال عبد الحميد');
-await sleep(2500);
+await sleep(2000);
 report.ats.afterEditWhileTyping = (await ats()).find(x => /PDF/.test(x.text));
 await shot('#ats-card', 'ats-after-edit-typing.png');
-// leave the field: the card is only repainted by a full rerender, so ask for one the way a person would
-await page.click('.tpl');
-await sleep(1500);
-report.ats.afterEditAfterRerender = (await ats()).find(x => /PDF/.test(x.text));
-await shot('#ats-card', 'ats-after-edit-rerender.png');
+// leave the field the way a person does: the card has to come up to date on its own
+await page.evaluate(() => document.activeElement && document.activeElement.blur());
+await sleep(1800);
+report.ats.afterLeavingField = (await ats()).find(x => /PDF/.test(x.text));
+await shot('#ats-card', 'ats-after-leaving-field.png');
 
 // 4) one page
 report.pageCount = await page.evaluate(() => document.querySelectorAll('#pages canvas').length);
@@ -179,16 +179,18 @@ const name = (v) => flat(v).trim().toLowerCase().replace(/\s+/g, ' ');
 const skills = (d) => (d.profile.skills || []).map(s => name(s.name));
 const expKey = (e) => [name(e.title), name(e.company), String(e.start || '')].join('::');
 const exps = (d) => d.profile.experience || [];
+const langs = (d) => (d.profile.languages || []).map(l => name(l.name));
 report.import.before = {
   name: flat(before.profile.personal.fullName), summary: flat(before.profile.summary).slice(0, 60),
-  skills: skills(before), experience: exps(before).map(expKey),
+  skills: skills(before), languages: langs(before), experience: exps(before).map(expKey),
 };
 report.import.after = {
   name: flat(after.profile.personal.fullName), summary: flat(after.profile.summary).slice(0, 60),
-  skills: skills(after), experience: exps(after).map(expKey),
+  skills: skills(after), languages: langs(after), experience: exps(after).map(expKey),
   education: (after.profile.education || []).map(e => [name(e.degree), name(e.school), String(e.start || '')].join('::')),
 };
 const dupSkills = report.import.after.skills.filter((s, i, a) => a.indexOf(s) !== i);
+const dupLangs = report.import.after.languages.filter((s, i, a) => a.indexOf(s) !== i);
 const dupExp = report.import.after.experience.filter((s, i, a) => a.indexOf(s) !== i);
 const endKey = (e) => String(e.end || '').trim() || '9999-99';
 const order = exps(after).map(endKey);
@@ -197,6 +199,7 @@ report.import.checks = {
   summaryStayed: report.import.after.summary === report.import.before.summary,
   tickedByDefault: report.import.tickedByDefault,
   noDuplicateSkills: dupSkills.length === 0,
+  noDuplicateLanguages: dupLangs.length === 0,
   noDuplicateExperience: dupExp.length === 0,
   newestFirst: order.every((k, i) => i === 0 || order[i - 1] >= k),
   nothingLost: report.import.before.skills.every(s => report.import.after.skills.includes(s)),

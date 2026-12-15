@@ -150,6 +150,9 @@ export function parseRange(line) {
   const endRaw = parts.slice(1).join(' ');
   const end = PRESENT.some(p => endRaw.toLowerCase().includes(p)) ? 'present' : parseMonth(endRaw);
   if (!start || !end) return null;
+  // An Arabic line reaches the text layer with its two dates in the opposite order ("2022 – 2018" for what the
+  // page prints as 2018–2022). A range that ends before it starts is that, not a job that ran backwards.
+  if (end !== 'present' && start > end) return { start: end, end: start };
   return { start, end };
 }
 
