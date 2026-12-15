@@ -1,5 +1,7 @@
 // The document the editor holds: the same shape contracts/cv.schema.json describes, so the resolver and the template
 // take it unchanged. Stored in the browser until sign-in exists, then mirrored to Firestore.
+import { migrateTemplateId } from './studio.js';
+
 export const SECTION_KINDS = ['summary', 'experience', 'education', 'skills', 'languages', 'courses'];
 
 let counter = 0;
@@ -37,6 +39,8 @@ export function blankDoc() {
       courses: [{ id: uid('c'), name: lt('', ''), provider: { und: '' }, date: '' }],
     },
     applications: [],
+    activeCvId: 'cv1',
+    profileUpdatedAtMillis: 0,
     cvs: [{
       id: 'cv1',
       name: ar ? 'سيرتي' : 'My CV',
@@ -65,12 +69,18 @@ export function normalizeDoc(doc) {
     cv.fields = cv.fields || {};
     cv.preset = cv.preset || 'international';
     cv.locale = cv.locale || 'en';
-    cv.templateId = cv.templateId || 'clean-1';
+    cv.templateId = migrateTemplateId(cv.templateId || 'clean-1');
+    if (typeof cv.updatedAtMillis !== 'number') cv.updatedAtMillis = 0;
     cv.name = cv.name || 'CV';
     if (!Array.isArray(cv.sections) || !cv.sections.length) {
       cv.sections = SECTION_KINDS.map((kind, i) => ({ id: kind, kind, visible: true, order: i }));
     }
+    // The resolver hides a section whose `visible` is missing while the editor, ATS card and DOCX treat
+    // missing as shown; settle it once here so every surface agrees on what prints.
+    for (const s of cv.sections) if (typeof s.visible !== 'boolean') s.visible = true;
   }
+  if (!doc.cvs.some(c => c.id === doc.activeCvId)) doc.activeCvId = doc.cvs[0].id;
+  if (typeof doc.profileUpdatedAtMillis !== 'number') doc.profileUpdatedAtMillis = 0;
   return doc;
 }
 
@@ -86,12 +96,26 @@ export function loadDoc() {
   }
 }
 
+// Saving reports back instead of swallowing failure: the header shows "saved HH:MM" only when the write really
+// landed, and a full/blocked store says so while there is still time to export a JSON backup.
 let saveTimer = 0;
+let onSaveState = null;
+export function watchSaveState(cb) { onSaveState = cb; }
 export function saveDoc(doc) {
   clearTimeout(saveTimer);
+  if (onSaveState) onSaveState({ state: 'saving' });
   saveTimer = setTimeout(() => {
-    try { localStorage.setItem(KEY, JSON.stringify(doc)); } catch { /* storage full or blocked: the session still works */ }
+    try {
+      localStorage.setItem(KEY, JSON.stringify(doc));
+      if (onSaveState) onSaveState({ state: 'saved', at: Date.now() });
+    } catch (err) {
+      if (onSaveState) onSaveState({ state: 'error', message: String(err && err.message || err) });
+    }
   }, 250);
+}
+export function clearLocalDoc() {
+  clearTimeout(saveTimer);
+  try { localStorage.removeItem(KEY); } catch { /* nothing to clear */ }
 }
 
 export function currentCv(doc, cvId) {

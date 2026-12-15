@@ -1,12 +1,12 @@
 // The web editor. One document, one resolver, one engine: the editor writes the same document the Android app holds,
 // resolve.generated.js turns it into the resolved document the template prints, and engine.js compiles that to the
 // PDF shown in the preview and handed to the user on download.
-import tokensJson from '../../contracts/tokens.json';
 import { APP_NAME, APP_VERSION } from './brand.js';
-import { loadDoc, saveDoc, blankDoc, currentCv, SECTION_KINDS, uid } from './doc.js';
+import { loadDoc, saveDoc, blankDoc, currentCv, SECTION_KINDS, uid, watchSaveState, clearLocalDoc, normalizeDoc } from './doc.js';
+import { SIX_TEMPLATES, templateMeta, atsCheck, keywordMatch, duplicateCv, languageTwin, deleteCv, importStartsTicked, arrangeImportedSection, mergeImportedSection, jsonBackup, parseBackup, docxBytes } from './studio.js';
 import { resolve } from './resolve.generated.js';
 import { preview, pdf, warmUp } from './engine.js';
-import { watchAuth, signIn, signOutNow, loadRemote, saveRemote, finishRedirect, OWNER_EMAIL } from './firebase.js';
+import { watchAuth, signIn, signOutNow, loadRemote, saveRemote, finishRedirect, deleteAccountData } from './firebase.js';
 import { mergeOnSignIn, pdfFileName } from './shape.js';
 import { parseCv } from './import/parse.js';
 import { docxLines } from './import/docxtext.js';
@@ -20,13 +20,13 @@ import { UI, WORDS, TEMPLATE_LABELS, RATE_TEXT } from './ui.js';
 // the measurements; the build fails rather than ship a worker without it.
 import pdfWorkerUrl from '../vendor/pdfjs/pdf.worker.min.mjs?url';
 
-const TEMPLATES = Object.entries(tokensJson.templates.items).map(([id, t]) => ({ id, colour: t.colour || '#141414', family: t.family }));
+const TEMPLATES = SIX_TEMPLATES;
 const PRESETS = ['international', 'experienced', 'fresh-graduate', 'service-worker', 'no-personal-data', 'custom'];
 
 // The ids are the engine's names, not a person's. A picker that reads "sidebarcolour-1" asks the user to learn the
 // registry; these labels say what the look is.
 
-const templateLabel = (id) => (TEMPLATE_LABELS[uiLang] || TEMPLATE_LABELS.en)[id.replace(/-\d+$/, '')] || id.replace(/-\d+$/, '').replace(/^./, c => c.toUpperCase());
+const templateLabel = (id) => templateMeta(id).name[uiLang] || templateMeta(id).name.en;
 
 
 
@@ -36,9 +36,10 @@ const templateLabel = (id) => (TEMPLATE_LABELS[uiLang] || TEMPLATE_LABELS.en)[id
 const word = (group, value) => ((WORDS[uiLang] || WORDS.en)[group] || {})[value] || value;
 
 const doc = loadDoc();
-const cvId = doc.cvs[0].id;
+let cvId = doc.activeCvId || doc.cvs[0].id;
 let uiLang = (localStorage.getItem('cv-studio.ui') || (currentCv(doc, cvId).locale === 'ar' ? 'ar' : 'en'));
 let lastPdf = null;
+let lastPdfText = null; // text extracted back out of the last exported PDF; null = not measured yet
 let lastPages = 0;
 let lastLevel = 0;
 let user = null;
@@ -46,6 +47,9 @@ let syncState = 'local';
 let remoteTimer = 0;
 let adopting = false;
 let view = 'editor';
+let localSave = { state: 'saved', at: 0 };
+let syncConflict = null;
+let jobPosting = '';
 const t = (k) => (UI[uiLang] && UI[uiLang][k]) || UI.en[k] || k;
 
 // ---------------------------------------------------------------- tiny DOM helper
@@ -76,7 +80,12 @@ function typedStrings(value, key) {
 }
 const cvIsEmpty = () => typedStrings(doc.profile).length === 0;
 
-function touch() {
+// Only a profile edit moves the profile stamp: a template or section change on this device must not make
+// its (possibly stale) profile look newer than a real profile edit made on another device at sign-in merge.
+function touch(profileChanged = true) {
+  lastPdfText = null; // any edit makes the last measured export stale; ATS must not claim it for the new text
+  if (profileChanged) doc.profileUpdatedAtMillis = Date.now();
+  cv().updatedAtMillis = Date.now();
   saveDoc(doc);
   schedulePreview();
   if (user && !adopting) queueRemote();
@@ -85,11 +94,13 @@ function touch() {
 // ---------------------------------------------------------------- sync
 function queueRemote() {
   clearTimeout(remoteTimer);
+  if (!user) return;
+  const uid = user.uid;
   syncState = 'saving';
   paintSync();
   remoteTimer = setTimeout(async () => {
     try {
-      await saveRemote(user.uid, doc);
+      await saveRemote(uid, doc);
       syncState = 'synced';
     } catch (err) {
       syncState = 'error';
@@ -102,23 +113,76 @@ function queueRemote() {
 function paintSync() {
   const el = document.getElementById('sync');
   if (!el) return;
-  const label = {
-    local: uiLang === 'ar' ? 'على الجهاز' : 'on this device',
-    saving: uiLang === 'ar' ? 'بيحفظ…' : 'saving…',
-    synced: uiLang === 'ar' ? 'متزامن' : 'synced',
-    error: uiLang === 'ar' ? 'المزامنة وقعت' : 'sync failed',
-  }[syncState] || '';
-  el.textContent = label;
-  el.dataset.kind = syncState === 'error' ? 'error' : syncState === 'synced' ? 'ok' : '';
+  const time = localSave.at ? new Date(localSave.at).toLocaleTimeString(uiLang === 'ar' ? 'ar-EG' : 'en-GB', { hour: '2-digit', minute: '2-digit' }) : '';
+  const localLabel = localSave.state === 'error'
+    ? (uiLang === 'ar' ? 'الحفظ على الجهاز فشل — صدّر نسخة JSON' : 'local save failed — export a JSON backup')
+    : localSave.state === 'saving' ? (uiLang === 'ar' ? 'بيحفظ على الجهاز…' : 'saving on device…')
+    : (uiLang === 'ar' ? `محفوظ على الجهاز${time ? ' ' + time : ''}` : `saved on device${time ? ' ' + time : ''}`);
+  const syncLabel = !user ? (uiLang === 'ar' ? 'بدون حساب — المزامنة اختيارية' : 'no account — sync is optional')
+    : syncState === 'synced' ? (uiLang === 'ar' ? 'متزامن مع حسابك' : 'synced to your account')
+    : syncState === 'error' ? (uiLang === 'ar' ? 'المزامنة فشلت، والنسخة المحلية محفوظة' : 'sync failed, local copy is safe')
+    : (uiLang === 'ar' ? 'بيزامن…' : 'syncing…');
+  el.textContent = `${localLabel} · ${syncLabel}`;
+  el.dataset.kind = (localSave.state === 'error' || syncState === 'error') ? 'error' : (user && syncState === 'synced') ? 'ok' : '';
   const btn = document.getElementById('account');
-  if (btn) btn.textContent = user ? (uiLang === 'ar' ? 'خروج' : 'Sign out') : (uiLang === 'ar' ? 'دخول بـGoogle' : 'Sign in');
+  if (btn) btn.textContent = user ? (uiLang === 'ar' ? 'خروج' : 'Sign out') : (uiLang === 'ar' ? 'دخول للمزامنة' : 'Sign in to sync');
+  paintConflict();
+}
+
+function paintConflict() {
+  const box = document.getElementById('sync-conflict');
+  if (!box) return;
+  const profile = syncConflict && syncConflict.profile;
+  const cvs = (syncConflict && syncConflict.cvs) || [];
+  box.hidden = !profile && !cvs.length;
+  if (box.hidden) return;
+  const ar = uiLang === 'ar';
+  const sectionName = (k) => ({ personal: ar ? 'البيانات الشخصية' : 'personal details', summary: t('summary'),
+    experience: t('experience'), education: t('education'), skills: t('skills'),
+    languages: t('languages'), courses: t('courses') }[k] || k);
+  const kids = [h('strong', {}, ar ? 'تعارض مزامنة' : 'Sync conflict')];
+  if (profile) {
+    kids.push(h('span', {}, ar
+      ? `بيانات الحساب وبيانات هذا الجهاز مختلفان. احتفظنا بـ${profile.kept === 'local' ? 'نسخة هذا الجهاز لأنها الأحدث' : 'نسخة الحساب لأنها الأحدث'}، وتقدر تبدّل كل قسم لوحده:`
+      : `Your account and this device differ. We kept the ${profile.kept === 'local' ? 'device copy because it is newer' : 'account copy because it is newer'}; flip any section on its own:`));
+    for (const sec of profile.sections || []) {
+      kids.push(h('button', { class: 'ghost', type: 'button', onclick: () => {
+        const other = profile.kept === 'local' ? sec.remote : sec.local;
+        if (other == null) delete doc.profile[sec.key]; else doc.profile[sec.key] = other;
+        profile.sections = profile.sections.filter(x => x.key !== sec.key);
+        if (!profile.sections.length) syncConflict.profile = null;
+        touch(); rerender(); paintSync();
+      } }, ar ? `${sectionName(sec.key)}: استخدم النسخة الأخرى` : `${sectionName(sec.key)}: use the other copy`));
+    }
+    kids.push(h('button', { class: 'ghost', type: 'button', onclick: () => {
+      doc.profile = profile.kept === 'local' ? profile.remoteProfile : profile.localProfile;
+      syncConflict.profile = null; touch(); rerender(); paintSync();
+    } }, ar ? 'استخدم النسخة الأخرى كلها' : 'Use the other copy entirely'));
+  }
+  for (const c of cvs) {
+    kids.push(h('span', {}, ar
+      ? `نسخة «${c.name}» اتعدّلت على جهازين. احتفظنا بـ${c.kept === 'local' ? 'نسخة هذا الجهاز' : 'نسخة الحساب'} لأنها الأحدث.`
+      : `Version "${c.name}" was edited on two devices. We kept the ${c.kept === 'local' ? 'device' : 'account'} copy because it is newer.`));
+    kids.push(h('button', { class: 'ghost', type: 'button', onclick: () => {
+      const other = c.kept === 'local' ? c.remoteCv : c.localCv;
+      const i = doc.cvs.findIndex(x => x.id === c.id);
+      if (i >= 0) doc.cvs[i] = { ...other, updatedAtMillis: Date.now() };
+      syncConflict.cvs = syncConflict.cvs.filter(x => x.id !== c.id);
+      touch(false); rerender(); schedulePreview(); paintSync();
+    } }, ar ? `«${c.name}»: استخدم النسخة الأخرى` : `"${c.name}": use the other copy`));
+  }
+  kids.push(h('button', { class: 'ghost', type: 'button', onclick: () => { syncConflict = null; paintSync(); } },
+    ar ? 'تمام، خليها كده' : 'Keep it this way'));
+  box.replaceChildren(...kids);
 }
 
 function adoptRemote(remote) {
   adopting = true;
-  const normalized = { ...remote, cvs: remote.cvs || [] };
+  const normalized = normalizeDoc({ schemaVersion: 1, applications: doc.applications || [], activeCvId: cvId, ...remote, cvs: remote.cvs || [] });
   for (const k of Object.keys(doc)) delete doc[k];
   Object.assign(doc, normalized);
+  if (!doc.cvs.some(c => c.id === cvId)) cvId = doc.cvs[0].id;
+  doc.activeCvId = cvId;
   saveDoc(doc);
   adopting = false;
   rerender();
@@ -127,20 +191,28 @@ function adoptRemote(remote) {
 
 async function initAuth() {
   watchAuth(async (u) => {
-    if (u && u.email !== OWNER_EMAIL) {
-      setStatus(uiLang === 'ar' ? `البناء ده بيدخل ${OWNER_EMAIL} بس` : `this build signs in ${OWNER_EMAIL} only`, 'error');
-      await signOutNow();
-      return;
-    }
     user = u;
     if (!u) { syncState = 'local'; paintSync(); return; }
     syncState = 'saving'; paintSync();
     try {
       const remote = await loadRemote(u.uid);
+      if (remote && remote.deleted) {
+        // A deletion that was cut short: resume the idempotent wipe and land signed out with nothing
+        // left, instead of uploading this device's copy over the marker.
+        await deleteAccountData(u);
+        user = null; syncState = 'local';
+        clearLocalDoc(); Object.assign(doc, blankDoc()); cvId = doc.cvs[0].id; syncConflict = null;
+        saveDoc(doc); rerender(); schedulePreview();
+        setStatus(uiLang === 'ar' ? 'اكتمل حذف الحساب والبيانات' : 'Account and data deletion completed', 'ok');
+        paintSync(); return;
+      }
       if (remote && remote.cvs && remote.cvs.length) {
         // Signing in merges rather than replaces: a CV written here while signed out must not vanish because the account
         // already held one, and an older copy on the account must not overwrite a newer edit made on this device.
-        adoptRemote(mergeOnSignIn(doc, remote));
+        const merged = mergeOnSignIn(doc, remote);
+        syncConflict = (merged.conflict || (merged.cvConflicts && merged.cvConflicts.length))
+          ? { profile: merged.conflict || null, cvs: merged.cvConflicts || [] } : null;
+        adoptRemote(merged);
         await saveRemote(u.uid, doc);
         saveDoc(doc);
         syncState = 'synced';
@@ -227,7 +299,7 @@ function strRow(label, obj, key, { type = 'text', placeholder = '' } = {}) {
 function fitRow(label) {
   const c = cv();
   const sel = h('select', { class: 'field-input' }, [1, 2, 9].map(n => h('option', { value: String(n), selected: Number(c.style.fitTarget || 1) === n }, n === 9 ? (uiLang === 'ar' ? 'دون ضغط' : 'no squeezing') : n === 1 ? (uiLang === 'ar' ? 'صفحة واحدة' : 'one page') : (uiLang === 'ar' ? 'صفحتين' : 'two pages'))));
-  sel.addEventListener('change', () => { c.style.fitTarget = Number(sel.value); touch(); schedulePreview(); });
+  sel.addEventListener('change', () => { c.style.fitTarget = Number(sel.value); touch(false); schedulePreview(); });
   return h('label', { class: 'field' }, h('span', { class: 'field-label' }, label), sel);
 }
 
@@ -268,15 +340,126 @@ function photoField(personal) {
 
 function templatePicker() {
   const c = cv();
+  const meta = templateMeta(c.templateId);
   return h('div', { class: 'field' },
-    h('span', { class: 'field-label' }, t('template')),
+    h('span', { class: 'field-label' }, uiLang === 'ar' ? 'القالب — ٦ قوالب مختارة' : 'Template — six chosen looks'),
     h('div', { class: 'tpl-grid' }, TEMPLATES.map(tpl => {
       const on = c.templateId === tpl.id;
-      const btn = h('button', { class: `tpl${on ? ' on' : ''}`, title: tpl.id, onclick: () => { c.templateId = tpl.id; touch(); rerender(); } },
+      return h('button', { class: `tpl${on ? ' on' : ''}`, title: tpl.note[uiLang] || tpl.note.en, onclick: () => { c.templateId = tpl.id; touch(false); rerender(); } },
         h('span', { class: 'dot', style: `background:${tpl.colour}` }),
-        h('span', { class: 'tpl-name' }, templateLabel(tpl.id)));
-      return btn;
-    })));
+        h('span', { class: 'tpl-name' }, tpl.name[uiLang] || tpl.name.en),
+        h('span', { class: `ats-badge ${tpl.ats}` }, tpl.ats === 'safe' ? 'ATS ✓' : tpl.ats === 'caution' ? 'ATS !' : 'ATS ✕'));
+    })),
+    h('p', { class: `tpl-note${meta.ats !== 'safe' ? ' warn' : ''}` }, meta.note[uiLang] || meta.note.en));
+}
+
+function versionsCard() {
+  const ar = uiLang === 'ar';
+  return h('section', { class: 'card versions-card' },
+    h('h2', {}, ar ? 'نسخ السيرة' : 'CV versions'),
+    h('p', { class: 'import-hint' }, ar
+      ? 'بياناتك الأساسية واحدة، وكل نسخة لها قالبها ولغتها وترتيب أقسامها — نسخة لكل وظيفة من غير ما تعيد الكتابة.'
+      : 'One shared profile; each version owns its template, language and section order — a version per job without retyping.'),
+    h('div', { class: 'version-list' }, doc.cvs.map(v =>
+      h('button', { class: `version-chip${v.id === cvId ? ' on' : ''}`, onclick: () => { cvId = v.id; doc.activeCvId = v.id; saveDoc(doc); rerender(); schedulePreview(); } },
+        h('span', {}, v.name), h('span', { class: 'version-meta' }, `${v.locale === 'ar' ? 'عربي' : 'English'} · ${templateLabel(v.templateId)}`)))),
+    h('div', { class: 'version-actions' },
+      h('button', { class: 'ghost', onclick: () => {
+        const name = prompt(ar ? 'اسم النسخة (الوظيفة أو الشركة):' : 'Version name (job or company):', '');
+        if (name === null) return;
+        const copy = duplicateCv(doc, cvId, name.trim() || undefined);
+        cvId = copy.id; doc.activeCvId = copy.id; touch(false); rerender(); schedulePreview();
+      } }, ar ? '+ نسخة لوظيفة' : '+ Copy for a job'),
+      h('button', { class: 'ghost', onclick: () => {
+        const twin = languageTwin(doc, cvId);
+        cvId = twin.id; doc.activeCvId = twin.id; touch(false); rerender(); schedulePreview();
+      } }, ar ? 'النسخة الإنجليزية/العربية' : 'Arabic/English twin'),
+      doc.cvs.length > 1 ? h('button', { class: 'ghost danger', onclick: () => {
+        if (!confirm(ar ? `حذف نسخة «${cv().name}»؟ البيانات الأساسية تفضل.` : `Delete version "${cv().name}"? The shared profile stays.`)) return;
+        deleteCv(doc, cvId); cvId = doc.activeCvId; touch(false); rerender(); schedulePreview();
+      } }, ar ? 'حذف هذه النسخة' : 'Delete this version') : null));
+}
+
+const ATS_TEXT = {
+  ar: { title: 'فحص ATS — ما تراه أنظمة الفرز', template: 'ترتيب قراءة القالب', photo: 'الصورة (كثير من الأنظمة تتجاهلها، وبعض الجهات ترفضها)', contact: 'البريد والهاتف كنص في متن السيرة', name: 'الاسم كنص قابل للبحث', headings: 'عناوين أقسام قياسية', order: 'ترتيب أقسام متوقع', pages: 'عدد الصفحات (صفحة أو صفحتان)', dates: 'تواريخ الخبرة مكتملة', skills: 'مهارات مذكورة صراحة', textlayer: 'نص PDF قابل للنسخ والبحث — ليس صورة', ok: 'تمام', warn: 'انتبه', bad: 'مشكلة', unknown: 'يُقاس بعد تحميل PDF',
+    job: 'الصق إعلان الوظيفة لمطابقة الكلمات المفتاحية', matched: 'موجودة في سيرتك', missing: 'غير موجودة — أضف ما ينطبق عليك فعلًا فقط' },
+  en: { title: 'ATS check — what screening systems see', template: 'Template reading order', photo: 'Photo (many systems ignore it, some employers reject it)', contact: 'Email and phone as body text', name: 'Name as searchable text', headings: 'Standard section headings', order: 'Expected section order', pages: 'Page count (one or two)', dates: 'Experience dates complete', skills: 'Skills named explicitly', textlayer: 'PDF text is copyable and searchable — not an image', ok: 'OK', warn: 'Check', bad: 'Problem', unknown: 'measured after PDF download',
+    job: 'Paste the job post to match keywords', matched: 'in your CV', missing: 'not in your CV — add only what truly applies to you' },
+};
+function atsCard() {
+  const ar = uiLang === 'ar';
+  const T = ATS_TEXT[uiLang] || ATS_TEXT.en;
+  const checks = atsCheck({ doc, cv: cv(), pageCount: lastPages, pdfText: lastPdfText });
+  const kw = jobPosting.trim() ? keywordMatch(doc, cv(), jobPosting) : null;
+  const area = h('textarea', { class: 'field-input cover-posting', placeholder: T.job, dir: 'auto' });
+  area.value = jobPosting;
+  area.addEventListener('change', () => { jobPosting = area.value; rerender(); });
+  return h('section', { class: 'card ats-card', id: 'ats-card' },
+    h('h2', {}, T.title),
+    h('ul', { class: 'ats-list' }, checks.map(c =>
+      h('li', { class: `ats-item ${c.level}` },
+        h('span', { class: 'ats-mark' }, c.level === 'ok' ? '✓' : c.level === 'warn' ? '!' : c.level === 'bad' ? '✕' : '?'),
+        h('span', {}, T[c.id] || c.id),
+        h('span', { class: 'ats-state' }, `${T[c.level]}${c.detail && c.id !== 'template' ? ' · ' + c.detail : ''}`)))),
+    area,
+    kw ? h('p', { class: 'import-hint' }, `${kw.matched.length}/${kw.total} ${T.matched}: ${kw.matched.slice(0, 24).join('، ') || '—'}`) : null,
+    kw && kw.missing.length ? h('p', { class: 'import-hint warn-text' }, `${T.missing}: ${kw.missing.slice(0, 24).join('، ')}`) : null);
+}
+
+function accountCard() {
+  const ar = uiLang === 'ar';
+  return h('section', { class: 'card' },
+    h('h2', {}, ar ? 'الحساب والمزامنة' : 'Account and sync'),
+    h('p', { class: 'import-hint' }, user
+      ? (ar ? `مسجّل بـ${user.email || ''}. السيرة تتزامن، ولو مسحت التطبيق ورجعت تلاقيها.` : `Signed in as ${user.email || ''}. Your CV syncs, so reinstalling finds it again.`)
+      : (ar ? 'تقدر تكتب وتحمّل PDF وWord من غير حساب. الحساب للمزامنة بس: لو غيّرت جهازك أو مسحت التطبيق تلاقي سيرتك.' : 'Write and download PDF and Word with no account. An account is only for sync: change phones or reinstall and your CV is there.')),
+    h('div', { class: 'version-actions' },
+      h('button', { class: 'ghost', onclick: accountClick }, user ? (ar ? 'تسجيل الخروج' : 'Sign out') : (ar ? 'دخول بـGoogle للمزامنة' : 'Sign in with Google to sync')),
+      user ? h('button', { class: 'ghost danger', onclick: deleteAccountClick }, ar ? 'حذف الحساب وكل البيانات' : 'Delete account and all data') : null,
+      h('button', { class: 'ghost danger', onclick: async () => {
+        if (!confirm(ar ? 'مسح كل البيانات من هذا الجهاز؟' : 'Erase everything on this device?')) return;
+        // Device-only means device-only: sign out first and never queue the blank document for sync,
+        // or "erase this device" would wipe the account copy on every other device too.
+        clearTimeout(remoteTimer);
+        if (user) { try { await signOutNow(); } catch { /* still erase locally */ } user = null; syncState = 'local'; }
+        clearLocalDoc(); Object.assign(doc, blankDoc()); cvId = doc.cvs[0].id; syncConflict = null;
+        saveDoc(doc); rerender(); schedulePreview(); paintSync();
+      } }, ar ? 'مسح بيانات هذا الجهاز' : 'Erase this device')));
+}
+
+async function deleteAccountClick() {
+  const ar = uiLang === 'ar';
+  if (!user) return;
+  if (!navigator.onLine) {
+    setStatus(ar ? 'الحذف محتاج اتصال بالإنترنت — جرّب تاني وانت متصل' : 'Deletion needs a connection — try again while online', 'error');
+    return;
+  }
+  const names = doc.cvs.map(c => c.name).filter(Boolean).join('، ');
+  if (!confirm(ar
+    ? `حذف حسابك وكل سيرك من السحابة نهائيًا؟ اللي هيتمسح: ${doc.cvs.length} نسخة (${names}) وبياناتك الشخصية. لا يمكن التراجع.`
+    : `Permanently delete your account and every synced CV? This removes ${doc.cvs.length} version(s) (${names}) and your profile. This cannot be undone.`)) return;
+  clearTimeout(remoteTimer);
+  try {
+    await deleteAccountData(user);
+    user = null; syncState = 'local';
+    clearLocalDoc(); Object.assign(doc, blankDoc()); cvId = doc.cvs[0].id;
+    setStatus(ar ? 'اتحذف الحساب والبيانات' : 'Account and data deleted', 'ok');
+    rerender(); schedulePreview(); paintSync();
+  } catch (err) {
+    if (err.dataWiped) {
+      // Data is gone, the auth account is not: say exactly that, clear this device so nothing syncs
+      // back, and signing in again resumes and finishes the deletion.
+      try { await signOutNow(); } catch { /* already gone or unreachable */ }
+      user = null; syncState = 'local';
+      clearLocalDoc(); Object.assign(doc, blankDoc()); cvId = doc.cvs[0].id;
+      setStatus(ar
+        ? 'بياناتك اتمسحت من السحابة، لكن حساب الدخول نفسه ما اتمسحش لسه. سجّل دخول تاني وهيكمل الحذف لوحده.'
+        : 'Your data is erased from the cloud, but the sign-in account itself is not deleted yet. Sign in again and the deletion finishes itself.', 'error');
+      rerender(); schedulePreview(); paintSync();
+      return;
+    }
+    setStatus((ar ? 'الحذف ما كملش: ' : 'Deletion did not finish: ') + String(err.message || err), 'error');
+  }
 }
 
 function selectRow(label, obj, key, options, group) {
@@ -311,7 +494,7 @@ function editor() {
     const box = h('input', { type: 'checkbox', checked: cur });
     box.addEventListener('change', () => {
       c.fields[path] = { ...(c.fields[path] || {}), visible: box.checked };
-      touch(); schedulePreview();
+      touch(false); schedulePreview();
     });
     return h('label', { class: 'toggle' }, box, h('span', {}, label));
   };
@@ -323,8 +506,10 @@ function editor() {
     h('button', { class: 'add small', onclick: () => { entry.bullets.push({ id: uid('b'), text: { ar: '', en: '' } }); touch(); rerender(); } }, `+ ${t('add')}`));
 
   return [
+    versionsCard(),
     ratingCard(),
-    h('section', { class: 'card' },
+    atsCard(),
+    h('section', { class: 'card personal-card' },
       h('h2', {}, t('personal')),
       ltRow(t('name'), personal, 'fullName'),
       ltRow(t('headline'), personal, 'headline'),
@@ -343,6 +528,9 @@ function editor() {
         { value: 'exempt', label: 'exempt' }], 'militaryStatus'),
       ltRow(t('drivingLicense'), personal, 'drivingLicense'),
       photoField(personal),
+      h('p', { class: 'import-hint warn-text' }, uiLang === 'ar'
+        ? 'الصورة اختيارية ومقفولة افتراضيًا: أنظمة ATS تتجاهلها، وبعض جهات التوظيف تفضّل سيرة من غير صورة.'
+        : 'The photo is optional and off by default: ATS systems ignore it, and some employers prefer no photo.'),
       h('div', { class: 'toggles' },
         fieldToggle('personal.photo', t('photo'), false),
         fieldToggle('personal.birthDate', t('birthDate'), false),
@@ -351,7 +539,10 @@ function editor() {
         fieldToggle('personal.militaryStatus', t('militaryStatus'), true),
         fieldToggle('personal.drivingLicense', t('drivingLicense'), false))),
 
-    h('section', { class: 'card' }, h('h2', {}, t('summary')), ltRow('', P, 'summary', { multiline: true })),
+    h('section', { class: 'card' }, h('h2', {}, t('summary')), ltRow('', P, 'summary', { multiline: true }),
+      h('p', { class: 'import-hint' }, uiLang === 'ar'
+        ? 'مثال بصياغة بشرية: «محاسب بخبرة في إقفال الشهر والتقارير الضريبية، أعمل بدقة وألتزم بالمواعيد.» — اكتب ما ينطبق عليك، من غير أرقام مخترعة.'
+        : 'A human example: "Accountant experienced in month-end closing and tax reporting, accurate and deadline-driven." Write what is true of you, with no invented numbers.')),
 
     group(t('experience'), P.experience, (e) => [
       ltRow(t('title'), e, 'title'),
@@ -363,6 +554,9 @@ function editor() {
         strRow(t('end'), e, 'end', { type: 'month' })),
       h('span', { class: 'field-label' }, t('bullets')),
       bulletList(e),
+      h('p', { class: 'import-hint' }, uiLang === 'ar'
+        ? 'مثال: «تابعت فواتير العملاء وقلّلت التأخير في التحصيل» — فعل ونتيجة حقيقية، والرقم لو عندك رقم صحيح بس.'
+        : 'Example: "Followed up client invoices and reduced collection delays" — a verb and a real result; add a number only if it is a true one.'),
     ], () => ({ id: uid('e'), title: { ar: '', en: '' }, company: { und: '' }, location: { ar: '', en: '' }, start: '', end: '', bullets: [{ id: uid('b'), text: { ar: '', en: '' } }] })),
 
     group(t('education'), P.education, (e) => [
@@ -399,11 +593,11 @@ function editor() {
       h('h2', {}, t('sections')),
       h('ul', { class: 'section-list' }, c.sections.slice().sort((a, b) => a.order - b.order).map((s) => {
         const box = h('input', { type: 'checkbox', checked: s.visible !== false });
-        box.addEventListener('change', () => { s.visible = box.checked; touch(); schedulePreview(); });
+        box.addEventListener('change', () => { s.visible = box.checked; touch(false); schedulePreview(); });
         return h('li', {},
           box, h('span', { class: 'section-name' }, word('section', s.kind)),
-          h('button', { class: 'ghost', onclick: () => { s.order -= 1.5; normalizeOrders(); touch(); rerender(); } }, '↑'),
-          h('button', { class: 'ghost', onclick: () => { s.order += 1.5; normalizeOrders(); touch(); rerender(); } }, '↓'));
+          h('button', { class: 'ghost', onclick: () => { s.order -= 1.5; normalizeOrders(); touch(false); rerender(); } }, '↑'),
+          h('button', { class: 'ghost', onclick: () => { s.order += 1.5; normalizeOrders(); touch(false); rerender(); } }, '↓'));
       }))),
 
     h('section', { class: 'card' },
@@ -423,9 +617,10 @@ function editor() {
       h('label', { class: 'field' }, h('span', { class: 'field-label' }, t('fontScale')),
         (() => {
           const r = h('input', { type: 'range', min: '0.85', max: '1.15', step: '0.05', value: String(c.style.fontSizeScale ?? 1) });
-          r.addEventListener('input', () => { c.style.fontSizeScale = Number(r.value); touch(); });
+          r.addEventListener('input', () => { c.style.fontSizeScale = Number(r.value); touch(false); });
           return r;
         })())),
+    accountCard(),
   ];
 }
 
@@ -461,13 +656,13 @@ function paintRating(card) {
   }
   const { score, findings } = rateCv({ doc, cv: cv(), pageCount: lastPages || 1 });
   const words = { excellent: ['ممتازة', 'Excellent'], good: ['جيدة', 'Good'], fair: ['مقبولة', 'Fair'], weak: ['ضعيفة', 'Weak'] }[grade(score)];
-  const top = findings.slice(0, 4);
+  const top = findings;
   card.replaceChildren(
     h('div', { class: 'rating-head' },
       h('div', { class: 'rating-score' }, String(score), h('span', {}, '/100')),
       h('div', { class: 'rating-grade' },
         h('strong', {}, uiLang === 'ar' ? words[0] : words[1]),
-        h('span', {}, uiLang === 'ar' ? `تقييم السيرة · ${findings.length} ملاحظة` : `CV rating · ${findings.length} notes`))),
+        h('span', {}, uiLang === 'ar' ? `قائمة النواقص · ${findings.length} · ${pagesLabel(lastPages || 1)}` : `What is missing · ${findings.length} · ${pagesLabel(lastPages || 1)}`))),
     top.length
       ? h('ul', { class: 'rating-list' }, top.map(f => h('li', { class: `rating-item ${f.severity}` },
         h('span', { class: 'rating-dot' }),
@@ -477,6 +672,8 @@ function paintRating(card) {
 
 function refreshRating() {
   paintRating(document.getElementById('rating-card'));
+  const ats = document.getElementById('ats-card');
+  if (ats && document.activeElement?.tagName !== 'TEXTAREA') ats.replaceWith(atsCard());
 }
 
 
@@ -570,7 +767,17 @@ async function download() {
   btn?.setAttribute('disabled', '');
   setStatus(t('rendering'));
   try {
-    lastPdf = await pdf(resolve(doc, cv().id), { level: 0 });
+    lastPdf = await pdf(resolve(doc, cv().id), { level: lastLevel });
+    // Measure the export instead of asserting it: pull the text back out of the bytes just produced
+    // so the ATS card reports what a screening system would actually extract.
+    try {
+      const pdfjs = await import('pdfjs-dist');
+      pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+      const { pdfLines } = await import('./import/pdftext.js');
+      const lines = await pdfLines(pdfjs, new Uint8Array(lastPdf));
+      lastPdfText = lines.map(l => l.text).join('\n');
+    } catch { lastPdfText = null; }
+    refreshRating();
     const name = pdfFileName(cv().name);
     const url = URL.createObjectURL(new Blob([lastPdf], { type: 'application/pdf' }));
     const a = h('a', { href: url, download: `${name}.pdf` });
@@ -582,6 +789,34 @@ async function download() {
   } finally {
     btn?.removeAttribute('disabled');
   }
+}
+
+function saveBlob(bytes, type, ext) {
+  const url = URL.createObjectURL(new Blob([bytes], { type }));
+  const a = h('a', { href: url, download: `${pdfFileName(cv().name)}.${ext}` });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 8000);
+}
+function downloadDocx() {
+  try { saveBlob(docxBytes(doc, cv()), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'docx'); }
+  catch (err) { setStatus(String(err.message || err), 'error'); }
+}
+function downloadJson() { saveBlob(jsonBackup(doc), 'application/json', 'json'); }
+function openBackup() {
+  const input = h('input', { type: 'file', accept: '.json,application/json', class: 'file-input' });
+  input.addEventListener('change', async () => {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    try {
+      const restored = normalizeDoc(parseBackup(await file.text()));
+      for (const k of Object.keys(doc)) delete doc[k];
+      Object.assign(doc, restored);
+      cvId = doc.activeCvId || doc.cvs[0].id;
+      touch(); rerender(); schedulePreview();
+      setStatus(uiLang === 'ar' ? 'استرجعت النسخة الاحتياطية' : 'Backup restored', 'ok');
+    } catch (err) { setStatus(String(err.message || err), 'error'); }
+  });
+  input.click();
 }
 
 // ---------------------------------------------------------------- import
@@ -599,10 +834,16 @@ function importLabel(f) {
     summary: t('summary') }[f.path] || f.label;
 }
 
-function importValue(f) {
-  if (f.path === 'experience') return (f.value ? `${f.value} ${word('section', 'experience')}` : '');
-  if (f.path === 'education') return (f.value ? `${f.value} ${word('section', 'education')}` : '');
-  if (f.path === 'skills' || f.path === 'languages' || f.path === 'courses') return (Array.isArray(f.value) ? f.value.join(' · ') : String(f.value));
+function importValue(f, parsed) {
+  // A section row names its entries, not just their count: ticking "3 entries" blind, sight unseen, is
+  // how a misread job title lands in the CV. Applying a section merges into that list (existing
+  // entries stay, duplicates are skipped), and the review shows what would be added.
+  const titles = (items, pick) => (items || []).map(pick).filter(Boolean).join(' · ');
+  const lt = (v) => (v && typeof v === 'object' ? (v[parsed?.locale] || v.ar || v.en || v.und || '') : (v || ''));
+  if (f.path === 'experience') return titles(parsed?.profile?.experience, e => [lt(e.title), lt(e.company)].filter(Boolean).join(' — ')) || `${f.value}`;
+  if (f.path === 'education') return titles(parsed?.profile?.education, e => [lt(e.degree), lt(e.school)].filter(Boolean).join(' — ')) || `${f.value}`;
+  if (f.path === 'courses') return titles(parsed?.profile?.courses, c => lt(c.name)) || `${f.value}`;
+  if (f.path === 'skills' || f.path === 'languages') return (Array.isArray(f.value) ? f.value.join(' · ') : String(f.value));
   return String(f.value);
 }
 
@@ -624,11 +865,24 @@ function openImport() {
   let parsed = null;
   const input = h('input', { type: 'file', accept: '.pdf,.docx,.txt,application/pdf', class: 'file-input', id: 'import-file', dir: 'ltr' });
   const review = h('div', { class: 'review', id: 'import-review' });
-  const hint = h('p', { class: 'import-hint' }, t('importHint'));
+  const hint = h('p', { class: 'import-hint' }, t('importHint') + ' ' + (uiLang === 'ar'
+    ? 'القراءة والترتيب بيحصلوا على جهازك: الملف ما بيطلعش بره، والخبرة والتعليم بيترتبوا الأحدث أولًا. الأقسام المستوردة بتندمج مع اللي كتبته — مفيش حاجة بتتمسح، والمكرر بيتلغي.'
+    : 'Reading and arranging happen on your device: the file never leaves it, and experience and education are ordered newest first. Imported sections merge with what you already wrote — nothing is deleted, duplicates are skipped.'));
   const applyBtn = h('button', { class: 'primary', disabled: true, id: 'import-apply' }, t('importApply'));
+  // LinkedIn sign-in cannot fill a CV: OIDC returns only name/email/picture, and the full profile
+  // is not a self-serve API. The member's own export (Profile -> More -> Save to PDF) carries
+  // everything, so that is the path offered here, read on-device through the same review sheet.
+  const linkedInBox = h('div', { class: 'linkedin-import' },
+    h('strong', {}, uiLang === 'ar' ? 'استورد من LinkedIn (PDF)' : 'Import from LinkedIn (PDF)'),
+    h('p', { class: 'import-hint' }, uiLang === 'ar'
+      ? 'افتح بروفايلك على LinkedIn ← More (المزيد) ← Save to PDF، وبعدين ارفع الملف هنا. تسجيل الدخول بـLinkedIn بيدينا الاسم والإيميل بس، فالملف ده هو اللي فيه خبرتك وتعليمك ومهاراتك — وهتراجع كل حقل قبل ما يتضاف.'
+      : 'Open your LinkedIn profile -> More -> Save to PDF, then upload that file here. Signing in with LinkedIn only gives us your name and email, so this file is what carries your experience, education and skills — and you review every field before it is added.'),
+    h('button', { class: 'ghost', type: 'button', id: 'import-linkedin', onclick: () => input.click() },
+      uiLang === 'ar' ? 'اختر ملف LinkedIn PDF' : 'Choose the LinkedIn PDF'));
   const sheet = h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true' },
     h('h2', {}, t('importTitle')),
     hint,
+    linkedInBox,
     input,
     review,
     h('div', { class: 'sheet-actions' },
@@ -648,16 +902,34 @@ function openImport() {
       if (!lines.length) { review.replaceChildren(h('p', { class: 'import-hint' }, t('importNoText'))); return; }
       parsed = parseCv(lines);
       if (!parsed.fields.length) { review.replaceChildren(h('p', { class: 'import-hint' }, t('importNothing'))); return; }
-      const uncertain = parsed.fields.filter(f => f.confidence < 0.7).length;
+      const uncertain = parsed.fields.filter(f => !importStartsTicked(f)).length;
+      const boxes = [];
+      const bulk = (mode) => () => {
+        chosen.clear();
+        parsed.fields.forEach((f, i) => {
+          const on = mode === 'all' || (mode === 'confident' && importStartsTicked(f));
+          boxes[i].checked = on;
+          if (on) chosen.add(f);
+        });
+        applyBtn.disabled = !chosen.size;
+      };
       review.replaceChildren(
+        parsed.source === 'linkedin' ? h('p', { class: 'import-hint', id: 'import-linkedin-note' },
+          uiLang === 'ar' ? 'ده ملف LinkedIn — راجع الخبرة والتعليم والمهارات قبل ما تضيفهم.' : 'This is a LinkedIn export — check the experience, education and skills before adding them.') : null,
         h('p', { class: 'import-hint' }, t('importFound')),
         // A line the extractor read across a hole may be missing a letter, so the sheet says so once at the top and
         // marks each affected row, rather than letting the person add a mangled value as if the file had said it.
-        uncertain ? h('p', { class: 'import-hint', id: 'import-check-note' }, t('importCheckNote')) : null,
+        uncertain ? h('p', { class: 'import-hint', id: 'import-check-note' },
+          uiLang === 'ar' ? `${uncertain} حقل غير مؤكد ومتروك من غير تعليم — علّم عليه بنفسك لو صح.` : `${uncertain} uncertain field(s) left unticked — tick them yourself if they are right.`) : null,
+        h('div', { class: 'version-actions' },
+          h('button', { class: 'ghost', type: 'button', onclick: bulk('confident') }, uiLang === 'ar' ? 'المؤكد بس' : 'Confident only'),
+          h('button', { class: 'ghost', type: 'button', onclick: bulk('all') }, uiLang === 'ar' ? 'الكل' : 'All'),
+          h('button', { class: 'ghost', type: 'button', onclick: bulk('none') }, uiLang === 'ar' ? 'ولا حاجة' : 'None')),
         ...parsed.fields.map((f) => {
-          const box = h('input', { type: 'checkbox', checked: true });
+          const box = h('input', { type: 'checkbox', checked: importStartsTicked(f) });
+          boxes.push(box);
           box.addEventListener('change', () => { if (box.checked) chosen.add(f); else chosen.delete(f); applyBtn.disabled = !chosen.size; });
-          chosen.add(f);
+          if (importStartsTicked(f)) chosen.add(f);
           const low = f.confidence < 0.7;
           return h('label', { class: `rev-row${low ? ' low' : ''}` },
             box,
@@ -665,11 +937,13 @@ function openImport() {
               h('span', { class: 'rev-label' }, importLabel(f), low ? h('span', { class: 'badge' }, t('importReview')) : null),
               // dir=auto, not the CV's language: a phone number and an email read left to right even inside an
               // Arabic sheet, and forcing the sheet's direction on them displays "+20 100 123 4567" backwards.
-              h('span', { class: 'rev-value', dir: 'auto' }, importValue(f)),
-              f.source && f.source !== importValue(f) ? h('span', { class: 'rev-source', dir: 'auto' }, `${t('importSource')}: ${f.source.length > 90 ? `${f.source.slice(0, 88)}…` : f.source}`) : null));
+              h('span', { class: 'rev-value', dir: 'auto' }, importValue(f, parsed)),
+              // Section rows carry a synthetic "N entries" source, not a line from the file; only real
+              // source lines are shown as provenance.
+              f.source && !SECTION_PATHS.includes(f.path) && f.source !== importValue(f, parsed) ? h('span', { class: 'rev-source', dir: 'auto' }, `${t('importSource')}: ${f.source.length > 90 ? `${f.source.slice(0, 88)}…` : f.source}`) : null));
         }),
         parsed.skipped.length ? h('p', { class: 'import-hint' }, `${parsed.skipped.length} ${t('importSkipped')}: ${parsed.skipped.slice(0, 3).map(s => s.line).join(' · ')}`) : null);
-      applyBtn.disabled = false;
+      applyBtn.disabled = !chosen.size;
     } catch (err) {
       review.replaceChildren(h('p', { class: 'import-hint' }, String(err.message || err)));
     }
@@ -683,8 +957,9 @@ function openImport() {
   });
 }
 
-// Writes the chosen values into the document. A section replaces its list outright (there is no honest way to merge two
-// lists of jobs), and a CV that was empty takes the imported language so its page is not blank after the import.
+// Writes the chosen values into the document. A section merges into its list (existing entries stay,
+// exact duplicates are skipped — replacing the list silently deleted entries the file did not
+// mention), and a CV that was empty takes the imported language so its page is not blank after the import.
 function applyImport(parsed, chosen) {
   const loc = parsed.locale;
   const P = doc.profile;
@@ -704,7 +979,8 @@ function applyImport(parsed, chosen) {
       P.summary = { ...P.summary, [loc]: f.value };
       n++;
     } else if (SECTION_PATHS.includes(p)) {
-      P[p] = (parsed.profile[p] || []).map((item, i) => ({
+      const imported = arrangeImportedSection(p, parsed.profile[p] || []);
+      P[p] = mergeImportedSection(p, P[p] || [], imported).map((item, i) => ({
         ...item,
         id: item.id || `${p[0]}${Date.now().toString(36)}${i}`,
         ...(item.bullets ? { bullets: item.bullets.map((b, bi) => ({ ...b, id: b.id || `b${Date.now().toString(36)}${bi}` })) } : {}),
@@ -717,6 +993,21 @@ function applyImport(parsed, chosen) {
   rerender();
   schedulePreview();
   return n;
+}
+
+// "Start over" while signed in would sync the blank document over the cloud copy on every device.
+// That needs its own explicit confirmation naming the cloud, separate from the local clear confirm:
+// cancelling it leaves everything untouched, and only the explicit yes lets the blank sync.
+function resetClick() {
+  if (!confirm(t('confirmReset'))) return;
+  if (user && !confirm(uiLang === 'ar'
+    ? 'إنت مسجّل دخول: البدء من جديد هيمسح سيرتك من السحابة كمان، وكل أجهزتك هتلاقيها فاضية. متأكد إنك عايز تمسح السحابة؟'
+    : 'You are signed in: starting over also erases your CV from the cloud, and every device will find it empty. Erase the cloud copy too?')) return;
+  const fresh = blankDoc();
+  Object.assign(doc, fresh);
+  cvId = doc.cvs[0].id;
+  syncConflict = null;
+  touch(); rerender(); schedulePreview();
 }
 
 // ---------------------------------------------------------------- shell
@@ -740,8 +1031,12 @@ function shell() {
         h('button', { id: 'nav-apps', class: 'ghost', onclick: () => showView(view === 'apps' ? 'editor' : 'apps') }, t('navApps')),
         h('button', { id: 'nav-cover', class: 'ghost', onclick: () => showView(view === 'cover' ? 'editor' : 'cover') }, t('navCover')),
         h('button', { id: 'import', class: 'ghost', onclick: openImport }, t('importCv')),
-        h('button', { id: 'download', class: 'primary', disabled: true, onclick: download }, t('download')),
-        h('button', { class: 'ghost', onclick: () => { if (confirm(t('confirmReset'))) { const fresh = blankDoc(); Object.assign(doc, fresh); touch(); rerender(); } } }, t('reset')))),
+        h('button', { id: 'download', class: 'primary', disabled: true, onclick: download }, 'PDF'),
+        h('button', { id: 'download-docx', class: 'ghost', onclick: downloadDocx }, 'Word'),
+        h('button', { id: 'download-json', class: 'ghost', onclick: downloadJson }, 'JSON'),
+        h('button', { id: 'restore-json', class: 'ghost', onclick: openBackup }, uiLang === 'ar' ? 'استرجاع' : 'Restore'),
+        h('button', { class: 'ghost', onclick: resetClick }, t('reset')))),
+    h('div', { id: 'sync-conflict', class: 'conflict-banner', hidden: true }),
     h('main', { class: 'layout' },
       h('div', { class: 'tabs' },
         h('button', { class: 'tab active', 'data-panel': 'editor', onclick: (e) => showPanel(e, 'editor') }, t('edit')),
@@ -790,7 +1085,9 @@ function showPanel(e, name) {
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.panel === name));
 }
 
+watchSaveState((st) => { localSave = st; paintSync(); });
 shell();
+paintSync();
 warmUp().then(() => schedulePreview()).catch(err => setStatus(`engine: ${err.message}`, 'error'));
 finishRedirect().catch(err => setStatus(String(err.message || err), 'error')).finally(initAuth);
 

@@ -7,10 +7,10 @@ const TEXT = {
   ar: {
     title: `${APP_NAME} — سيرة ذاتية عربي وإنجليزي`,
     h1: 'سيرة ذاتية تخرج صحيحة — بالعربية والإنجليزية',
-    lede: 'استورد سيرتك من PDF أو Word، وعدّل كل حقل، وشاهد الصفحة تتغير أمامك. عشرون قالبًا، وتصدير PDF من المحرك نفسه الذي تراه على الشاشة.',
+    lede: 'استورد سيرتك من PDF أو Word، وعدّل كل حقل، وشاهد الصفحة تتغير أمامك. ستة قوالب ممتازة — منها قالب ATS بعمود واحد — وتصدير PDF وWord ونسخة JSON احتياطية.',
     open: 'افتح المحرر',
     hero: 'ابدأ دون حساب',
-    quiet: 'يعمل على جهازك. لا رفع ولا تسجيل.',
+    quiet: 'يعمل على جهازك. الحساب للمزامنة بس، مش شرط للبدء أو التحميل.',
     lang: 'English',
     bandTitle: 'بياناتك تبقى معك',
     bandText: 'تُحفظ السيرة على جهازك، ويُقرأ الاستيراد داخل المتصفح. لا حساب إلزامي، ولا رفع إلى مكان آخر إلا إذا فعّلت المزامنة بنفسك.',
@@ -18,7 +18,8 @@ const TEXT = {
     note: `v${APP_VERSION}`,
     features: [
       ['استيراد من PDF وWord', 'اقرأ سيرتك الموجودة، راجع كل حقل قبل ما يتضاف، وصحّح ما قُرئ خطأً.'],
-      ['عشرين قالبًا', 'قوالب مبنية على الأكثر استخدامًا عند أصحاب العمل، مع تبديل فوري بينها.'],
+      ['٦ قوالب ممتازة', 'ATS بعمود واحد، كلاسيكي، حديث، تنفيذي، إبداعي مع تحذير فرز، ومنظّم عربي/إنجليزي.'],
+      ['نسخ لكل وظيفة', 'بيانات أساسية واحدة ونسخة لكل وظيفة، ونسخة عربية وإنجليزية مترابطة.'],
       ['معاينة لحظية', 'تُرسم الصفحة بالمحرك نفسه الذي يُخرج ملف PDF، فما تراه هو ما يُرسل.'],
       ['عربي وإنجليزي', 'كل حقل بلغتين، وتُخرج السيرة باللغة التي تختارها، بأرقام عربية أو لاتينية.'],
       ['متتبع الوظائف', 'الصق رابط الوظيفة، وسجّل من قدّم وإلى أين وصل الأمر.'],
@@ -28,10 +29,10 @@ const TEXT = {
   en: {
     title: `${APP_NAME} — a CV in Arabic and English`,
     h1: 'A CV that comes out right — in Arabic and English',
-    lede: 'Import your CV from PDF or Word, edit any field, and watch the page change as you type. Twenty templates, and a PDF exported by the same engine you are looking at.',
+    lede: 'Import your CV from PDF or Word, edit any field, and watch the page change as you type. Six excellent templates — including a one-column ATS look — with PDF, Word and JSON backup export.',
     open: 'Open the editor',
     hero: 'Start without an account',
-    quiet: 'Runs on your device. Nothing uploaded, nothing to sign up for.',
+    quiet: 'Runs on your device. An account is only for sync — never required to start or download.',
     lang: 'العربية',
     bandTitle: 'Your data stays with you',
     bandText: 'The CV is stored on your device and the import is read in the browser. No account is required, and nothing leaves the machine unless you turn on sync yourself.',
@@ -39,7 +40,8 @@ const TEXT = {
     note: `v${APP_VERSION}`,
     features: [
       ['Import from PDF and Word', 'Read the CV you already have, review every field before it lands, and fix what was read wrong.'],
-      ['Twenty templates', 'Looks built on what employers read most, switched instantly.'],
+      ['Six excellent templates', 'One-column ATS, classic, modern, executive, creative with a screening warning, and an organised Arabic/English look.'],
+      ['A version per job', 'One shared profile, a version for each job, and linked Arabic and English twins.'],
       ['Live preview', 'The page is drawn by the same engine that makes the PDF, so what you see is what you send.'],
       ['Arabic and English', 'Every field in both languages, printed in the one you choose, with either digit set.'],
       ['Applications tracker', 'Paste a job link, and record what you applied to and what came back.'],
@@ -48,7 +50,8 @@ const TEXT = {
   },
 };
 
-let lang = (localStorage.getItem('cv-studio.landing') || (navigator.language || '').toLowerCase().startsWith('ar') ? 'ar' : 'en');
+let lang = localStorage.getItem('cv-studio.landing') || ((navigator.language || '').toLowerCase().startsWith('ar') ? 'ar' : 'en');
+if (lang !== 'ar' && lang !== 'en') lang = 'en';
 const t = () => TEXT[lang];
 
 function paint() {

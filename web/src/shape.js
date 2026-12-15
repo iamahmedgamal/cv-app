@@ -32,12 +32,19 @@ export function readAccount(profileFieldsIn, cvDocs) {
       /* skipped on purpose */
     }
   }
+  // The deletion marker: profile reduced to {deletedAtMillis}. It must surface as `deleted`, never as
+  // "empty account" — treating it as empty made the next sign-in upload the local document over a
+  // half-finished deletion instead of resuming the wipe (docs/DELETE-ACCOUNT.md).
+  if (profileFieldsIn && profileFieldsIn.deletedAtMillis != null) {
+    return { document: null, seen, deletedAtMillis: profileFieldsIn.deletedAtMillis };
+  }
   let profile = null;
   if (profileFieldsIn && typeof profileFieldsIn.json === 'string') {
     try { profile = JSON.parse(profileFieldsIn.json); } catch { profile = null; }
   }
   if (!profile && cvs.length === 0) return { document: null, seen };
-  return { document: { profile, cvs }, seen };
+  const profileUpdatedAtMillis = (profileFieldsIn && profileFieldsIn.changedAtMillis) || 0;
+  return { document: { profile, cvs, profileUpdatedAtMillis }, seen };
 }
 
 // The name the downloaded file gets. A name with no ASCII left in it (an Arabic CV name, say) makes Chrome fall back to a
@@ -56,13 +63,44 @@ export function pdfFileName(rawName) {
 export function mergeOnSignIn(local, remote) {
   const byId = new Map();
   for (const cv of (remote && remote.cvs) || []) byId.set(cv.id, cv);
+  // Same CV edited on two devices: the newer copy is kept, but no longer silently — each such CV is
+  // reported with both copies so the person can flip that one CV without touching the rest.
+  const cvConflicts = [];
   for (const cv of (local && local.cvs) || []) {
     const held = byId.get(cv.id);
-    if (!held || (cv.updatedAtMillis ?? 0) > (held.updatedAtMillis ?? 0)) byId.set(cv.id, cv);
+    if (!held) { byId.set(cv.id, cv); continue; }
+    if (JSON.stringify(cv) === JSON.stringify(held)) continue;
+    const localNewer = (cv.updatedAtMillis ?? 0) > (held.updatedAtMillis ?? 0);
+    if (localNewer) byId.set(cv.id, cv);
+    cvConflicts.push({ id: cv.id, name: cv.name || held.name || cv.id, kept: localNewer ? 'local' : 'remote', localCv: cv, remoteCv: held });
+  }
+  // The profile used to be "remote always wins", which silently threw away edits made on this device while signed
+  // out. Now the newer stamp wins, and when both sides hold different text the caller is told it was a conflict
+  // so the person sees it and can flip the choice instead of discovering it later.
+  const localAt = (local && local.profileUpdatedAtMillis) || 0;
+  const remoteAt = (remote && remote.profileUpdatedAtMillis) || 0;
+  const localProfile = (local && local.profile) || null;
+  const remoteProfile = (remote && remote.profile) || null;
+  const differ = !!localProfile && !!remoteProfile && JSON.stringify(localProfile) !== JSON.stringify(remoteProfile);
+  const localWins = !!localProfile && (!remoteProfile || localAt > remoteAt);
+  // Section-level resolution: there are no per-field stamps to merge by, so instead of one all-or-
+  // nothing flip, every top-level section that differs is named with both copies and can be flipped
+  // on its own (keep the account's experience, take this device's skills, and so on).
+  const sections = [];
+  if (differ) {
+    const keys = new Set([...Object.keys(localProfile), ...Object.keys(remoteProfile)]);
+    for (const key of keys) {
+      if (JSON.stringify(localProfile[key] ?? null) !== JSON.stringify(remoteProfile[key] ?? null)) {
+        sections.push({ key, local: localProfile[key] ?? null, remote: remoteProfile[key] ?? null });
+      }
+    }
   }
   return {
-    profile: (remote && remote.profile) || (local && local.profile) || null,
+    profile: localWins ? localProfile : (remoteProfile || localProfile),
+    profileUpdatedAtMillis: Math.max(localAt, remoteAt),
     cvs: [...byId.values()],
+    conflict: differ ? { kept: localWins ? 'local' : 'remote', localProfile, remoteProfile, localAt, remoteAt, sections } : null,
+    cvConflicts,
   };
 }
 
@@ -73,7 +111,9 @@ export function planSave(document, previouslySeen, now) {
   const keep = new Set();
   const dropped = [];
   const seen = previouslySeen instanceof Map ? previouslySeen : new Map([...(previouslySeen || [])].map(id => [id, null]));
-  if (document.profile) writes.push({ kind: 'profile', fields: profileFields(document.profile, now) });
+  // The profile keeps its own edit stamp, not the save time: restamping on every sync (a template change
+  // syncs too) would make a stale profile win the sign-in merge over a newer edit from another device.
+  if (document.profile) writes.push({ kind: 'profile', fields: profileFields(document.profile, document.profileUpdatedAtMillis || now) });
   for (const cv of document.cvs || []) {
     // A deleted CV must never come back. If the account holds a tombstone for this id, the local copy only survives when
     // it was edited after the deletion - otherwise uploading it would resurrect what somebody deliberately deleted.
