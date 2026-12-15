@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node scripts/studio-check.mjs",
     "build": "node vendor/pdfjs/apply.mjs --check && node scripts/prepare-wasm.mjs && vite build",
     "check:text": "node vendor/pdfjs/apply.mjs --check && node scripts/text-recovery-check.mjs"
   },

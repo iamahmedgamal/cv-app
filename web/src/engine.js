@@ -18,6 +18,8 @@ const FONT_FILES = [
 
 const base = import.meta.env.BASE_URL;
 
+// Only the five contract fonts load, from this origin: typst.ts otherwise preloads its default text fonts from a
+// CDN, which broke the editor offline and contradicted the on-device promise.
 // The compiler wasm ships gzipped: 27 MiB raw is over the host's per-file limit, 11 MiB gzipped is not. If the host
 // already served it with Content-Encoding: gzip the browser has decompressed it, so the header decides.
 async function loadCompilerModule() {
@@ -41,7 +43,7 @@ function build() {
     if (!res.ok) throw new Error(`template.typ ${res.status}`);
     const source = await res.text();
     const compiler = createTypstCompiler();
-    await compiler.init({ getModule: () => loadCompilerModule(), beforeBuild: [loadFonts(fontUrls)] });
+    await compiler.init({ getModule: () => loadCompilerModule(), beforeBuild: [loadFonts(fontUrls, { assets: false })] });
     compiler.addSource('/template.typ', source);
     const renderer = createTypstRenderer();
     await renderer.init({ getModule: () => rendererWasmUrl });

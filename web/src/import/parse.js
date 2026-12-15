@@ -23,11 +23,12 @@ const HEADINGS = [
     'الخبرة', 'الخبرات', 'الخبرة العملية', 'الخبرات العملية', 'المسار الوظيفي', 'الخبرة المهنية', 'تاريخ العمل']],
   ['education', ['education', 'academic background', 'qualifications', 'education and training', 'academic qualifications',
     'التعليم', 'التعليم والمؤهلات', 'المؤهل', 'المؤهلات', 'المؤهلات العلمية', 'الدراسة', 'التعليم والتأهيل']],
-  ['skills', ['skills', 'key skills', 'technical skills', 'core skills', 'skills and abilities', 'competencies', 'expertise',
+  ['skills', ['top skills', 'skills', 'key skills', 'technical skills', 'core skills', 'skills and abilities', 'competencies', 'expertise',
     'المهارات', 'المهارات الأساسية', 'المهارات التقنية', 'الكفاءات', 'القدرات']],
   ['languages', ['languages', 'language skills', 'اللغات', 'اللغة']],
   ['courses', ['courses', 'certifications', 'certificates', 'training', 'courses and certifications', 'professional development', 'licences', 'licenses',
     'الدورات', 'الدورات التدريبية', 'الشهادات', 'الشهادات والدورات', 'التدريب', 'الرخص']],
+  ['contact', ['contact', 'contact info', 'بيانات التواصل']],
   ['personal', ['personal details', 'personal information', 'personal data', 'البيانات الشخصية', 'المعلومات الشخصية', 'بيانات شخصية']],
 ];
 
@@ -149,6 +150,9 @@ export function parseRange(line) {
   const endRaw = parts.slice(1).join(' ');
   const end = PRESENT.some(p => endRaw.toLowerCase().includes(p)) ? 'present' : parseMonth(endRaw);
   if (!start || !end) return null;
+  // An Arabic line reaches the text layer with its two dates in the opposite order ("2022 – 2018" for what the
+  // page prints as 2018–2022). A range that ends before it starts is that, not a job that ran backwards.
+  if (end !== 'present' && start > end) return { start: end, end: start };
   return { start, end };
 }
 
@@ -218,6 +222,15 @@ export function parseCv(rawLines, opts = {}) {
     fields.push({ path, label, value, source, confidence: certain });
   };
 
+  // A LinkedIn "Save to PDF" export is not a CV layout: a sidebar (Contact / Top Skills / Languages /
+  // Certifications) prints before the name, experience prints company-then-title with a duration, and
+  // education prints school-then-degree. Reading it as a CV put "Contact" in as the person's name.
+  // It is rewritten into canonical CV lines first, then read by the same parser and review sheet.
+  if (isLinkedInExport(lines)) {
+    const canonical = linkedInToCvLines(lines);
+    if (canonical.length) return { ...parseCv(canonical.map(text => ({ text })), { locale }), source: 'linkedin' };
+  }
+
   // ---- 1. the contact block: everything above the first recognised section heading.
   const firstHeading = lines.findIndex(l => headingKind(l.text));
   const headEnd = firstHeading === -1 ? Math.min(lines.length, 14) : firstHeading;
@@ -279,7 +292,8 @@ export function parseCv(rawLines, opts = {}) {
       if (contactOnly(t) || headingKind(t) || t.length > 90) continue;
       if (sized.length && head[i].size && head[i].size >= nameLine.size) continue;
       profile.personal.headline[locale] = t;
-      add('personal.headline', 'headline', t, t, 0.7);
+      // A guess (the next header line), so it starts unticked in the review like the city/country pair.
+      add('personal.headline', 'headline', t, t, 0.65);
       break;
     }
     // City and country: the last "City, Country" pair in the header, which is where both scripts put it.
@@ -333,6 +347,13 @@ export function parseCv(rawLines, opts = {}) {
     } else if (s.kind === 'courses') {
       const items = parseCourses(body, locale);
       if (items.length) { profile.courses.push(...items); add('courses', 'courses', items.length, body[0].text, 0.8); }
+    } else if (s.kind === 'contact') {
+      for (const l of body) {
+        const em = l.text.match(EMAIL); if (em && !profile.personal.email) { profile.personal.email = em[0]; add('personal.email', 'email', em[0], l.text); }
+        const ur = l.text.match(URL); if (ur && !profile.personal.links[0].url) { const url = ur[0].replace(/[.,;•·]+$/, ''); profile.personal.links[0].url = url; add('personal.link', 'link', url, l.text); }
+        const ph = l.text.replace(EMAIL, ' ').replace(URL, ' ').match(PHONE);
+        if (ph && !profile.personal.phone && ph[0].replace(/\D/g, '').length >= 8) { profile.personal.phone = ph[0].trim(); add('personal.phone', 'phone', profile.personal.phone, l.text); }
+      }
     } else if (s.kind === 'personal') {
       // A "Personal details" block is a list of label: value lines; anything not already filled is offered here.
       for (const l of body) {
@@ -365,7 +386,166 @@ export function parseCv(rawLines, opts = {}) {
   }
 
   const low = fields.filter(f => f.confidence < 0.7).length;
-  return { locale, profile, fields, skipped, counts: { lines: lines.length, fields: fields.length, low } };
+  return { locale, source: 'cv', profile, fields, skipped, counts: { lines: lines.length, fields: fields.length, low } };
+}
+
+// ---------------------------------------------------------------- LinkedIn "Save to PDF" export
+// Sign-in with LinkedIn (OIDC) returns only the lite profile — id, name, picture, email — so it can
+// never fill a CV. The file a member exports themselves (Profile -> More -> Save to PDF) carries the
+// whole profile, and it is read on-device like every other import. See docs/LINKEDIN-AND-PRO.md.
+
+export function isLinkedInExport(lines) {
+  const texts = lines.map(l => clean(l.text).toLowerCase());
+  const hasTopSkills = texts.includes('top skills');
+  const hasContact = texts.includes('contact');
+  const hasLinkedInUrl = texts.some(t => /linkedin\.com\/in\//.test(t));
+  return hasTopSkills || (hasContact && hasLinkedInUrl);
+}
+
+const DURATION_LINE = /^\d+\s*(years?|yrs?|months?|mos?)(\s+\d+\s*(months?|mos?))?$/i;
+const isLocationLine = (t) => t.length <= 45 && /,/.test(t) && !/[.!?]$/.test(t) && !/\d{4}/.test(t);
+
+// "2022-01" cannot go on a canonical date line: the range splitter reads its hyphen as the range
+// separator and the month is lost. Month names survive.
+function linkedInRangeLine(range) {
+  const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const fmt = (v) => { const m = String(v).match(/^(\d{4})-(\d{2})$/); return m ? `${MONTH_NAMES[Number(m[2]) - 1]} ${m[1]}` : v; };
+  return `${fmt(range.start)} – ${range.end === 'present' ? 'Present' : fmt(range.end)}`;
+}
+
+function linkedInToCvLines(lines) {
+  const texts = lines.map(l => l.text);
+  // Sections in print order; lines before the first heading are the main header when the extractor
+  // read the main column first.
+  const heads = [];
+  texts.forEach((t, i) => { const kind = headingKind(t); if (kind) heads.push({ kind, start: i }); });
+  if (!heads.length) return [];
+  const sections = heads.map((h, i) => ({
+    kind: h.kind,
+    body: texts.slice(h.start + 1, i + 1 < heads.length ? heads[i + 1].start : texts.length),
+  }));
+  const mainIdx = sections.findIndex(s => ['summary', 'experience', 'education'].includes(s.kind));
+  const sidebar = mainIdx === -1 ? sections : sections.slice(0, mainIdx);
+  const main = mainIdx === -1 ? [] : sections.slice(mainIdx);
+
+  // The name/headline/location block: before the first heading, or the tail of the last sidebar
+  // section (the sidebar prints first, so the main column's header lands inside it).
+  let header = texts.slice(0, heads[0].start);
+  if (!header.length && sidebar.length) {
+    const last = sidebar[sidebar.length - 1];
+    const take = last.body.length >= 3 && isLocationLine(last.body[last.body.length - 1]) ? 3 : 2;
+    if (last.body.length > take) { header = last.body.slice(-take); last.body = last.body.slice(0, -take); }
+  }
+  const [name = '', headline = '', location = ''] = header;
+
+  const contact = sidebar.filter(s => s.kind === 'contact').flatMap(s => s.body);
+  const email = (contact.join(' ').match(EMAIL) || [''])[0];
+  const url = ((contact.join(' ').match(URL) || [''])[0] || '').replace(/[.,;•·]+$/, '');
+  const phoneMatch = contact.join(' ').replace(EMAIL, ' ').replace(URL, ' ').match(PHONE);
+  const phone = phoneMatch && phoneMatch[0].replace(/\D/g, '').length >= 8 ? phoneMatch[0].trim() : '';
+
+  const out = [];
+  if (name) out.push(name);
+  if (headline) out.push(headline);
+  const contactLine = [email, phone, url, location].filter(Boolean).join(' | ');
+  if (contactLine) out.push(contactLine);
+
+  for (const s of main) {
+    if (s.kind === 'summary') { out.push('Summary', ...s.body); }
+    else if (s.kind === 'experience') { out.push('Experience', ...linkedInExperience(s.body)); }
+    else if (s.kind === 'education') { out.push('Education', ...linkedInEducation(s.body)); }
+  }
+  const emit = (kind, title) => {
+    const body = sidebar.filter(s => s.kind === kind).flatMap(s => s.body)
+      .concat(main.filter(s => s.kind === kind).flatMap(s => s.body));
+    if (body.length) out.push(title, ...body);
+  };
+  emit('skills', 'Skills');
+  emit('languages', 'Languages');
+  emit('courses', 'Certifications');
+  return out.filter(Boolean);
+}
+
+// LinkedIn prints, per role: company (first role at that company only), an optional total-duration
+// line, title, "Month YYYY - Month YYYY (duration)", location, then description lines. Canonical CV
+// order is title, company, dates, location, bullets.
+function linkedInExperience(body) {
+  const dateIdx = body.map((t, i) => (parseRange(t) ? i : -1)).filter(i => i >= 0);
+  if (!dateIdx.length) return body;
+  const out = [];
+  let company = '';
+  dateIdx.forEach((di, n) => {
+    const range = parseRange(body[di]);
+    const beforeStart = n === 0 ? 0 : dateIdx[n - 1] + 1;
+    const before = body.slice(beforeStart, di);
+    // Lines after the previous role's dates: its location + description, then this role's header.
+    // The header is the title, preceded by the company when the company changed (or a duration line).
+    let prevTail = [];
+    let headerLines = before;
+    if (n > 0) {
+      const durAt = before.findIndex(t => DURATION_LINE.test(t));
+      if (durAt >= 1) { prevTail = before.slice(0, durAt - 1); headerLines = before.slice(durAt - 1); }
+      else {
+        // Title is last; a short non-sentence line before it is a new company, anything else is
+        // the previous role's description.
+        const titleAt = before.length - 1;
+        const maybeCompany = before[titleAt - 1];
+        const companyHere = maybeCompany && maybeCompany.length <= 45 && !/[.!?]$/.test(maybeCompany)
+          && !bulletRe.test(maybeCompany) && maybeCompany !== company;
+        const headerAt = companyHere ? titleAt - 1 : titleAt;
+        prevTail = before.slice(0, headerAt);
+        headerLines = before.slice(headerAt);
+      }
+      out.push(...descriptionLines(prevTail));
+    }
+    const cleaned = headerLines.filter(t => !DURATION_LINE.test(t));
+    let title = '';
+    if (cleaned.length >= 2) { company = cleaned[0]; title = cleaned[cleaned.length - 1]; }
+    else if (cleaned.length === 1) { title = cleaned[0]; }
+    // Dates first, with an en dash: the CV parser starts a new entry on a date line (a title line
+    // after bullets would be read as a leftover), and a hyphen would split "2022-01" in two.
+    out.push(linkedInRangeLine(range));
+    if (title) out.push(title);
+    if (company) out.push(company);
+    if (n === dateIdx.length - 1) out.push(...descriptionLines(body.slice(di + 1)));
+  });
+  return out;
+}
+
+// After a role's dates LinkedIn prints the location, then the description. The location stays a
+// plain line (the CV parser reads it as the entry location); description lines become bullets.
+function descriptionLines(tail) {
+  if (!tail.length) return [];
+  const [first, ...rest] = tail;
+  const lines = isLocationLine(first) ? [first, ...rest] : tail;
+  return lines.map((t, i) => (i === 0 && isLocationLine(first) ? t : (bulletRe.test(t) ? t : `• ${t}`)));
+}
+
+// LinkedIn prints school first, then "Degree, Field · (YYYY - YYYY)". Canonical order is degree,
+// school, dates.
+function linkedInEducation(body) {
+  const out = [];
+  let pending = [];
+  const flush = (range) => {
+    if (!pending.length) return;
+    const [school, ...rest] = pending;
+    const degree = clean(rest.join(' ').replace(/·\s*\([^)]*\)\s*$/, '').replace(/\([^)]*\)\s*$/, ''));
+    if (range) out.push(linkedInRangeLine(range));
+    if (degree) out.push(degree);
+    if (school) out.push(school);
+    pending = [];
+  };
+  for (const t of body) {
+    const range = parseRange(t);
+    if (range && /\d{4}/.test(t) && (pending.length >= 1)) {
+      // The degree may share the date line: "Bachelor of Commerce · (2012 - 2016)".
+      const head = clean(t.split(RANGE_SEP)[0].replace(/[·(]\s*\d{4}\s*$/, '').replace(/[·(]\s*$/, ''));
+      if (head && !/^\d{4}$/.test(head) && pending.length === 1) pending.push(head);
+      flush(range);
+    } else pending.push(t);
+  }
+  flush(null);
+  return out;
 }
 
 // ---------------------------------------------------------------- section parsers
@@ -399,7 +579,7 @@ function parseLanguages(texts, locale) {
       const v = clean(part);
       if (!v) continue;
       const level = matchWord(v, LEVELS);
-      const name = clean(v.replace(/[:：–—-]\s*(native|fluent|advanced|intermediate|basic|full professional|professional working|limited working|mother tongue).*$/i, '')
+      const name = clean(v.replace(/\([^)]*\)\s*$/, '').replace(/[:：–—-]\s*(native|fluent|advanced|intermediate|basic|full professional|professional working|limited working|mother tongue).*$/i, '')
         .replace(/(اللغة الأم|بطلاقة|طلاقة|متقدم|متوسط|مبتدئ|جيد جدا|جيد جدًا).*$/, '')
         .replace(/[:：–—-]\s*$/, ''));
       if (name && name.length <= 30) out.push({ id: `l${out.length}`, name: { [locale]: name }, level: level || '' });
