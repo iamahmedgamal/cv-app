@@ -38,6 +38,8 @@
 // and reading it here left every multi-page document rendered from a block without its strip.
 #let foot = int(sys.inputs.at("foot", default: "0"))
 #let isr = if rb != none { rb.inputs.dir == "rtl" } else { data.dir == "rtl" }
+#let vv = if type(data.style) == dictionary { str(data.style.at("variant", default: "a")) } else { "a" }
+#let vb = vv == "b"
 // v2 look (lane G redesign): per-template numbers. Arabic values differ only where the script needs it.
 #let P = (
   "clean-1": (name: (24pt, 23pt), role: (10pt, 11pt), contact: 8.5pt, sec: (9.5pt, 12pt), track: 0.085em, body: 10.5pt, lead: (0.756em, 0.886em), secgap: 12pt, entrygap: 7pt, bulletgap: 2.6pt, margin: 15),
@@ -68,6 +70,14 @@
   name: (calc.min(P.name.at(0), 24pt), calc.min(P.name.at(1), 23pt)), role: P.role, contact: P.contact, sec: P.sec, track: P.track, body: P.body,
   lead: (calc.min(P.lead.at(0), 0.756em), calc.min(P.lead.at(1), 0.886em)),
   secgap: calc.min(P.secgap, 12pt), entrygap: calc.min(P.entrygap, 7pt), bulletgap: P.bulletgap, margin: P.margin) } else { P }
+#let Pa = P
+#let P = {
+  if vb and tpl == "minimal-1" { (..Pa, name: (21pt, 20pt), track: 0.16em, secgap: 19pt, entrygap: 14pt) }
+  else if vb and tpl == "executive-1" { (..Pa, name: (31pt, 29pt), sec: (10pt, 12.5pt)) }
+  else if vb and tpl == "classic-1" { (..Pa, name: (25pt, 23pt), track: 0.16em) }
+  else if vb and tpl == "clean-1" { (..Pa, name: (22pt, 21pt)) }
+  else { Pa }
+}
 #let Pt = P
 #let P = if use-rb { (
   name: (ptv(rb.size.name.ltr), ptv(rb.size.name.rtl)),
@@ -113,7 +123,7 @@
 #let lab-gap = if tab-look { 6mm } else { tl-gap }
 #let mx0 = calc.max(12, P.margin + off) * 1mm
 #let mxb = if lvl >= 2 { calc.min(mx0, 12mm) } else { mx0 }
-#let band-look = if rb != none { "band" in rb } else { tpl in ("band-1", "bandcolour-1", "creative-1") }
+#let band-look = if rb != none { "band" in rb } else { tpl in ("band-1", "bandcolour-1", "creative-1") or (vb and tpl == "organised-1") }
 // the half section gap before a band's first section: stored with the band, 0.5 by the template's own rule
 #let band-mul(first) = if use-rb and "band" in rb { if first { rb.band.sectionGapMul } else { 1.0 } } else { if band-look and first { 0.5 } else { 1.0 } }
 #let mx = if use-rb { mmv(rb.margins.end) } else if tpl == "cards-1" { calc.max(mxb, 15mm) } else if band-look or tpl == "twotone-1" { calc.max(mxb, 14.5mm) } else if tpl in ("boldheaders-1", "marker-1", "magazine-1") { calc.max(mxb, 12.3mm) } else { mxb }
@@ -141,7 +151,7 @@
 #let rail-fg = if side-colour { white } else { ink }
 #let rail-muted = if side-colour { white } else { c333 }
 // reversed: the header text sits inside a colour fill and is painted white
-#let reversed = if rb != none and "band" in rb { rb.band.reversed } else { tpl in ("bandcolour-1", "twotone-1", "creative-1") }
+#let reversed = if rb != none and "band" in rb { rb.band.reversed } else { tpl in ("bandcolour-1", "twotone-1") or (tpl == "creative-1" and not vb) }
 #let tt-skip = tpl == "twotone-1" and data.sections.len() > 0 and data.sections.at(0).kind == "summary"
 #let dg(n, chars) = str(n).clusters().map(c => chars.clusters().at(int(c))).join()
 // Footer (v2.1): hairline, document name on the start edge, "Page k of N" on the end edge; only on CVs of 2 or more pages. It sits inside the existing bottom margin (no extra margin, so 1-page capacity is unchanged).
@@ -192,10 +202,43 @@
 }
 #let sect-title(t, wrapped: false, idx: 0, ab: none) = {
   let sz = L(P.sec)
-  let lab = if isr or side-look { text(size: sz, weight: "bold", fill: ink)[#t] } else { text(size: sz, weight: "bold", fill: ink, tracking: P.track)[#smallcaps(t)] }
+  let lab = if isr or side-look { text(size: sz, weight: "bold", fill: if vb { accent } else { ink })[#t] } else { text(size: sz, weight: "bold", fill: ink, tracking: P.track)[#smallcaps(t)] }
   // the first heading under a header panel sits closer to it: the panel already separates the sections
   let sg = band-mul(idx == 1)
   let above = if ab != none { ab } else if wrapped { 0pt } else { (calc.max(P.secgap * gap, floor) + bl) * sg }
+  if vb and tpl == "clean-1" {
+    return block(above: above, below: 5pt * gap, breakable: false, sticky: true, width: 100%)[
+      #text(size: sz, weight: "bold", fill: accent, tracking: if isr { 0pt } else { 0.12em })[#if isr { t } else { upper(t) }]
+      #v(2.5pt)
+      #line(length: 100%, stroke: 0.7pt + accent)
+    ]
+  }
+  if vb and tpl == "classic-1" {
+    return block(above: above, below: 5pt * gap, breakable: false, sticky: true, width: 100%)[
+      #align(center)[#underline(stroke: 0.7pt + accent, offset: 4pt)[
+        #text(size: sz, weight: "bold", fill: ink, tracking: if isr { 0pt } else { 0.16em })[#if isr { t } else { upper(t) }]
+      ]]
+    ]
+  }
+  if vb and tpl == "minimal-1" {
+    return block(above: above, below: 4pt * gap, breakable: false, sticky: true, width: 100%)[
+      #text(size: sz - 1pt, weight: "bold", fill: accent, tracking: if isr { 0pt } else { 0.22em })[#if isr { t } else { upper(t) }]
+    ]
+  }
+  if vb and tpl == "executive-1" {
+    return block(above: above, below: 5pt * gap, breakable: false, sticky: true, width: 100%)[
+      #grid(columns: (auto, auto, 1fr), column-gutter: 7pt, align: horizon,
+        block(width: 7pt, height: 7pt, fill: accent),
+        text(size: sz, weight: "bold", fill: accent, tracking: if isr { 0pt } else { 0.1em })[#if isr { t } else { upper(t) }],
+        line(length: 100%, stroke: 0.5pt + hair))
+    ]
+  }
+  if vb and tpl == "creative-1" {
+    return block(above: above, below: 6pt * gap, breakable: false, sticky: true, width: 100%)[
+      #box(fill: accent, inset: (x: 5pt, y: 2.6pt))[
+        #text(size: sz, weight: "bold", fill: white, tracking: if isr { 0pt } else { 0.1em })[#if isr { t } else { upper(t) }]]
+    ]
+  }
   if tpl == "classic-1" {
     block(above: above, below: 4pt * gap, breakable: false, sticky: true, width: 100%)[
       #align(center)[#box(stroke: (bottom: 0.8pt + accent), inset: (bottom: if lvl >= 1 { if isr { 2.5pt } else { 1.5pt } } else if isr { 4pt } else { 2pt }))[#lab]]
@@ -312,7 +355,7 @@
   #text(size: P.contact, fill: if reversed { white } else { c333 })[#contacts-line]
 ]
 ]
-#let band-fill = if use-rb and "band" in rb { rgb(rb.band.fill) } else if tpl == "bandcolour-1" { accent } else if tpl == "creative-1" { rgb("#5B2333") } else { rgb("#F2F2F2") }
+#let band-fill = if use-rb and "band" in rb { rgb(rb.band.fill) } else if tpl == "bandcolour-1" { accent } else if tpl == "creative-1" { rgb("#5B2333") } else if vb and tpl == "organised-1" { rgb("#E8EEEE") } else { rgb("#F2F2F2") }
 #let bpad = if use-rb and "band" in rb { ptv(rb.band.padding) } else { 0pt }
 #let bset = if use-rb and "band" in rb { ptv(rb.band.outset) } else if tpl == "creative-1" { 8pt } else { 6pt }
 #let band-inset-top = if use-rb and "band" in rb { ptv(rb.band.insetTop) } else { 6.5pt * pad }
@@ -443,7 +486,52 @@
 #set text(font: ("Noto Sans", "Noto Naskh Arabic", "Noto Emoji"), size: body, lang: data.locale, dir: if isr { rtl } else { ltr }, fill: rgb("#1A1A1A"))
 #set par(leading: L(P.lead) - (if lvl >= 1 { 0.08em } else { 0em }), spacing: P.bulletgap * gap, justify: false)
 #let tt-body = if tt-skip { data.sections.at(0).items.map(it => it.lines.map(l => runstr(l.runs)).join(" ")).join(parbreak()) } else { "" }
-#if tpl == "twotone-1" [
+#if vb and tpl == "clean-1" [
+  #grid(columns: (1fr, auto), column-gutter: 14pt, align: horizon,
+    masthead-text,
+    align(end)[#text(size: P.contact, fill: muted)[#contacts-line]])
+  #v(5pt)
+  #line(length: 100%, stroke: 2.4pt + accent)
+] else if vb and tpl == "classic-1" [
+  #line(length: 100%, stroke: 0.8pt + accent)
+  #v(6pt)
+  #align(center)[#masthead]
+  #v(6pt)
+  #line(length: 100%, stroke: 0.8pt + accent)
+] else if vb and tpl == "minimal-1" [
+  #text(size: L(P.name), weight: "regular", fill: ink, tracking: if isr { 0pt } else { 0.22em })[#if isr { runstr(data.header.name) } else { upper(runstr(data.header.name)) }]
+  #if "headline" in data.header [
+    #v(3pt)
+    #text(size: L(P.role), fill: muted)[#runstr(data.header.headline)]
+  ]
+  #v(4pt)
+  #line(length: 34%, stroke: 0.5pt + hair)
+  #v(3pt)
+  #text(size: P.contact, fill: muted)[#contacts-line]
+] else if vb and tpl == "executive-1" [
+  #block(width: 100%)[
+    #text(size: L(P.name), weight: "bold", fill: ink)[#runstr(data.header.name)]
+    #if "headline" in data.header [
+      #h(1fr)
+      #text(size: L(P.role), fill: accent)[#runstr(data.header.headline)]
+    ]]
+  #v(4pt)
+  #text(size: P.contact, fill: muted)[#contacts-line]
+  #v(10pt)
+  #line(length: 28%, stroke: 3pt + accent)
+] else if vb and tpl == "creative-1" [
+  #with-photo([
+    #text(size: L(P.name), weight: "bold", top-edge: "bounds", fill: accent)[#runstr(data.header.name)]
+    #if "headline" in data.header [
+      #v(0.8 * bl)
+      #text(size: L(P.role), fill: ink)[#runstr(data.header.headline)]
+    ]
+    #v(0.7 * bl)
+    #text(size: P.contact, fill: c333)[#contacts-line]
+  ])
+  #v(6pt)
+  #line(length: 100%, stroke: 4pt + accent)
+] else if tpl == "twotone-1" [
   #block(width: 100%, fill: accent, inset: (x: 6pt, top: calc.max(9pt * pad, 4pt), bottom: calc.max(11pt * pad, 10.5pt)), outset: (x: 6pt), above: 0pt, below: 0pt)[
     #with-photo(masthead)
     #if tt-skip [
