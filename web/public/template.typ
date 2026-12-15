@@ -355,7 +355,7 @@
   #text(size: P.contact, fill: if reversed { white } else { c333 })[#contacts-line]
 ]
 ]
-#let band-fill = if use-rb and "band" in rb { rgb(rb.band.fill) } else if tpl == "bandcolour-1" { accent } else if tpl == "creative-1" { rgb("#5B2333") } else if vb and tpl == "organised-1" { rgb("#E8EEEE") } else { rgb("#F2F2F2") }
+#let band-fill = if use-rb and "band" in rb { rgb(rb.band.fill) } else if tpl == "bandcolour-1" { accent } else if tpl == "creative-1" { accent } else if vb and tpl == "organised-1" { rgb("#E8EEEE") } else { rgb("#F2F2F2") }
 #let bpad = if use-rb and "band" in rb { ptv(rb.band.padding) } else { 0pt }
 #let bset = if use-rb and "band" in rb { ptv(rb.band.outset) } else if tpl == "creative-1" { 8pt } else { 6pt }
 #let band-inset-top = if use-rb and "band" in rb { ptv(rb.band.insetTop) } else { 6.5pt * pad }
@@ -515,7 +515,7 @@
       #h(1fr)
       #text(size: L(P.role), fill: accent)[#runstr(data.header.headline)]
     ]]
-  #v(4pt)
+  #v(20pt)
   #text(size: P.contact, fill: muted)[#contacts-line]
   #v(10pt)
   #line(length: 28%, stroke: 3pt + accent)
