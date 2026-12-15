@@ -7,16 +7,16 @@
 // extract, so those two carry a warning instead of a promise. The engine still knows the old twenty ids (the
 // contracts registry is frozen); the picker offers these six and old documents are migrated to the nearest one.
 export const SIX_TEMPLATES = [
-  { id: 'clean-1', kind: 'ats', ats: 'safe', colour: '#141414',
+  { id: 'clean-1', kind: 'ats', ats: 'safe', colour: '#1F3A5F',
     name: { ar: 'ATS — عمود واحد', en: 'ATS — one column' },
     note: { ar: 'الأأمن لأنظمة الفرز: عمود واحد وعناوين قياسية.', en: 'Safest for screening systems: one column, standard headings.' } },
-  { id: 'classic-1', kind: 'classic', ats: 'safe', colour: '#141414',
+  { id: 'classic-1', kind: 'classic', ats: 'safe', colour: '#6E1F2A',
     name: { ar: 'كلاسيكي', en: 'Classic' },
     note: { ar: 'ترويسة في المنتصف، مناسب للأكاديمي والحكومي.', en: 'Centred masthead, suited to academic and government roles.' } },
-  { id: 'minimal-1', kind: 'modern', ats: 'safe', colour: '#141414',
+  { id: 'minimal-1', kind: 'modern', ats: 'safe', colour: '#2F5D50',
     name: { ar: 'حديث هادئ', en: 'Modern minimal' },
     note: { ar: 'مساحات واسعة وعمود واحد، يقرأ جيدًا على الشاشة والورق.', en: 'Generous spacing, one column, calm on screen and paper.' } },
-  { id: 'executive-1', kind: 'executive', ats: 'safe', colour: '#141414',
+  { id: 'executive-1', kind: 'executive', ats: 'safe', colour: '#8A6D3B',
     name: { ar: 'تنفيذي', en: 'Executive' },
     note: { ar: 'اسم أكبر وحضور أثقل للمناصب القيادية.', en: 'A larger name and heavier presence for leadership roles.' } },
   { id: 'creative-1', kind: 'creative', ats: 'warn', colour: '#5B2333',

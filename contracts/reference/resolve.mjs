@@ -94,7 +94,11 @@ export function resolve(doc, cvId, opts = {}) {
   let cat = catalog(L);
   if (!cat) { warnings.push({ code: 'missing_catalog', path: 'i18n.' + L }); cat = catalog('en'); }
   const T = k => (cat[k] ?? catalog('en')[k] ?? k);
-  const style = { margins: 'normal', dateFormat: 'MMM YYYY', digits: (loc && loc.digits) || 'latin', photoShape: 'round', fontSizeScale: 1, accent: (TPL[cv.templateId] && TPL[cv.templateId].colour) || '#141414', ...(cv.style || {}) };
+  // The look's accent comes from the template registry, never from the engine: the registry carries one colour per
+  // look (colour for the first, colourB for the second), and the chosen variant picks which one the page starts on.
+  const reg = TPL[cv.templateId] || {};
+  const variant = (cv.style && cv.style.variant) || 'b';
+  const style = { margins: 'normal', dateFormat: 'MMM YYYY', digits: (loc && loc.digits) || 'latin', photoShape: 'round', fontSizeScale: 1, variant, accent: ((variant === 'b' ? (reg.colourB || reg.colour) : reg.colour)) || '#141414', ...(cv.style || {}) };
   const digits = style.digits;
   const preset = PRESETS[cv.preset || 'custom'] || {};
   const fields = cv.fields || {};

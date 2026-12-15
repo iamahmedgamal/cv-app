@@ -437,6 +437,12 @@ function templatePicker() {
         h('span', { class: 'tpl-name' }, tpl.name[uiLang] || tpl.name.en),
         h('span', { class: `ats-badge ${tpl.ats}` }, tpl.ats === 'safe' ? 'ATS ✓' : tpl.ats === 'caution' ? 'ATS !' : 'ATS ✕'));
     })),
+    h('div', { class: 'variant-row' },
+      h('span', { class: 'field-label' }, uiLang === 'ar' ? 'الشكل' : 'Look'),
+      ...[['a', uiLang === 'ar' ? 'أ — الأساسي' : 'A — original'], ['b', uiLang === 'ar' ? 'ب — التاني' : 'B — second']].map(([v, label]) => {
+        const on = (c.style.variant || 'b') === v;
+        return h('button', { class: `variant${on ? ' on' : ''}`, onclick: () => { c.style.variant = v; touch(false); rerender(); schedulePreview(); } }, label);
+      })),
     h('p', { class: `tpl-note${meta.ats !== 'safe' ? ' warn' : ''}` }, meta.note[uiLang] || meta.note.en));
 }
 

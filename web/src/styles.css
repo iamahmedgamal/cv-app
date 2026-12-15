@@ -418,6 +418,9 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--ink); }
 .ats-badge.safe { color: #0f7a4a; border-color: #cdebd8; background: #eefaf1; }
 .ats-badge.caution { color: #8a4b00; border-color: #f0d6b0; background: #fff4e5; }
 .ats-badge.warn { color: #b42318; border-color: #f0d6d2; background: #fdf0ee; }
+.variant-row { display: flex; align-items: center; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.variant { font: inherit; font-size: 12px; padding: 4px 10px; border: 1px solid var(--line, #d9d9d9); border-radius: 999px; background: #fff; cursor: pointer; }
+.variant.on { border-color: var(--ink); background: var(--ink); color: #fff; font-weight: 600; }
 .tpl-note { margin: 6px 0 0; font-size: 12px; line-height: 1.6; color: var(--muted); }
 .tpl-note.warn, .warn-text { color: #8a4b00; }
 .version-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
