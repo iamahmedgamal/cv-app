@@ -2,12 +2,12 @@
 // resolve.generated.js turns it into the resolved document the template prints, and engine.js compiles that to the
 // PDF shown in the preview and handed to the user on download.
 import { APP_NAME, APP_VERSION } from './brand.js';
-import { loadDoc, saveDoc, blankDoc, currentCv, SECTION_KINDS, uid, watchSaveState, clearLocalDoc, normalizeDoc } from './doc.js';
-import { SIX_TEMPLATES, templateMeta, atsCheck, keywordMatch, duplicateCv, languageTwin, deleteCv, importStartsTicked, arrangeImportedSection, mergeImportedSection, jsonBackup, parseBackup, docxBytes } from './studio.js';
+import { loadDoc, saveDoc, blankDoc, currentCv, SECTION_KINDS, uid, watchSaveState, clearLocalDoc, normalizeDoc, syncOwner, setSyncOwner } from './doc.js';
+import { SIX_TEMPLATES, templateMeta, atsCheck, keywordMatch, duplicateCv, languageTwin, deleteCv, importStartsTicked, arrangeImportedSection, mergeImportedSection, jsonBackup, parseBackup, docxBytes, snapshotProfile, switchCvProfile } from './studio.js';
 import { resolve } from './resolve.generated.js';
 import { preview, pdf, warmUp } from './engine.js';
 import { watchAuth, signIn, signOutNow, loadRemote, saveRemote, watchRemote, finishRedirect, deleteAccountData } from './firebase.js';
-import { mergeOnSignIn, pdfFileName } from './shape.js';
+import { mergeOnSignIn, signInPlan, pdfFileName } from './shape.js';
 import { parseCv } from './import/parse.js';
 import { docxLines } from './import/docxtext.js';
 import { mountTracker } from './tracker.js';
@@ -239,9 +239,12 @@ function paintConflict() {
   box.replaceChildren(...kids);
 }
 
-function adoptRemote(remote) {
+function adoptRemote(remote, { keepLocalApps = true } = {}) {
   adopting = true;
-  const normalized = normalizeDoc({ schemaVersion: 1, applications: doc.applications || [], activeCvId: cvId, ...remote, cvs: remote.cvs || [] });
+  // The tracker and the cover letter belong to whoever wrote them: adopting another account's copy must not carry the
+  // previous person's job list along with it.
+  const apps = keepLocalApps ? (doc.applications || []) : [];
+  const normalized = normalizeDoc({ schemaVersion: 1, applications: apps, activeCvId: cvId, ...remote, cvs: remote.cvs || [] });
   for (const k of Object.keys(doc)) delete doc[k];
   Object.assign(doc, normalized);
   if (!doc.cvs.some(c => c.id === cvId)) cvId = doc.cvs[0].id;
@@ -274,6 +277,30 @@ async function initAuth() {
         setStatus(uiLang === 'ar' ? 'اكتمل حذف الحساب والبيانات' : 'Account and data deletion completed', 'ok');
         paintSync(); return;
       }
+      const plan = signInPlan({ ownerUid: syncOwner(), uid: u.uid, local: doc, remote });
+      if (plan.foreign) {
+        // This device last synced a different account. The document on screen belongs to that person: it is not
+        // merged into this account and not uploaded. The account's own copy is adopted, or the account starts empty.
+        if (plan.action === 'adopt') {
+          adoptRemote(remote, { keepLocalApps: false });
+        } else {
+          clearLocalDoc();
+          Object.assign(doc, blankDoc());
+          cvId = doc.cvs[0].id;
+          syncConflict = null;
+          saveDoc(doc); rerender(); schedulePreview();
+        }
+        setSyncOwner(u.uid);
+        uploadChoice = 'uploaded';
+        await saveRemote(u.uid, doc);
+        saveDoc(doc);
+        syncState = 'synced';
+        startWatch(u.uid);
+        setStatus(uiLang === 'ar'
+          ? 'الجهاز ده كان متزامنًا مع حساب آخر، فلم تُرفع سيرته إلى حسابك. فُتحت نسخة حسابك.'
+          : 'This device was synced with another account, so that CV was not uploaded here. Your account\'s copy is open.', 'warn');
+        paintSync(); return;
+      }
       if (remote && remote.cvs && remote.cvs.length) {
         // Signing in merges rather than replaces: a CV written here while signed out must not vanish because the account
         // already held one, and an older copy on the account must not overwrite a newer edit made on this device.
@@ -285,6 +312,7 @@ async function initAuth() {
         await saveRemote(u.uid, doc);
         saveDoc(doc);
         syncState = 'synced';
+        setSyncOwner(u.uid);
         startWatch(u.uid);
       } else if (!cvIsEmpty()) {
         // The account is empty and this device already holds a CV. Uploading it here is how a demo document ends up
@@ -295,6 +323,7 @@ async function initAuth() {
         uploadChoice = 'uploaded';
         await saveRemote(u.uid, doc);
         syncState = 'synced';
+        setSyncOwner(u.uid);
         startWatch(u.uid);
       }
     } catch (err) {
@@ -472,7 +501,7 @@ function versionsCard() {
       ? 'بياناتك الأساسية واحدة، ولكل نسخة قالبها ولغتها وترتيب أقسامها — نسخة لكل وظيفة دون إعادة الكتابة.'
       : 'One shared profile; each version owns its template, language and section order — a version per job without retyping.'),
     h('div', { class: 'version-list' }, doc.cvs.map(v =>
-      h('button', { class: `version-chip${v.id === cvId ? ' on' : ''}`, onclick: () => { cvId = v.id; doc.activeCvId = v.id; saveDoc(doc); rerender(); schedulePreview(); } },
+      h('button', { class: `version-chip${v.id === cvId ? ' on' : ''}`, onclick: () => { switchCvProfile(doc, cvId, v.id); cvId = v.id; doc.activeCvId = v.id; saveDoc(doc); rerender(); schedulePreview(); } },
         h('span', {}, v.name), h('span', { class: 'version-meta' }, `${v.locale === 'ar' ? 'عربي' : 'English'} · ${templateLabel(v.templateId)}`)))),
     h('div', { class: 'version-actions' },
       h('button', { class: 'ghost', onclick: () => {
@@ -1106,7 +1135,9 @@ function openImport() {
 // kept in the document as a second CV rather than thrown away.
 function applyImport(parsed, chosen) {
   const loc = parsed.locale;
-  const previous = cvIsEmpty() ? null : { ...cv(), id: uid('v') };
+  // The version open before the import keeps the profile it was written from: the import is about to replace the
+  // live profile with the file's, and a version that renders the new person's name is not a copy of anything.
+  const previous = cvIsEmpty() ? null : { ...cv(), id: uid('v'), profile: JSON.parse(JSON.stringify(doc.profile)) };
   const fresh = blankDoc();
   const nextCv = fresh.cvs[0];
   nextCv.id = cvId;

@@ -140,6 +140,24 @@ const newId = (p) => `${p}${Date.now().toString(36)}${(seq++).toString(36)}`;
 // A copy for a specific job: same shared profile, its own template/sections/name, linked back to its source so the
 // pair can be found again. Editing the profile edits every version (one source of truth); the version owns how it
 // prints. That split is stated in the UI, not hidden.
+// A version keeps the profile it was written from. Importing replaces the live profile with the file's own, so the
+// version that was open before the import would otherwise render the imported person's name and jobs — the work it
+// held gone even though the version is still on the list. These two keep each version's profile with it.
+export function snapshotProfile(doc, id) {
+  const cv = doc.cvs.find(c => c.id === id);
+  if (cv && doc.profile) cv.profile = clone(doc.profile);
+  return cv || null;
+}
+
+export function switchCvProfile(doc, fromId, toId) {
+  const from = doc.cvs.find(c => c.id === fromId);
+  const to = doc.cvs.find(c => c.id === toId);
+  if (!to) return false;
+  if (from && doc.profile) from.profile = clone(doc.profile);
+  if (to.profile) doc.profile = clone(to.profile);
+  return Boolean(to.profile);
+}
+
 export function duplicateCv(doc, sourceId, name) {
   const src = doc.cvs.find(c => c.id === sourceId) || doc.cvs[0];
   const copy = clone(src);

@@ -1,7 +1,7 @@
 // Pure-logic proof for the six-template studio. Run: node scripts/studio-check.mjs
 import assert from 'node:assert/strict';
 import { SIX_TEMPLATES, migrateTemplateId, atsCheck, keywordMatch, duplicateCv, languageTwin, deleteCv, importStartsTicked, arrangeImportedSection, mergeImportedSection, jsonBackup, parseBackup, docxBytes, crc32 } from '../src/studio.js';
-import { mergeOnSignIn, pdfFileName, planSave, readAccount } from '../src/shape.js';
+import { mergeOnSignIn, pdfFileName, planSave, readAccount, signInPlan } from '../src/shape.js';
 import { parseCv } from '../src/import/parse.js';
 
 let n = 0;
@@ -235,3 +235,19 @@ ok('LinkedIn Save-to-PDF export imports as a profile, not as the word Contact', 
 });
 
 console.log(`\nstudio-check: ${n} checks OK`);
+
+ok('sign-in never uploads one account\'s CV into another account', () => {
+  const local = { cvs: [{ id: 'cv1', name: 'Mine' }], profile: { personal: { fullName: { en: 'Previous Person' } }, experience: [{ title: { en: 'Engineer' } }] }, profileUpdatedAtMillis: 5 };
+  const remote = { cvs: [{ id: 'cvA', name: 'Account copy' }], profile: { personal: { fullName: { en: 'Account Owner' } } }, profileUpdatedAtMillis: 1 };
+  // A device that last synced someone else: never merge, adopt the account's own copy.
+  assert.deepEqual(signInPlan({ ownerUid: 'uid-A', uid: 'uid-B', local, remote }), { action: 'adopt', foreign: true, merge: false });
+  // ...and when that account is empty, start it empty rather than uploading the stranger's CV.
+  assert.deepEqual(signInPlan({ ownerUid: 'uid-A', uid: 'uid-B', local, remote: null }), { action: 'blank', foreign: true, merge: false });
+  // The same person coming back to their own account still merges.
+  assert.deepEqual(signInPlan({ ownerUid: 'uid-A', uid: 'uid-A', local, remote }), { action: 'merge', foreign: false, merge: true });
+  // A device that never synced holds this person's own work: merge it into their account.
+  assert.deepEqual(signInPlan({ ownerUid: '', uid: 'uid-B', local, remote }), { action: 'merge', foreign: false, merge: true });
+  // Nothing on the account and nothing worth uploading.
+  const blank = { cvs: [{ id: 'cv1' }], profile: { personal: { fullName: { en: '' } }, experience: [] } };
+  assert.deepEqual(signInPlan({ ownerUid: '', uid: 'uid-B', local: blank, remote: null }), { action: 'upload-empty', foreign: false, merge: false });
+});

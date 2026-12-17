@@ -55,6 +55,21 @@ export function blankDoc() {
 }
 
 const KEY = 'cv-studio.document.v1';
+// The account this device last synced with. Kept on the device only, never inside the document and never in a JSON
+// backup, so the stamp cannot travel with the CV it protects. Without it, signing out and signing into another
+// account on the same machine merged the document on screen into that account and uploaded it.
+const OWNER_KEY = 'cv-studio.syncOwner.v1';
+
+export function syncOwner() {
+  try { return localStorage.getItem(OWNER_KEY) || ''; } catch { return ''; }
+}
+
+export function setSyncOwner(uid) {
+  try {
+    if (uid) localStorage.setItem(OWNER_KEY, uid);
+    else localStorage.removeItem(OWNER_KEY);
+  } catch { /* a full or blocked store: the stamp is best effort, the merge guard just stays unarmed */ }
+}
 
 // A stored document can predate a field, or come from somewhere that never had one (a corpus case, an import). Every
 // CV gets the objects the editor and the resolver read, so a missing style block is a default, not a crash.

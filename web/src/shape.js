@@ -60,6 +60,33 @@ export function pdfFileName(rawName) {
 
 // Signing in must not throw away work made while signed out, and must not let an old local copy overwrite a newer one on
 // the account. Union by id; when both sides have the same CV, the one edited more recently wins.
+// Whose document is on this device? Signing out leaves the document on screen; signing into a different account used
+// to merge it into that account and upload it, so one person's CV landed in another person's account. The device
+// carries the uid it last synced with, and that decides:
+//   - no stamp (never synced here): the work on the device is this person's own, merge it into the account;
+//   - same uid: their own account, merge as usual;
+//   - a different uid: the document belongs to someone else, so the account's own copy is adopted and the document on
+//     screen is not uploaded anywhere.
+export function signInPlan({ ownerUid, uid, local, remote }) {
+  const foreign = Boolean(ownerUid) && Boolean(uid) && ownerUid !== uid;
+  if (foreign) {
+    return { action: remote && remote.cvs && remote.cvs.length ? 'adopt' : 'blank', foreign: true, merge: false };
+  }
+  if (remote && remote.cvs && remote.cvs.length) return { action: 'merge', foreign: false, merge: true };
+  if (local && local.cvs && local.cvs.length && !docIsEmpty(local)) return { action: 'ask-upload', foreign: false, merge: false };
+  return { action: 'upload-empty', foreign: false, merge: false };
+}
+
+const docIsEmpty = (d) => {
+  const cv = (d.cvs || [])[0];
+  if (!cv) return true;
+  const p = d.profile || {};
+  const hasText = (v) => Boolean(v && (typeof v === 'string' ? v.trim() : Object.values(v).some(x => String(x || '').trim())));
+  const named = hasText(p.personal && p.personal.fullName);
+  const jobs = (p.experience || []).length;
+  return !named && !jobs;
+};
+
 export function mergeOnSignIn(local, remote) {
   const byId = new Map();
   for (const cv of (remote && remote.cvs) || []) byId.set(cv.id, cv);
