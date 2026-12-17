@@ -394,6 +394,9 @@ const HEADINGS = {
 export function docxBytes(doc, cv) {
   const locale = cv.locale === 'ar' ? 'ar' : 'en';
   const rtl = locale === 'ar';
+  const style = (cv && cv.style) || {};
+  // Same rule as the PDF: the language decides the digits unless the person chose a set in the settings.
+  const localDigits = locale === 'ar' && !(style.digitsChosen && style.digits === 'latin');
   // A version keeps the profile it was written from. Printing the live profile instead put the imported person's name
   // on a Word file made from an older version, and the file looked right until it was read.
   const P = (cv && cv.profile) || doc.profile || {}; const personal = P.personal || {};
@@ -427,8 +430,8 @@ export function docxBytes(doc, cv) {
     if (!s) return '';
     if (OPEN.test(s)) return locale === 'ar' ? 'حتى الآن' : 'Present';
     const ym = /^(\d{4})-(\d{1,2})$/.exec(s);
-    if (ym) { const name = MONTHS[locale][Number(ym[2]) - 1]; if (name) return locale === 'ar' ? arDigits(`${name} ${ym[1]}`) : `${name} ${ym[1]}`; }
-    return locale === 'ar' ? arDigits(s) : s;
+    if (ym) { const name = MONTHS[locale][Number(ym[2]) - 1]; if (name) return localDigits ? arDigits(`${name} ${ym[1]}`) : `${name} ${ym[1]}`; }
+    return localDigits ? arDigits(s) : s;
   };
   const SEP = locale === 'ar' ? '، ' : ', ';
   // A heading that opens nothing is a blank section in a file a recruiter reads: it is printed only when it has a line.

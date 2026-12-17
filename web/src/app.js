@@ -792,8 +792,14 @@ function editor() {
       selectRow(t('locale'), c, 'locale', [
         { value: 'ar', label: 'العربية' }, { value: 'en', label: 'English' }, { value: 'fr', label: 'Français' },
         { value: 'de', label: 'Deutsch' }, { value: 'es', label: 'Español' }, { value: 'tr', label: 'Türkçe' }]),
-      selectRow(t('digits'), c.style, 'digits', [
-        { value: 'latin', label: '0123456789' }, { value: 'arabic-indic', label: '٠١٢٣٤٥٦٧٨٩' }]),
+      // Picking a digit set is a decision, and a decision outranks the language default for good: the flag travels
+      // with the document so the export never quietly puts the other numerals back.
+      (() => {
+        const row = selectRow(t('digits'), c.style, 'digits', [
+          { value: 'latin', label: '0123456789' }, { value: 'arabic-indic', label: '٠١٢٣٤٥٦٧٨٩' }]);
+        row.querySelector('select').addEventListener('change', () => { c.style.digitsChosen = true; touch(); });
+        return row;
+      })(),
       fitRow(uiLang === 'ar' ? 'تثبيت عدد الصفحات' : 'Fit to pages'),
       selectRow(t('dateFormat'), c.style, 'dateFormat', [
         { value: 'MMM YYYY', label: 'Jan 2024' }, { value: 'MM/YYYY', label: '01/2024' }, { value: 'YYYY', label: '2024' }], 'dateFormat'),

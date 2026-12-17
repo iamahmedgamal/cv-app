@@ -101,7 +101,9 @@ export function resolve(doc, cvId, opts = {}) {
   const style = { margins: 'normal', dateFormat: 'MMM YYYY', digits: (loc && loc.digits) || 'latin', photoShape: 'round', fontSizeScale: 1, variant, accent: ((variant === 'b' ? (reg.colourB || reg.colour) : reg.colour)) || '#141414', ...(cv.style || {}) };
   // One digit system per document, and it follows the document's language: an Arabic CV prints Arabic-Indic
   // numerals whether the stored style still says the old default or never said anything at all.
-  const digits = (L === 'ar' && (!style.digits || style.digits === 'latin')) ? 'arabic-indic' : style.digits;
+  // The default follows the language; a choice the person made in the settings is never overruled by a default,
+  // so the stored value only loses to the language when nothing marked it as chosen.
+  const digits = (L === 'ar' && !style.digitsChosen && (!style.digits || style.digits === 'latin')) ? 'arabic-indic' : style.digits;
   const preset = PRESETS[cv.preset || 'custom'] || {};
   const fields = cv.fields || {};
   const visible = (p, dflt) => (fields[p] && typeof fields[p].visible === 'boolean') ? fields[p].visible : dflt;
