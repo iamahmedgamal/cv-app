@@ -57,7 +57,15 @@ export function cvVocabulary(profile, locale) {
   }
   for (const e of profile.education || []) { push(e.degree && e.degree[locale]); push(e.field && e.field[locale]); }
   for (const c of profile.courses || []) push(c.name && c.name[locale]);
-  return new Set(norm(parts.join(' ')).split(' ').filter(Boolean));
+  // Both the word as written and the same word with its Arabic prefix folded, so a posting's «المبيعات» and the CV's
+  // «بالمبيعات» are one term instead of two strangers.
+  const out = new Set();
+  for (const raw of norm(parts.join(' ')).split(' ').filter(Boolean)) {
+    out.add(raw);
+    const bare = stripClitic(raw.replace(/^[.]+|[.]+$/g, ''));
+    if (bare) out.add(bare);
+  }
+  return out;
 }
 
 // The posting words this CV can back up, and the ones it cannot. Both are useful: the first is the letter's spine, the
@@ -72,7 +80,10 @@ export function matchPosting(profile, locale, posting) {
     if (headline.has(k.word)) continue;
     // A token that lost letters to the prefix strip, or is too short to carry meaning, is not a term: it is left out
     // rather than printed, because a list of what the posting asks for cannot contain a fragment.
-    const isTerm = k.word.length >= 4 && !STOP.has(k.word) && /[\u0621-\u064A]{4,}|[A-Za-z]{3,}/.test(k.word);
+    // A short Latin token the CV itself carries is a tool, not a fragment: SQL and .NET were dropped by a four-letter
+    // floor, so the letter could not name the two things the posting asked for.
+    const shortTool = /^[a-z0-9+#]{2,3}$/i.test(k.word) && vocab.has(k.word);
+    const isTerm = (k.word.length >= 4 || shortTool) && !STOP.has(k.word) && /[\u0621-\u064A]{4,}|[A-Za-z]{3,}/.test(k.word);
     if (!isTerm) continue;
     if (vocab.has(k.word)) { if (matched.length < 12) matched.push(k.word); }
     else if (missing.length < 12) missing.push(k.word);

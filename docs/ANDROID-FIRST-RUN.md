@@ -56,3 +56,27 @@ starts:
 Anything that fails in 3, 4 or 5 is an engine or packaging problem and comes back to this lane. Anything that fails in
 6 is layout and also comes back here. Anything that fails in 1 or 2 is the build, and goes back to the toolchain lane
 with the log.
+
+## What runs without a phone
+
+The shared logic has a real test suite, and it runs on a machine with no Android SDK and no device:
+
+```bash
+cd android
+./gradlew :core:test          # Gradle 8.5 wrapper is committed; needs a JDK 11, nothing else
+```
+
+Measured on 14 December 2026, on one CPU and no emulator: **44 test classes, 193 tests, 0 failures, 0 errors,
+0 skipped**. `:app` is only included when `ANDROID_HOME` (or `local.properties`) points at an SDK, so the test run
+never needs one.
+
+Five suites are held back unless a property points at the binary or the tree they read, and the build prints their
+names instead of hiding them:
+
+- `cv.core.PdfWrapperTest`, `cv.core.MarksProjectionTest`, `cv.core.ArDatesHostTest` — need `-PcvrenderBin=<the renderer>`.
+- `cv.core.ImporterTest`, `cv.core.ImportPipelineTest` — need `-PimporterDir=<the importer fixture tree>`, which is not
+  in this repository. Pointing it at the importer's source directory makes all five cases throw `NullPointerException`;
+  that is a missing fixture, not a passing run.
+
+What this does not prove: nothing about the APK, the screens, Compose, Firebase, or `pdfbox-android` on a phone. Those
+still need a device or an emulator, and this machine has neither.

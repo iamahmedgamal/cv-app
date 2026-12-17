@@ -31,3 +31,26 @@ if (!webBytes || !engineBytes.equals(webBytes)) {
   fs.writeFileSync(webTpl, engineBytes);
   console.log('template.typ copied from engine-pdf/web');
 }
+
+// The engine loads the five contract fonts from the site root (src/engine.js). They are committed in
+// contracts/fonts-pdf with their licence texts, and .gitignore drops *.ttf, so the build copies them into
+// public/fonts: without this a deploy ships a page whose text has no glyphs and a blank PDF.
+const fontDir = path.join(outDir, 'fonts');
+fs.mkdirSync(fontDir, { recursive: true });
+const fontSrcDir = path.join(root, '../contracts/fonts-pdf');
+const CONTRACT_FONTS = [
+  'NotoNaskhArabic-Regular.ttf',
+  'NotoNaskhArabic-Bold.ttf',
+  'NotoSans-Regular.ttf',
+  'NotoSans-Bold.ttf',
+  'NotoEmoji-Regular.ttf',
+];
+for (const name of CONTRACT_FONTS) {
+  const from = path.join(fontSrcDir, name);
+  if (!fs.existsSync(from)) {
+    console.error(`contract font missing: ${from}`);
+    process.exit(1);
+  }
+  fs.copyFileSync(from, path.join(fontDir, name));
+}
+console.log(`fonts: ${CONTRACT_FONTS.length} contract fonts copied to public/fonts`);

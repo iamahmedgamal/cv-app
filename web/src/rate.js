@@ -9,6 +9,9 @@
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 const text = (v, locale) => (v && typeof v === 'object' ? (v[locale] || v.und || v.en || v.ar || '') : (v || '')).trim();
+// What the printed page carries: the version's own language, or a value that has no language. Falling back to the other
+// language rated an Arabic CV as named when its name was only written in English, and the page went out without one.
+const printed = (v, locale) => (v && typeof v === 'object' ? (v[locale] || v.und || '') : (v || '')).trim();
 const words = (s) => s.split(/\s+/).filter(Boolean).length;
 const hasNumber = (s) => /\d/.test(s);
 
@@ -44,8 +47,8 @@ export function rateCv({ doc, cv, pageCount = 1 }) {
   if (!text(personal.email) && !text(personal.phone)) add('contact_none', 'high', 30);
   else if (!text(personal.email)) add('contact_no_email', 'high', 12);
   else if (!text(personal.phone)) add('contact_no_phone', 'medium', 6);
-  if (!text(personal.fullName, locale)) add('no_name', 'high', 20);
-  if (!text(personal.headline, locale)) add('no_headline', 'medium', 6);
+  if (!printed(personal.fullName, locale)) add('no_name', 'high', 20);
+  if (!printed(personal.headline, locale)) add('no_headline', 'medium', 6);
   if (!text(personal.city, locale) && !text(personal.country, locale)) add('no_location', 'low', 3);
 
   // ---- summary

@@ -13,7 +13,10 @@ const limited = JSON.parse(fs.readFileSync(new URL('../../contracts/corpus/engin
 let limitedFields = 0;
 import { pdfLines as extractLines } from '../src/import/pdftext.js';
 
-const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+const pdfjs = await import('pdfjs-dist/build/pdf.mjs');
+// Measure the worker the browser actually runs, not a copy of it: the fix for the lost letters lives in that file.
+const WORKER = process.env.PDFJS_WORKER || new URL('../vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).pathname;
+pdfjs.GlobalWorkerOptions.workerSrc = WORKER;
 
 const dir = process.argv[2] || '/tmp/out';
 const cases = process.argv[3] || path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../contracts/corpus/cases');
@@ -74,7 +77,11 @@ for (const f of fs.readdirSync(dir).filter(x => x.endsWith('.pdf')).sort()) {
   if (r.skipped.length) console.log('  skipped', r.skipped.slice(0, 3).map(s => JSON.stringify(s.line).slice(0, 70)).join(' | '));
 }
 
-function norm(v) { return String(v ?? '').replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+// A numeral's shape is a rendering choice, not a field value: the engine draws ٢٥ where the source says 25 and 5
+// where the source says ٥, and the importer returns what the page shows. Fold both sides to ASCII digits before
+// comparing, so a localized digit is not counted as a lost field.
+function foldDigits(v) { return String(v ?? '').replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x0660)).replace(/[\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) - 0x06F0)); }
+function norm(v) { return foldDigits(v).replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim().toLowerCase(); }
 if (!matched) {
   console.error(`no case file matched the PDFs in ${dir}; the cases directory is ${cases}. A 0/0 score is a wrong path, not a failed import.`);
   process.exit(1);

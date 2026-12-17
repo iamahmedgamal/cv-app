@@ -1,5 +1,5 @@
 // GENERATED FILE - do not edit. Source: contracts/reference/resolve.mjs
-// source sha256 5558240b025513e338117d59970613fc46cab7248ff6626bae3b5b92c3f6a79b
+// source sha256 64190a07cc626b0a756dcca66631a702220915d21ccad8306f429800dfd8581d
 // Regenerate: node scripts/make-web-resolver.mjs
 // Reference resolver. This file defines the SEMANTICS of the contract. Kotlin (lane B) and TypeScript (lane C)
 // implementations must produce identical resolved JSON for every corpus case. Do not "improve" it without a version bump.
@@ -95,7 +95,11 @@ export function resolve(doc, cvId, opts = {}) {
   let cat = catalog(L);
   if (!cat) { warnings.push({ code: 'missing_catalog', path: 'i18n.' + L }); cat = catalog('en'); }
   const T = k => (cat[k] ?? catalog('en')[k] ?? k);
-  const style = { margins: 'normal', dateFormat: 'MMM YYYY', digits: (loc && loc.digits) || 'latin', photoShape: 'round', fontSizeScale: 1, accent: (TPL[cv.templateId] && TPL[cv.templateId].colour) || '#141414', ...(cv.style || {}) };
+  // The look's accent comes from the template registry, never from the engine: the registry carries one colour per
+  // look (colour for the first, colourB for the second), and the chosen variant picks which one the page starts on.
+  const reg = TPL[cv.templateId] || {};
+  const variant = (cv.style && cv.style.variant) || 'b';
+  const style = { margins: 'normal', dateFormat: 'MMM YYYY', digits: (loc && loc.digits) || 'latin', photoShape: 'round', fontSizeScale: 1, variant, accent: ((variant === 'b' ? (reg.colourB || reg.colour) : reg.colour)) || '#141414', ...(cv.style || {}) };
   const digits = style.digits;
   const preset = PRESETS[cv.preset || 'custom'] || {};
   const fields = cv.fields || {};
