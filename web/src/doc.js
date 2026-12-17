@@ -74,6 +74,10 @@ export function setSyncOwner(uid) {
 // A stored document can predate a field, or come from somewhere that never had one (a corpus case, an import). Every
 // CV gets the objects the editor and the resolver read, so a missing style block is a default, not a crash.
 export function normalizeDoc(doc) {
+  // A merge result carries the losing copies of every conflict it resolved (both profiles, both versions of a CV) so
+  // the person can flip one. Spreading that result into the document stored those copies on the device and into every
+  // JSON backup, where nothing ever cleared them: a second copy of the CV, kept for good, that nobody asked for.
+  for (const key of ['conflict', 'cvConflicts', 'sectionConflicts', 'deleted']) delete doc[key];
   if (!Array.isArray(doc.applications)) doc.applications = [];
   for (const cv of doc.cvs) {
     cv.style = cv.style || {};

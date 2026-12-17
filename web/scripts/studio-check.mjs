@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { SIX_TEMPLATES, migrateTemplateId, atsCheck, keywordMatch, duplicateCv, languageTwin, deleteCv, importStartsTicked, arrangeImportedSection, mergeImportedSection, jsonBackup, parseBackup, docxBytes, crc32 } from '../src/studio.js';
 import { mergeOnSignIn, pdfFileName, planSave, readAccount, signInPlan } from '../src/shape.js';
+import { normalizeDoc } from '../src/doc.js';
 import { parseCv } from '../src/import/parse.js';
 
 let n = 0;
@@ -261,4 +262,14 @@ ok('a version deleted while signed out stays deleted after signing in', () => {
   const edited = { cvs: [{ id: 'cv1', name: 'Edited elsewhere', updatedAtMillis: 2000 }, { id: 'cv2', name: 'Kept', updatedAtMillis: 5 }] };
   const merged2 = mergeOnSignIn(local, edited);
   assert.equal(merged2.cvs.some(c => c.id === 'cv1'), true, 'newer work in the account was thrown away');
+});
+
+ok('a merge result does not leave the losing copies in the document', () => {
+  const local = { cvs: [{ id: 'cv1', name: 'Mine', updatedAtMillis: 9 }], profile: { personal: { fullName: { en: 'Mine' } } }, profileUpdatedAtMillis: 9 };
+  const remote = { cvs: [{ id: 'cv1', name: 'Account', updatedAtMillis: 1 }], profile: { personal: { fullName: { en: 'Account' } } }, profileUpdatedAtMillis: 1 };
+  const merged = mergeOnSignIn(local, remote);
+  assert.ok(merged.cvConflicts.length || merged.conflict, 'the merge did not report a conflict to check the cleanup against');
+  const doc = normalizeDoc({ schemaVersion: 1, activeCvId: 'cv1', ...merged, cvs: merged.cvs });
+  assert.equal('cvConflicts' in doc, false, 'the losing version copies were stored in the document');
+  assert.equal('conflict' in doc, false, 'the losing profile copy was stored in the document');
 });

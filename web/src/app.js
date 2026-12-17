@@ -249,7 +249,17 @@ function adoptRemote(remote, { keepLocalApps = true } = {}) {
   // The tracker and the cover letter belong to whoever wrote them: adopting another account's copy must not carry the
   // previous person's job list along with it.
   const apps = keepLocalApps ? (doc.applications || []) : [];
-  const normalized = normalizeDoc({ schemaVersion: 1, applications: apps, activeCvId: cvId, ...remote, cvs: remote.cvs || [] });
+  // Only the document's own fields: the merge result also carries the losing copies of the conflicts it resolved, and
+  // those are for the banner to show, not for the document to store.
+  const normalized = normalizeDoc({
+    schemaVersion: 1,
+    applications: apps,
+    activeCvId: cvId,
+    profile: remote.profile || doc.profile,
+    profileUpdatedAtMillis: remote.profileUpdatedAtMillis ?? doc.profileUpdatedAtMillis ?? 0,
+    deletedCvIds: remote.deletedCvIds || doc.deletedCvIds || [],
+    cvs: remote.cvs || [],
+  });
   for (const k of Object.keys(doc)) delete doc[k];
   Object.assign(doc, normalized);
   if (!doc.cvs.some(c => c.id === cvId)) cvId = doc.cvs[0].id;
@@ -1138,6 +1148,21 @@ function openImport() {
 // empty, or the new CV inherits a stranger's summary and jobs: a real PDF imported into an open CV came out carrying the
 // previous CV's employer and link, and a DOCX imported after it carried the previous CV's name. The CV that was open is
 // kept in the document as a second CV rather than thrown away.
+// "My CV" twice is a choice nobody can make. The imported version takes the name the file gave, or the day it arrived,
+// and a number when that name is already on the list.
+function uniqueVersionName(name, existing) {
+  const base = String(name || '').trim() || (uiLang === 'ar'
+    ? `مستورد ${new Date().toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' })}`
+    : `Imported ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`);
+  const taken = new Set((existing || []).map(c => String(c.name || '').trim()));
+  if (!taken.has(base)) return base;
+  for (let i = 2; i < 100; i++) {
+    const candidate = `${base} (${i})`;
+    if (!taken.has(candidate)) return candidate;
+  }
+  return base;
+}
+
 function applyImport(parsed, chosen) {
   const loc = parsed.locale;
   // The version open before the import keeps the profile it was written from: the import is about to replace the
@@ -1151,6 +1176,9 @@ function applyImport(parsed, chosen) {
   const nextCv = fresh.cvs[0];
   nextCv.id = cvId;
   nextCv.locale = loc;
+  // Two versions with the same name are two buttons the person cannot tell apart, and the wrong one gets edited. The
+  // imported CV is named after the person the file named, or the day it arrived, and never twice the same.
+  nextCv.name = uniqueVersionName(parsed.profile.personal.fullName[loc] || parsed.profile.personal.fullName.en || '', doc.cvs);
   doc.profile = fresh.profile;
   if (previous) doc.applications = [];
   doc.cvs = previous ? [nextCv, previous] : [nextCv];
@@ -1231,9 +1259,11 @@ function shell() {
     h('div', { id: 'sync-conflict', class: 'conflict-banner', hidden: true, role: 'status', 'aria-live': 'polite' }),
     h('div', { id: 'sync-choice', class: 'conflict-banner', hidden: true }),
     h('main', { class: 'layout' },
-      h('div', { class: 'tabs' },
-        h('button', { class: 'tab active', 'data-panel': 'editor', onclick: (e) => showPanel(e, 'editor') }, t('edit')),
-        h('button', { class: 'tab', 'data-panel': 'preview', onclick: (e) => showPanel(e, 'preview') }, t('preview'))),
+      // Two tabs, one stop in the tab order: arrows move between them, as a tablist does everywhere else. Two separate
+      // stops made the keyboard walk through a tab that does nothing before reaching the panel it names.
+      h('div', { class: 'tabs', role: 'tablist' },
+        h('button', { class: 'tab active', 'data-panel': 'editor', role: 'tab', 'aria-selected': 'true', tabindex: '0', onclick: (e) => showPanel(e, 'editor'), onkeydown: (e) => tabKeys(e) }, t('edit')),
+        h('button', { class: 'tab', 'data-panel': 'preview', role: 'tab', 'aria-selected': 'false', tabindex: '-1', onclick: (e) => showPanel(e, 'preview'), onkeydown: (e) => tabKeys(e) }, t('preview'))),
       h('section', { id: 'editor', class: 'panel editor-panel' }),
       h('aside', { class: 'panel preview-panel' },
         h('div', { class: 'preview-head' }, h('span', { id: 'status' }, t('rendering'))),
@@ -1276,7 +1306,35 @@ function showView(name) {
 function showPanel(e, name) {
   const root = document.querySelector('.layout');
   root.dataset.panel = name;
-  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.panel === name));
+  const tabs = [...document.querySelectorAll('.tab')];
+  for (const b of tabs) {
+    const on = b.dataset.panel === name;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+    // Only the selected tab is in the tab order; the others are reached with the arrow keys.
+    b.setAttribute('tabindex', on ? '0' : '-1');
+  }
+  if (e && e.type === 'keydown') {
+    const active = tabs.find(b => b.dataset.panel === name);
+    if (active) active.focus();
+  }
+}
+
+// Left/Right (and Home/End) walk the tablist, whichever way the page reads.
+function tabKeys(e) {
+  const tabs = [...document.querySelectorAll('.tab')];
+  const i = tabs.indexOf(e.currentTarget);
+  if (i < 0) return;
+  const rtl = document.documentElement.dir === 'rtl' || (document.body && document.body.dir === 'rtl');
+  const step = rtl ? -1 : 1;
+  let next = -1;
+  if (e.key === 'ArrowRight') next = (i + step + tabs.length) % tabs.length;
+  else if (e.key === 'ArrowLeft') next = (i - step + tabs.length) % tabs.length;
+  else if (e.key === 'Home') next = 0;
+  else if (e.key === 'End') next = tabs.length - 1;
+  if (next < 0) return;
+  e.preventDefault();
+  showPanel(e, tabs[next].dataset.panel);
 }
 
 watchSaveState((st) => { localSave = st; paintSync(); });
