@@ -558,9 +558,13 @@ function atsCard() {
   const area = h('textarea', { class: 'field-input cover-posting', placeholder: T.job, dir: 'auto' });
   area.value = jobPosting;
   area.addEventListener('change', () => { jobPosting = area.value; rerender(); });
+  const sound = checks.filter(c => c.level === 'ok').length;
+  const unsound = checks.filter(c => c.level !== 'ok');
   return h('section', { class: 'card ats-card', id: 'ats-card' },
     h('h2', {}, T.title),
-    h('ul', { class: 'ats-list' }, checks.map(c =>
+    // The count first, then only what is not sound: eleven rows of ticks said nothing the number does not.
+    h('p', { class: 'ats-summary' }, ar ? `سليم ${sound} من ${checks.length}` : `Sound ${sound} of ${checks.length}`),
+    h('ul', { class: 'ats-list' }, (unsound.length ? unsound : checks).map(c =>
       h('li', { class: `ats-item ${c.level}` },
         h('span', { class: 'ats-mark' }, c.level === 'ok' ? '✓' : c.level === 'warn' ? '!' : c.level === 'bad' ? '✕' : '?'),
         h('span', {}, T[c.id] || c.id),
@@ -685,8 +689,6 @@ function editor() {
 
   return [
     versionsCard(),
-    ratingCard(),
-    atsCard(),
     h('section', { class: 'card personal-card' },
       h('h2', {}, t('personal')),
       ltRow(t('name'), personal, 'fullName'),
@@ -799,6 +801,10 @@ function editor() {
           return r;
         })())),
     accountCard(),
+    // The rating and the ATS check are reports about the writing, not the first thing to meet: they sit at the
+    // end of the editor, after the fields they describe.
+    ratingCard(),
+    atsCard(),
   ];
 }
 
@@ -1294,17 +1300,33 @@ function shell() {
       h('div', { class: 'brand-line' },
         h('div', { class: 'brand' }, h('span', { class: 'mark' }, APP_NAME), h('span', { class: 'tag' }, `v${APP_VERSION}`)),
         h('span', { id: 'sync', class: 'sync' }, '')),
+      // The toolbar carries the main path only: import, then the two free downloads, named free on the buttons
+      // themselves. Account, language, the other views and the backup sit behind one More menu, and the destructive
+      // reset is last and quiet inside it. Ten buttons in a row read as a control panel, not as a CV builder.
       h('div', { class: 'actions' },
-        h('button', { id: 'account', class: 'ghost', onclick: accountClick }, uiLang === 'ar' ? 'دخول بـGoogle' : 'Sign in'),
-        h('button', { class: 'ghost', onclick: () => { uiLang = uiLang === 'ar' ? 'en' : 'ar'; localStorage.setItem('cv-studio.ui', uiLang); rerender(); paintSync(); } }, uiLang === 'ar' ? 'English' : 'العربية'),
-        h('button', { id: 'nav-apps', class: 'ghost', onclick: () => showView(view === 'apps' ? 'editor' : 'apps') }, t('navApps')),
-        h('button', { id: 'nav-cover', class: 'ghost', onclick: () => showView(view === 'cover' ? 'editor' : 'cover') }, t('navCover')),
         h('button', { id: 'import', class: 'ghost', onclick: openImport }, t('importCv')),
-        h('button', { id: 'download', class: 'primary', disabled: true, onclick: download }, t('download')),
-        h('button', { id: 'download-docx', class: 'ghost', onclick: downloadDocx }, 'Word'),
-        h('button', { id: 'download-json', class: 'ghost', onclick: downloadJson }, 'JSON'),
-        h('button', { id: 'restore-json', class: 'ghost', onclick: openBackup }, uiLang === 'ar' ? 'استرجاع' : 'Restore'),
-        h('button', { class: 'ghost', onclick: resetClick }, t('reset')))),
+        h('button', { id: 'download', class: 'primary download-free', disabled: true, onclick: download },
+          uiLang === 'ar' ? 'حمّل PDF مجانًا' : 'Download PDF free'),
+        h('button', { id: 'download-docx', class: 'ghost download-free', disabled: true, onclick: downloadDocx },
+          uiLang === 'ar' ? 'حمّل Word مجانًا' : 'Download Word free'),
+        h('details', { class: 'more-actions' },
+          h('summary', {}, uiLang === 'ar' ? 'المزيد' : 'More'),
+          h('div', { class: 'more-menu' },
+            h('button', { id: 'account', class: 'ghost', onclick: accountClick }, uiLang === 'ar' ? 'تسجيل الدخول باستخدام Google' : 'Sign in with Google'),
+            // The whole shell is rebuilt, not just the editor: rerendering the editor alone left the top bar, the tabs
+            // and the download buttons in the previous language.
+            h('button', { class: 'ghost', onclick: () => {
+              uiLang = uiLang === 'ar' ? 'en' : 'ar';
+              try { localStorage.setItem('cv-studio.ui', uiLang); } catch { /* the choice lasts this visit */ }
+              shell(); showView(view); paintSync(); schedulePreview();
+            } }, uiLang === 'ar' ? 'English' : 'العربية'),
+            h('button', { id: 'nav-apps', class: 'ghost', onclick: () => showView(view === 'apps' ? 'editor' : 'apps') }, t('navApps')),
+            h('button', { id: 'nav-cover', class: 'ghost', onclick: () => showView(view === 'cover' ? 'editor' : 'cover') }, t('navCover')),
+            h('span', { class: 'more-sep', 'aria-hidden': 'true' }),
+            h('button', { id: 'download-json', class: 'ghost', onclick: downloadJson }, uiLang === 'ar' ? 'نسخة JSON احتياطية' : 'JSON backup'),
+            h('button', { id: 'restore-json', class: 'ghost', onclick: openBackup }, uiLang === 'ar' ? 'استرجاع نسخة احتياطية' : 'Restore a backup'),
+            h('span', { class: 'more-sep', 'aria-hidden': 'true' }),
+            h('button', { class: 'ghost danger danger-quiet', onclick: resetClick }, t('reset')))))),
     h('div', { id: 'sync-conflict', class: 'conflict-banner', hidden: true, role: 'status', 'aria-live': 'polite' }),
     h('div', { id: 'sync-choice', class: 'conflict-banner', hidden: true }),
     h('main', { class: 'layout' },
@@ -1331,6 +1353,15 @@ function shell() {
     // hide them.
     h('main', { id: 'tracker', class: 'tracker-view', hidden: true }),
     h('main', { id: 'cover', class: 'tracker-view', hidden: true }));
+  // The More menu is a disclosure, not a trap: choosing an action, pressing Escape or clicking elsewhere closes it
+  // instead of leaving it over the editor.
+  const more = app.querySelector('.more-actions');
+  if (more) {
+    more.querySelectorAll('.more-menu button').forEach(b => b.addEventListener('click', () => more.removeAttribute('open')));
+    more.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { more.removeAttribute('open'); const sum = more.querySelector('summary'); if (sum) sum.focus(); }
+    });
+  }
   rerender();
 }
 

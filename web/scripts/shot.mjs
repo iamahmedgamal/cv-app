@@ -1,0 +1,12 @@
+import puppeteer from 'puppeteer-core';
+const [url, out, lang = 'en', width = '1440', height = '1000'] = process.argv.slice(2);
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+const p = await b.newPage();
+await p.setViewport({ width: Number(width), height: Number(height), deviceScaleFactor: 2, isMobile: Number(width) < 600, hasTouch: Number(width) < 600 });
+await p.evaluateOnNewDocument((l) => { try { localStorage.clear(); localStorage.setItem('cv-studio.ui', l); } catch {} }, lang);
+await p.goto(url, { waitUntil: 'domcontentloaded' });
+await p.waitForSelector('#pages canvas', { timeout: 60000 });
+await new Promise(r => setTimeout(r, 900));
+await p.screenshot({ path: out });
+await b.close();
+console.log('shot', out);
