@@ -349,6 +349,7 @@ export function parseCv(rawLines, opts = {}) {
   sections.forEach((s, i) => { s.end = i + 1 < sections.length ? sections[i + 1].start : lines.length; s.body = lines.slice(s.start + 1, s.end); });
 
   const skipped = [];
+  const orgOnlyTitles = [];
   // A page footer is not content. Left in, "أحمد جمال صفحة 4 من 4" becomes a second course and a page number becomes
   // a job. The pattern is the one a printed page carries, in either language.
   const isFooter = (t) => /صفحة\s*\d+\s*من\s*\d+|page\s+\d+\s+(of|\/)\s*\d+/i.test(t);
@@ -365,6 +366,7 @@ export function parseCv(rawLines, opts = {}) {
         (s.kind === 'experience' ? profile.experience : profile.education).push(...parsed.items);
         add(s.kind, s.kind, parsed.items.length, `${parsed.items.length} ${s.kind === 'experience' ? 'entries' : 'entries'}`, parsed.confidence);
       }
+      if (parsed.orgOnly && parsed.orgOnly.length) orgOnlyTitles.push(...parsed.orgOnly);
       if (parsed.leftovers.length) skipped.push({ line: parsed.leftovers[0], count: parsed.leftovers.length });
     } else if (s.kind === 'skills') {
       const items = splitSkills(body.map(b => b.text));
@@ -422,6 +424,20 @@ export function parseCv(rawLines, opts = {}) {
     }
     seenSection.set(f.path, f);
     f.value = profile[f.path].length;
+  }
+  // A real CV sometimes prints an organisation where a job title belongs, with the dates beside it and no role
+  // written at all ("Children's Hospitals    May 2020 - July 2020"). The import keeps what the file says; the sheet
+  // says out loud that the line it read is an organisation, so the person can type the role instead of finding a
+  // company name sitting where their job title should be.
+  const expField = fields.find(f => f.path === 'experience');
+  if (expField && orgOnlyTitles.length) {
+    const names = orgOnlyTitles;
+    // The row keeps its confidence, so it still arrives ticked: the entries are right, one of them is missing its
+    // role. The sheet marks it for review instead of quietly dropping the section.
+    expField.note = {
+      ar: `بند بلا مسمى وظيفي: «${names.join('»، «')}» — الموجود في الملف اسم مؤسسة. اكتب المسمى الوظيفي بعد الإضافة أو اتركه كما هو.`,
+      en: `No job title in the file for "${names.join('", "')}" — that is the organisation name. Add the role after importing, or leave it as it is.`,
+    };
   }
 
   // Any header line that belonged to no section and was not the name or a contact detail is reported, not guessed at.
@@ -702,9 +718,18 @@ function loneDate(t) {
 }
 
 function parseExperience(body, locale) {
-  const items = []; const leftovers = []; let conf = 0.8;
+  const items = []; const leftovers = []; const orgOnly = []; let conf = 0.8;
   let cur = null;
-  const push = () => { if (cur && (cur.title[locale] || cur.bullets.length)) items.push(cur); cur = null; };
+  let titleFromDate = false;
+  const push = () => {
+    if (cur && (cur.title[locale] || cur.bullets.length)) {
+      items.push(cur);
+      // The title was printed on the date line and no employer followed it: the line the file gives is the
+      // organisation ("Children's Hospitals    May 2020 - July 2020"), not the role.
+      if (titleFromDate && !cur.company.und && cur.title[locale]) orgOnly.push(cur.title[locale]);
+    }
+    cur = null; titleFromDate = false;
+  };
   const addBullet = (raw, continuation = false) => {
     if (!cur) { cur = blankExperience(locale); conf = Math.min(conf, 0.6); }
     const text = clean(raw);
@@ -790,7 +815,7 @@ function parseExperience(body, locale) {
         push();
         cur = blankExperience(locale);
         cur.start = range.start; cur.end = range.end;
-        if (titlePart && titlePart !== t) cur.title[locale] = titlePart;
+        if (titlePart && titlePart !== t) { cur.title[locale] = titlePart; titleFromDate = true; }
       }
       void withoutDates;
       lastWasBullet = false;
@@ -812,7 +837,7 @@ function parseExperience(body, locale) {
   }
   push();
   for (const it of items) if (!it.title[locale] || !it.start) conf = Math.min(conf, 0.6);
-  return { items, leftovers, confidence: conf };
+  return { items, leftovers, orgOnly, confidence: conf };
 }
 
 function blankExperience(locale) {

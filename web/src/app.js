@@ -1045,7 +1045,9 @@ function openImport() {
           boxes.push(box);
           box.addEventListener('change', () => { if (box.checked) chosen.add(f); else chosen.delete(f); applyBtn.disabled = !chosen.size; });
           if (startsTicked(f)) chosen.add(f);
-          const low = f.confidence < 0.7;
+          // A note is the sheet saying "look at this row": it earns the review badge without un-ticking the row, so
+          // an import that is right except for one missing word is not thrown away by the next press of apply.
+          const low = f.confidence < 0.7 || Boolean(f.note);
           return h('label', { class: `rev-row${low ? ' low' : ''}` },
             box,
             h('span', { class: 'rev-body' },
@@ -1053,6 +1055,7 @@ function openImport() {
               // dir=auto, not the CV's language: a phone number and an email read left to right even inside an
               // Arabic sheet, and forcing the sheet's direction on them displays "+20 100 123 4567" backwards.
               h('span', { class: 'rev-value', dir: 'auto' }, importValue(f, parsed)),
+              f.note ? h('span', { class: 'rev-note', dir: 'auto' }, typeof f.note === 'string' ? f.note : (f.note[uiLang] || f.note.en)) : null,
               // Section rows carry a synthetic "N entries" source, not a line from the file; only real
               // source lines are shown as provenance.
               f.source && !SECTION_PATHS.includes(f.path) && f.source !== importValue(f, parsed) ? h('span', { class: 'rev-source', dir: 'auto' }, `${t('importSource')}: ${f.source.length > 90 ? `${f.source.slice(0, 88)}…` : f.source}`) : null));
