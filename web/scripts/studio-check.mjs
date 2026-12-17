@@ -273,3 +273,15 @@ ok('a merge result does not leave the losing copies in the document', () => {
   assert.equal('cvConflicts' in doc, false, 'the losing version copies were stored in the document');
   assert.equal('conflict' in doc, false, 'the losing profile copy was stored in the document');
 });
+
+ok('a job that runs to today sorts first, in either language', () => {
+  const items = [
+    { title: { en: 'Old' }, end: '2020-07' },
+    { title: { en: 'Current' }, end: 'present' },
+    { title: { en: 'Mid' }, end: '2021-08' },
+    { title: { en: 'Now' }, end: 'now' },
+    { title: { en: 'Arabic current' }, end: 'حتى الآن' },
+  ];
+  const order = arrangeImportedSection('experience', items).map(x => x.title.en);
+  assert.deepEqual(order, ['Current', 'Now', 'Arabic current', 'Mid', 'Old']);
+});

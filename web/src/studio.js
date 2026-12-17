@@ -214,9 +214,13 @@ export const importStartsTicked = (field) => (field.confidence ?? 1) >= 0.7;
 export function arrangeImportedSection(kind, items) {
   const list = [...(items || [])];
   if (kind === 'experience' || kind === 'education') {
+    // A role that runs to today has no end date to sort by, and "present" is not a date: read as one it produced an
+    // empty key, and the newest job on the CV was sorted to the bottom of the list under four older ones. The screen
+    // promises newest first, so an open-ended role is the largest key there is, in either language.
+    const OPEN = /^(?:present|now|current|date|till now|until now|الآن|الان|حاليًا|حاليا|حتى الآن|حتي الان|حتي الآن|تاريخ الحاضر)$/i;
     const key = (e) => {
       const end = String(e.end || '').trim();
-      if (!end) return '9999-99'; // current role / still studying
+      if (!end || OPEN.test(end)) return '9999-99'; // current role / still studying
       const m = end.match(/(\d{4})(?:-(\d{1,2}))?/);
       return m ? `${m[1]}-${(m[2] || '12').padStart(2, '0')}` : '';
     };
