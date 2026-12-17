@@ -167,16 +167,23 @@ export function parseRange(line) {
 
 // A single-line entry prints its title and its dates on one line, and the tab between them can arrive as a space, so the
 // title keeps the month and year unless they are taken out of it: "Marketing Specialist Feb 2021" is not a job title.
+// A title taken off a date line keeps the month it was printed against: "مدير حساب 2 يناير 2011" leaves "يناير" behind
+// once the year is gone, and "Marketing Specialist Feb 2021" leaves "Feb".
+const MONTH_TAIL = /\s+(?:يناير|فبراير|مارس|أبريل|ابريل|إبريل|مايو|يونيو|يوليو|أغسطس|اغسطس|سبتمبر|أكتوبر|اكتوبر|نوفمبر|ديسمبر|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?$/i;
 const stripTrailingDate = (s) => clean(String(s || '')
   .replace(/[\s,|·–—-]*(?:\d{1,2}[./-]\d{4}|(?:[A-Za-z]{3,9}\.?\s*)?\d{4})\s*$/, '')
   .replace(/[\s,|·–—-]+$/, ''));
 
 const bulletRe = /^\s*(?:[•·▪◦‣∙*+\-–—]|\u2022)\s*/;
 const numberedRe = /^\s*\d{1,2}[.)]\s+/;
+// The page footer prints between entries and arrives as a line of the text: "صفحة 1 من 4", "Page 1 of 4". Read as a
+// header it opened a job whose title was the footer, so it is dropped wherever it lands.
+const PAGE_NO = /(?:^|\s)(?:page|صفحة)\s*\d+\s*(?:of|من|\/)\s*\d+(?:\s|$)|^\s*\d+\s*\/\s*\d+\s*$/i;
 
 const stripHeading = (s) => clean(s)
   .toLowerCase()
   .replace(/[’'`]/g, '')
+  .replace(/\s*&\s*/g, ' and ')
   .replace(/[:：.،,؛;\-–—_*#|]+$/g, '')
   .replace(/^[•·▪◦‣∙*+\-–—\s]+/, '')
   .replace(/\s+/g, ' ')
@@ -190,6 +197,15 @@ function headingKind(text) {
   // the section: compare the words as a set before giving up on the line.
   const key = k.split(' ').sort().join(' ');
   for (const [kind, names] of HEADINGS) for (const n of names) if (n.split(' ').sort().join(' ') === key) return kind;
+  // A CV that joins two sections on one line ("SKILLS & CERTIFICATIONS", "EDUCATION, TRAINING") names both of them.
+  // When every part is a heading we already know, the line belongs to the first one; unrecognised, the whole section
+  // used to be swallowed by the section above it.
+  for (const sep of [' and ', ',', '/', ' · ']) {
+    const parts = k.split(sep).map(p => p.trim()).filter(Boolean);
+    if (parts.length < 2) continue;
+    const kinds = parts.map(p => HEADINGS.find(([, names]) => names.includes(p)));
+    if (kinds.every(Boolean)) return kinds[0][0];
+  }
   return null;
 }
 
@@ -386,6 +402,26 @@ export function parseCv(rawLines, opts = {}) {
         }
       }
     }
+  }
+
+  // One row per section, not one row per heading. A real CV prints EXPERIENCE, LEADERSHIP ACTIVITIES and VOLUNTEER
+  // EXPERIENCE as three headings over one list of jobs; each heading added its own row showing the whole list, so
+  // ticking all three added every job three times.
+  const SECTION_PATHS = ['experience', 'education', 'skills', 'languages', 'courses'];
+  const seenSection = new Map();
+  for (let i = 0; i < fields.length; i++) {
+    const f = fields[i];
+    if (!SECTION_PATHS.includes(f.path)) continue;
+    if (seenSection.has(f.path)) {
+      const first = seenSection.get(f.path);
+      first.confidence = Math.min(first.confidence, f.confidence);
+      first.value = profile[f.path].length;
+      fields.splice(i, 1);
+      i--;
+      continue;
+    }
+    seenSection.set(f.path, f);
+    f.value = profile[f.path].length;
   }
 
   // Any header line that belonged to no section and was not the name or a contact detail is reported, not guessed at.
@@ -633,18 +669,105 @@ function parseCourses(body, locale) {
 // An entry is: a title line, optional company/location lines, then bullets. The date range is the anchor: it is the
 // one part of an entry that has an unambiguous shape in both scripts. A block with no date range is kept as a title
 // plus its bullets rather than dropped.
+// A .docx keeps its list bullets as formatting, not as characters, so a description line arrives with no marker at
+// all. Read as a title it becomes a job the person never had: a whole sentence as the job, the next line as the
+// employer. Nothing in the file says "this is a bullet", so the text has to: prose ends in sentence punctuation, runs
+// long, opens with the past participle or gerund a duty opens with, or carries several lower-case words in the middle
+// the way a sentence does while a title and an organisation name do not.
+const CONNECTOR = new Set(['of', 'the', 'and', 'for', 'at', 'in', 'on', 'to', 'by', 'with', 'a', 'an', 'de', 'da', 'du', 'la', 'le', 'el', 'al', 'y', 'e', 'bin', 'binti']);
+function proseScore(t) {
+  const words = t.split(/\s+/).filter(Boolean);
+  const lower = words.slice(1).filter(w => {
+    const bare = w.replace(/[^\p{L}&]/gu, '');
+    return /^[a-z]/.test(bare) && !CONNECTOR.has(bare.toLowerCase());
+  });
+  let score = 0;
+  if (/[.!?;؛]\s*$/.test(t)) score += 2;
+  if (words.length >= 12) score += 2; else if (words.length >= 8) score += 1;
+  if (lower.length >= 3) score += 2; else if (lower.length === 2 && words.length >= 6) score += 1;
+  if (t.length >= 100) score += 1;
+  if (words.length >= 4 && /^[A-Z][a-z]{2,}(?:ed|ing)\b/.test(t)) score += 2;
+  return score;
+}
+const looksLikeProse = (t) => proseScore(t) >= 2;
+
+// "Expected June 2027" is a date and nothing else. It is the graduation date of the education section, which Word
+// sometimes lays out inside the experience column; read as an organisation it named the employer "Expected June 2027".
+const DATE_WORDS = /\b(?:expected|expected graduation|graduation|graduated|anticipated|since|from|class of)\b/gi;
+function loneDate(t) {
+  if (!/\d{4}/.test(t)) return '';
+  const rest = toAsciiDigits(clean(t)).replace(DATE_WORDS, ' ').replace(/[.,;|·–—-]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!/^(?:[A-Za-z]{3,9}\s+)?\d{4}$|^\d{1,2}[/.]\d{4}$|^\d{4}[/.]\d{1,2}$|^(?:[\u0600-\u06FF]+\s+)\d{4}$/.test(rest)) return '';
+  return parseMonth(rest);
+}
+
 function parseExperience(body, locale) {
   const items = []; const leftovers = []; let conf = 0.8;
   let cur = null;
   const push = () => { if (cur && (cur.title[locale] || cur.bullets.length)) items.push(cur); cur = null; };
-  for (const l of body) {
-    const t = clean(l.text);
+  const addBullet = (raw, continuation = false) => {
+    if (!cur) { cur = blankExperience(locale); conf = Math.min(conf, 0.6); }
+    const text = clean(raw);
+    if (!text) return;
+    // A sentence the extractor broke across two lines is one bullet, not two: the line above it stopped without
+    // punctuation, so this line carries on rather than opening a new duty.
+    const last = cur.bullets[cur.bullets.length - 1];
+    if (continuation && last && !/[.!?;؛:]\s*$/.test(last.text[locale])) {
+      last.text[locale] = clean(`${last.text[locale]} ${text}`);
+      return;
+    }
+    cur.bullets.push({ id: `b${cur.bullets.length}`, text: { [locale]: text } });
+  };
+  // A line opens an entry when it is a plain header line and a date follows within the next few lines. Without that
+  // look-ahead the tail of a wrapped bullet ("BI شهرية للإدارة العليا") opened a job of its own: nine jobs became
+  // twenty-three, each one a fragment of the duty above it.
+  const dateAhead = (i) => {
+    for (let j = i + 1; j < Math.min(body.length, i + 4); j++) {
+      const s = clean(body[j].text);
+      if (!s) continue;
+      // A bullet or a sentence above the date ends the header block: what follows belongs to a duty, not to this line.
+      if (bulletRe.test(s) || numberedRe.test(s) || looksLikeProse(s)) return false;
+      if (parseRange(s) || loneDate(s)) return true;
+    }
+    return false;
+  };
+  // The next line carrying both its own title and its dates ("مدير حساب 2 يناير 2011 – ديسمبر 2011") does not need a
+  // title line above it, so a fragment sitting above it is the tail of the duty before it, not a job title.
+  const nextSelfTitled = (i) => {
+    const s = clean(body[i + 1] ? body[i + 1].text : '');
+    if (!s || !parseRange(s)) return false;
+    const tp = stripTrailingDate(clean(s.split(RANGE_SEP)[0] || ''));
+    return Boolean(tp) && tp !== s && tp.split(/\s+/).length >= 2;
+  };
+  const wrappedTail = () => {
+    const last = cur && cur.bullets[cur.bullets.length - 1];
+    return Boolean(last) && !/[.!?;؛:]\s*$/.test(last.text[locale]);
+  };
+  let lastWasBullet = false;
+  for (let i = 0; i < body.length; i++) {
+    const t = clean(body[i].text);
     if (!t) continue;
+    if (PAGE_NO.test(t)) continue;
     const isBullet = bulletRe.test(t) || numberedRe.test(t);
     if (isBullet) {
-      if (!cur) { cur = blankExperience(locale); conf = Math.min(conf, 0.6); }
-      const text = clean(t.replace(bulletRe, '').replace(numberedRe, ''));
-      if (text) cur.bullets.push({ id: `b${cur.bullets.length}`, text: { [locale]: text } });
+      addBullet(clean(t.replace(bulletRe, '').replace(numberedRe, '')));
+      lastWasBullet = true;
+      continue;
+    }
+    // Prose is checked before the date range: a duty that mentions a year ("Coordinated the 2017 -2018 Recruitment
+    // Committee") is a sentence, not an entry with dates, and reading it as dates made "Coordinated" the job title.
+    if (looksLikeProse(t)) {
+      addBullet(t, true);
+      lastWasBullet = true;
+      continue;
+    }
+    const lone = loneDate(t);
+    if (lone) {
+      if (!cur) cur = blankExperience(locale);
+      // A second date on the same entry replaces the first only while the entry still has no bullets under it: the
+      // stray "Expected June 2027" above the real range must not become the employment dates.
+      if (!cur.start || !cur.bullets.length) cur.start = lone;
+      lastWasBullet = false;
       continue;
     }
     const range = parseRange(t);
@@ -652,8 +775,13 @@ function parseExperience(body, locale) {
       // The date line may also carry the title ("Key Account Manager    Jan 2022 - Jun 2024"), which is how a
       // single-column PDF prints it.
       const withoutDates = clean(t.replace(new RegExp(`\\s*(?:${escapeRe(t.match(RANGE_SEP.source) ? t.split(RANGE_SEP)[0] : '')}).*$`), ''));
-      const titlePart = stripTrailingDate(clean(t.split(RANGE_SEP)[0] || ''));
-      if (cur && !cur.start && !cur.title[locale]) {
+      const titlePart = clean(stripTrailingDate(clean(t.split(RANGE_SEP)[0] || '')).replace(MONTH_TAIL, ''));
+      // A date line above the bullets refines the entry it sits under: a stray graduation date read a line earlier is
+      // replaced by the real range, not turned into a second job.
+      if (cur && cur.title[locale] && !cur.bullets.length) {
+        cur.start = range.start; cur.end = range.end;
+        if (titlePart && titlePart !== t && !cur.title[locale]) cur.title[locale] = titlePart;
+      } else if (cur && !cur.start && !cur.title[locale]) {
         cur.start = range.start; cur.end = range.end;
         if (titlePart && titlePart !== t) cur.title[locale] = titlePart;
       } else if (cur && cur.title[locale] && !cur.start) {
@@ -665,9 +793,17 @@ function parseExperience(body, locale) {
         if (titlePart && titlePart !== t) cur.title[locale] = titlePart;
       }
       void withoutDates;
+      lastWasBullet = false;
       continue;
     }
-    // A non-bullet, non-date line: title if the entry has none yet, else company, else location.
+    // A line that is not prose, not a date and not marked as a bullet, arriving straight after a bullet, is the rest
+    // of that bullet wrapped by the page.
+    if (lastWasBullet && wrappedTail() && (!dateAhead(i) || nextSelfTitled(i))) { addBullet(t, true); continue; }
+    lastWasBullet = false;
+    // A non-bullet, non-date, non-prose line: title if the entry has none yet, else company, else location. An entry
+    // whose title, employer and dates are all read is finished, so the next such line starts the next entry.
+    // "Cairo, Egypt" under a finished entry is where the job was, not another job.
+    if (cur && cur.title[locale] && cur.company.und && (cur.start || cur.bullets.length) && !isLocationLine(t)) { push(); }
     if (!cur) { cur = blankExperience(locale); }
     if (!cur.title[locale]) { cur.title[locale] = t; continue; }
     if (!cur.company.und) { cur.company.und = t; continue; }
