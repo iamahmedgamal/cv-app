@@ -2,7 +2,7 @@
 // resolve.generated.js turns it into the resolved document the template prints, and engine.js compiles that to the
 // PDF shown in the preview and handed to the user on download.
 import { APP_NAME, APP_VERSION } from './brand.js';
-import { loadDoc, saveDoc, blankDoc, currentCv, SECTION_KINDS, uid, watchSaveState, clearLocalDoc, normalizeDoc, syncOwner, setSyncOwner } from './doc.js';
+import { loadDoc, saveDoc, blankDoc, currentCv, SECTION_KINDS, uid, watchSaveState, clearLocalDoc, normalizeDoc, syncOwner, setSyncOwner, archiveLocal, localArchive, dropLocalArchive } from './doc.js';
 import { SIX_TEMPLATES, templateMeta, atsCheck, keywordMatch, duplicateCv, languageTwin, deleteCv, importStartsTicked, arrangeImportedSection, mergeImportedSection, jsonBackup, parseBackup, docxBytes, snapshotProfile, switchCvProfile } from './studio.js';
 import { resolve } from './resolve.generated.js';
 import { preview, pdf, warmUp } from './engine.js';
@@ -203,6 +203,11 @@ function paintConflict() {
   const sectionName = (k) => ({ personal: ar ? 'البيانات الشخصية' : 'personal details', summary: t('summary'),
     experience: t('experience'), education: t('education'), skills: t('skills'),
     languages: t('languages'), courses: t('courses') }[k] || k);
+  // Rebuilding the banner under the keyboard throws the focus away mid-sentence: every save repainted it, so tabbing to
+  // "use the other copy" lost the focus before the key press landed. Same conflict, same banner.
+  const signature = JSON.stringify([profile ? [profile.kept, (profile.sections || []).map(x => x.key)] : null, cvs.map(c => c.id)]);
+  if (box.contains(document.activeElement) && box.dataset.signature === signature) return;
+  box.dataset.signature = signature;
   const kids = [h('strong', {}, ar ? 'تعارض مزامنة' : 'Sync conflict')];
   if (profile) {
     kids.push(h('span', {}, ar
@@ -501,7 +506,7 @@ function versionsCard() {
       ? 'بياناتك الأساسية واحدة، ولكل نسخة قالبها ولغتها وترتيب أقسامها — نسخة لكل وظيفة دون إعادة الكتابة.'
       : 'One shared profile; each version owns its template, language and section order — a version per job without retyping.'),
     h('div', { class: 'version-list' }, doc.cvs.map(v =>
-      h('button', { class: `version-chip${v.id === cvId ? ' on' : ''}`, onclick: () => { switchCvProfile(doc, cvId, v.id); cvId = v.id; doc.activeCvId = v.id; saveDoc(doc); rerender(); schedulePreview(); } },
+      h('button', { class: `version-chip${v.id === cvId ? ' on' : ''}`, onclick: () => { switchCvProfile(doc, cvId, v.id); const kept = localArchive(v.id); if (kept && (!doc.applications || !doc.applications.length)) doc.applications = kept.applications || []; cvId = v.id; doc.activeCvId = v.id; saveDoc(doc); rerender(); schedulePreview(); } },
         h('span', {}, v.name), h('span', { class: 'version-meta' }, `${v.locale === 'ar' ? 'عربي' : 'English'} · ${templateLabel(v.templateId)}`)))),
     h('div', { class: 'version-actions' },
       h('button', { class: 'ghost', onclick: () => {
@@ -516,7 +521,7 @@ function versionsCard() {
       } }, ar ? 'النسخة الإنجليزية/العربية' : 'Arabic/English twin'),
       doc.cvs.length > 1 ? h('button', { class: 'ghost danger', onclick: () => {
         if (!confirm(ar ? `حذف نسخة «${cv().name}»؟ البيانات الأساسية تفضل.` : `Delete version "${cv().name}"? The shared profile stays.`)) return;
-        deleteCv(doc, cvId); cvId = doc.activeCvId; touch(false); rerender(); schedulePreview();
+        dropLocalArchive(cvId); deleteCv(doc, cvId); cvId = doc.activeCvId; touch(false); rerender(); schedulePreview();
       } }, ar ? 'حذف هذه النسخة' : 'Delete this version') : null));
 }
 
@@ -1138,11 +1143,16 @@ function applyImport(parsed, chosen) {
   // The version open before the import keeps the profile it was written from: the import is about to replace the
   // live profile with the file's, and a version that renders the new person's name is not a copy of anything.
   const previous = cvIsEmpty() ? null : { ...cv(), id: uid('v'), profile: JSON.parse(JSON.stringify(doc.profile)) };
+  // The jobs already written down belong to the CV that was open, not to the one being imported.
+  if (previous && Array.isArray(doc.applications) && doc.applications.length) {
+    archiveLocal(previous.id, { applications: doc.applications });
+  }
   const fresh = blankDoc();
   const nextCv = fresh.cvs[0];
   nextCv.id = cvId;
   nextCv.locale = loc;
   doc.profile = fresh.profile;
+  if (previous) doc.applications = [];
   doc.cvs = previous ? [nextCv, previous] : [nextCv];
   const P = doc.profile;
   let n = 0;
@@ -1202,6 +1212,8 @@ function shell() {
   const app = document.getElementById('app');
   app.replaceChildren(
     h('header', { class: 'topbar' },
+      // The editor is a page, not a fragment: a screen reader needs one heading to land on before the fields.
+      h('h1', { class: 'sr-only' }, uiLang === 'ar' ? 'محرر السيرة الذاتية' : 'CV editor'),
       h('div', { class: 'brand-line' },
         h('div', { class: 'brand' }, h('span', { class: 'mark' }, APP_NAME), h('span', { class: 'tag' }, `v${APP_VERSION}`)),
         h('span', { id: 'sync', class: 'sync' }, '')),
@@ -1216,7 +1228,7 @@ function shell() {
         h('button', { id: 'download-json', class: 'ghost', onclick: downloadJson }, 'JSON'),
         h('button', { id: 'restore-json', class: 'ghost', onclick: openBackup }, uiLang === 'ar' ? 'استرجاع' : 'Restore'),
         h('button', { class: 'ghost', onclick: resetClick }, t('reset')))),
-    h('div', { id: 'sync-conflict', class: 'conflict-banner', hidden: true }),
+    h('div', { id: 'sync-conflict', class: 'conflict-banner', hidden: true, role: 'status', 'aria-live': 'polite' }),
     h('div', { id: 'sync-choice', class: 'conflict-banner', hidden: true }),
     h('main', { class: 'layout' },
       h('div', { class: 'tabs' },
@@ -1233,7 +1245,8 @@ function shell() {
         h('div', { id: 'lang-hint', class: 'empty-hint', hidden: true },
           h('strong', {}, ''),
           h('span', {}, ''),
-          h('button', { class: 'ghost', type: 'button' }, '')),
+          // Named from the start: it is a real button even before the hint that fills its label is shown.
+          h('button', { class: 'ghost', type: 'button' }, uiLang === 'ar' ? 'استخدم اللغة الأخرى' : 'Use the other language')),
         h('div', { id: 'pages', class: 'pages', title: t('preview') }))),
     // The tracker and the letter are siblings of the editor layout, not children of it: hiding the layout must not
     // hide them.

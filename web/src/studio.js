@@ -194,6 +194,10 @@ export function deleteCv(doc, id) {
   doc.cvs.splice(i, 1);
   for (const c of doc.cvs) { if (c.pairCvId === id) delete c.pairCvId; if (c.sourceCvId === id) delete c.sourceCvId; }
   if (doc.activeCvId === id) doc.activeCvId = doc.cvs[0].id;
+  // A deletion made while signed out has to survive the next merge: without this the account's copy came back the
+  // moment the person signed in, and the version they deleted was on the list again.
+  if (!Array.isArray(doc.deletedCvIds)) doc.deletedCvIds = [];
+  doc.deletedCvIds = doc.deletedCvIds.filter(d => d && d.id !== id).concat([{ id, at: Date.now() }]);
   return true;
 }
 

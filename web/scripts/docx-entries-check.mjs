@@ -13,6 +13,9 @@ import { docxLines } from '../src/import/docxtext.js';
 import { parseCv } from '../src/import/parse.js';
 
 const FIXTURE = new URL('../../contracts/corpus/docx/entries-without-bullet-glyphs.docx', import.meta.url).pathname;
+// A CV prints the word "LinkedIn"; the address lives in the file's .rels, beside the paragraph. Read as text alone the
+// address was lost and the import kept a link whose value was the word.
+const LINK_FIXTURE = new URL('../../contracts/corpus/docx/hyperlink-text-only.docx', import.meta.url).pathname;
 
 const expected = [
   {
@@ -86,3 +89,21 @@ if (fails.length) {
 }
 const duties = expected.reduce((n, e) => n + e.bullets.length, 0);
 console.log(`ok: ${expected.length} entries, ${duties} duties, every title a job and every duty a bullet`);
+
+// ---- the hyperlink target
+{
+  const linkBuf = fs.readFileSync(LINK_FIXTURE);
+  const linkLines = await docxLines(linkBuf.buffer.slice(linkBuf.byteOffset, linkBuf.byteOffset + linkBuf.byteLength));
+  const linkProfile = parseCv(linkLines).profile;
+  const url = (linkProfile.personal.links[0] && linkProfile.personal.links[0].url) || '';
+  if (url !== 'https://www.linkedin.com/in/ahmed-example') {
+    fails.push(`the hyperlink target behind the word "LinkedIn" was read as ${JSON.stringify(url)}`);
+  }
+}
+
+if (fails.length) {
+  console.error('FAILED');
+  for (const f of fails) console.error('- ' + f);
+  process.exit(1);
+}
+console.log('ok: the hyperlink target behind a one-word link is read too');

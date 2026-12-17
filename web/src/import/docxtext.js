@@ -68,6 +68,17 @@ export async function docxLines(buf) {
   const main = entries.get('word/document.xml');
   if (!main) throw new Error('this file has no document body');
   const xml = await readEntry(buf, main);
+  // A hyperlink's address lives in the part's .rels, not in the paragraph: a CV prints "LinkedIn" and the URL sits
+  // beside it in the file. Read as text alone, the address was lost and the import kept a link whose value is a word.
+  const rels = new Map();
+  const relEntry = entries.get('word/_rels/document.xml.rels');
+  if (relEntry) {
+    const relXml = await readEntry(buf, relEntry);
+    for (const m of relXml.matchAll(/<Relationship\b[^>]*?\bId="([^"]+)"[^>]*?\bTarget="([^"]+)"[^>]*?>/g)) {
+      const target = decodeXml(m[2]);
+      if (/^https?:\/\//i.test(target)) rels.set(m[1], target);
+    }
+  }
   const lines = [];
   for (const para of xml.split(/<\/w:p>/)) {
     if (!para.includes('<w:t')) continue;
@@ -78,8 +89,21 @@ export async function docxLines(buf) {
       if (m[1] !== undefined) text += decodeXml(m[1]);
       else text += ' ';
     }
+    // Each hyperlink in the paragraph, in the order it prints: the address follows its own text when the text is not
+    // already the address, so the importer sees the URL the person can click.
+    const links = [];
+    for (const h of para.matchAll(/<w:hyperlink\b[^>]*?\br:id="([^"]+)"[^>]*>([\s\S]*?)<\/w:hyperlink>/g)) {
+      const target = rels.get(h[1]);
+      if (!target) continue;
+      const shown = [...h[2].matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g)].map(x => decodeXml(x[1])).join('').trim();
+      if (shown && target.includes(shown.replace(/^https?:\/\//i, '').replace(/\/$/, ''))) continue;
+      links.push(target);
+    }
     const clean = text.replace(/\s+/g, ' ').trim();
     if (clean) lines.push({ text: clean, size: 0 });
+    else if (links.length) lines.push({ text: links[0], size: 0 });
+    else continue;
+    for (const extra of links) if (!clean.includes(extra)) lines.push({ text: extra, size: 0 });
   }
   return lines;
 }

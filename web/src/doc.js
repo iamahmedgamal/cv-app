@@ -133,6 +133,37 @@ export function clearLocalDoc() {
   try { localStorage.removeItem(KEY); } catch { /* nothing to clear */ }
 }
 
+// The tracker belongs to the person who wrote it: their applications name employers they wrote to. Importing a CV
+// replaces the profile, so the live tracker would sit under the imported person's name. It is archived on the device
+// (never synced, never in a JSON backup) against the version it belongs to, and comes back when that version is
+// opened again.
+const ARCHIVE_KEY = 'cv-studio.localArchives.v1';
+
+function readArchives() {
+  try { return JSON.parse(localStorage.getItem(ARCHIVE_KEY) || '{}') || {}; } catch { return {}; }
+}
+
+export function archiveLocal(id, data) {
+  if (!id) return;
+  try {
+    const all = readArchives();
+    all[id] = data;
+    localStorage.setItem(ARCHIVE_KEY, JSON.stringify(all));
+  } catch { /* a full or blocked store: nothing is archived, and nothing is claimed to be */ }
+}
+
+export function localArchive(id) {
+  if (!id) return null;
+  return readArchives()[id] || null;
+}
+
+export function dropLocalArchive(id) {
+  try {
+    const all = readArchives();
+    if (id in all) { delete all[id]; localStorage.setItem(ARCHIVE_KEY, JSON.stringify(all)); }
+  } catch { /* nothing to drop */ }
+}
+
 export function currentCv(doc, cvId) {
   return doc.cvs.find(c => c.id === cvId) || doc.cvs[0];
 }

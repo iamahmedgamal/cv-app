@@ -93,6 +93,13 @@ export function mergeOnSignIn(local, remote) {
   // Same CV edited on two devices: the newer copy is kept, but no longer silently — each such CV is
   // reported with both copies so the person can flip that one CV without touching the rest.
   const cvConflicts = [];
+  // A version deleted on this device while signed out stays deleted, unless the account's copy was edited after the
+  // deletion: that is the person working on it elsewhere, and their newer work wins.
+  const deleted = new Map(((local && local.deletedCvIds) || []).map(d => [d.id, d.at || 0]));
+  for (const [id, at] of deleted) {
+    const held = byId.get(id);
+    if (held && (held.updatedAtMillis || 0) <= at) byId.delete(id);
+  }
   for (const cv of (local && local.cvs) || []) {
     const held = byId.get(cv.id);
     if (!held) { byId.set(cv.id, cv); continue; }

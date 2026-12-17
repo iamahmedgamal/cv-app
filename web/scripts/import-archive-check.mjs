@@ -20,7 +20,7 @@ await page.evaluate(() => {
   localStorage.clear();
   const doc = {
     schemaVersion: 1, profileUpdatedAtMillis: 1000, activeCvId: 'cv1',
-    applications: [],
+    applications: [{ id: 'app1', company: 'Delta Audit', role: 'Senior Accountant', status: 'applied' }],
     profile: {
       personal: { fullName: { ar: '', en: 'Samira Hassan' }, headline: { ar: '', en: 'Accountant' }, email: 'samira@example.com', phone: '', city: { ar: '', en: 'Cairo' }, country: { ar: '', en: 'Egypt' }, links: [{ id: 'li', url: '' }], birthDate: '', nationality: { ar: '', en: '' }, maritalStatus: '', militaryStatus: '', drivingLicense: { ar: '', en: '' } },
       summary: { ar: '', en: 'Accountant with six years in audit.' },
@@ -50,6 +50,7 @@ const state = await page.evaluate(() => {
     activeId: doc.activeCvId,
     liveName: doc.profile && doc.profile.personal && doc.profile.personal.fullName && (doc.profile.personal.fullName.en || doc.profile.personal.fullName.ar),
     liveFirstJob: doc.profile && doc.profile.experience && doc.profile.experience[0] && (doc.profile.experience[0].title.en || doc.profile.experience[0].title.ar),
+    liveApps: (doc.applications || []).length,
   };
 });
 // Opening the kept version has to bring its profile back, not just its name in a list.
@@ -64,7 +65,12 @@ if (keptId) {
 const afterSwitch = await page.evaluate(() => {
   const doc = JSON.parse(localStorage.getItem('cv-studio.document.v1') || '{}');
   const n = doc.profile && doc.profile.personal && doc.profile.personal.fullName;
-  return { activeId: doc.activeCvId, name: n ? (n.en || n.ar) : '', firstJob: (doc.profile.experience || [])[0]?.title?.en || '' };
+  const arch = JSON.parse(localStorage.getItem('cv-studio.localArchives.v1') || '{}');
+  return {
+    activeId: doc.activeCvId, name: n ? (n.en || n.ar) : '', firstJob: (doc.profile.experience || [])[0]?.title?.en || '',
+    applications: (doc.applications || []).length,
+    archivedApps: Object.values(arch).reduce((n2, a) => n2 + ((a && a.applications) || []).length, 0),
+  };
 });
 await page.screenshot({ path: path.join(outDir, 'switched-back.png') });
 
@@ -72,6 +78,7 @@ await browser.close();
 
 const fails = [];
 if (state.versions.length < 2) fails.push(`only ${state.versions.length} version(s) after the import; the CV that was open was not kept`);
+if (state.liveApps !== 0) fails.push(`the imported CV inherited ${state.liveApps} job(s) from the tracker`);
 const kept = state.versions.find(v => v.id !== state.activeId);
 if (kept && !kept.hasProfile) fails.push(`the kept version "${kept.name}" carries no profile of its own, so it renders the imported person's data`);
 if (kept && kept.profileName !== 'Samira Hassan') {
@@ -85,5 +92,7 @@ if (fails.length) {
   process.exit(1);
 }
 if (keptId && afterSwitch.name !== 'Samira Hassan') fails.push(`opening the kept version showed the name ${JSON.stringify(afterSwitch.name)}`);
+if (afterSwitch.archivedApps !== 1) fails.push(`the tracker written before the import is not archived on the device (${afterSwitch.archivedApps} entries)`);
+if (afterSwitch.applications !== 1) fails.push(`opening the kept version did not bring its tracker back (${afterSwitch.applications} entries)`);
 if (fails.length) { console.error('FAILED'); for (const f of fails) console.error('- ' + f); console.error(JSON.stringify({ state, afterSwitch })); process.exit(1); }
 console.log(`ok: ${state.versions.length} versions after the import; the kept one keeps its profile and opening it brings it back (${afterSwitch.name})`);

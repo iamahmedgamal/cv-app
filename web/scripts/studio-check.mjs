@@ -251,3 +251,14 @@ ok('sign-in never uploads one account\'s CV into another account', () => {
   const blank = { cvs: [{ id: 'cv1' }], profile: { personal: { fullName: { en: '' } }, experience: [] } };
   assert.deepEqual(signInPlan({ ownerUid: '', uid: 'uid-B', local: blank, remote: null }), { action: 'upload-empty', foreign: false, merge: false });
 });
+
+ok('a version deleted while signed out stays deleted after signing in', () => {
+  const local = { cvs: [{ id: 'cv2', name: 'Kept', updatedAtMillis: 5 }], deletedCvIds: [{ id: 'cv1', at: 1000 }], profile: { personal: {} } };
+  const remote = { cvs: [{ id: 'cv1', name: 'Deleted here', updatedAtMillis: 900 }, { id: 'cv2', name: 'Kept', updatedAtMillis: 5 }] };
+  const merged = mergeOnSignIn(local, remote);
+  assert.equal(merged.cvs.some(c => c.id === 'cv1'), false, 'the deleted version came back');
+  // ...but work done on it in the account after the deletion is newer than the deletion, and wins.
+  const edited = { cvs: [{ id: 'cv1', name: 'Edited elsewhere', updatedAtMillis: 2000 }, { id: 'cv2', name: 'Kept', updatedAtMillis: 5 }] };
+  const merged2 = mergeOnSignIn(local, edited);
+  assert.equal(merged2.cvs.some(c => c.id === 'cv1'), true, 'newer work in the account was thrown away');
+});
