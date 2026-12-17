@@ -34,10 +34,19 @@ await page.evaluate(() => {
 await page.waitForSelector('input[type=file][accept="image/*"]', { timeout: 20000 });
 
 const fails = [];
+const readStatus = async (ms = 2000) => {
+  const start = Date.now();
+  let last = { text: '', kind: '' };
+  while (Date.now() - start < ms) {
+    last = await page.evaluate(() => ({ text: document.getElementById('status')?.textContent || '', kind: document.getElementById('status')?.dataset.kind || '' }));
+    if (/صورة/.test(last.text) || last.kind === 'error') return last;
+    await new Promise(r => setTimeout(r, 50));
+  }
+  return last;
+};
 const photoInput = await page.$('input[type=file][accept="image/*"]');
 await photoInput.uploadFile(notImage);
-await new Promise(r => setTimeout(r, 600));
-const first = await page.evaluate(() => ({ text: document.getElementById('status')?.textContent || '', kind: document.getElementById('status')?.dataset.kind || '' }));
+const first = await readStatus();
 await page.screenshot({ path: path.join(outDir, 'photo-not-an-image.png') });
 if (!/صورة/.test(first.text) || /decoded|decode/.test(first.text)) fails.push(`not-an-image file: status was ${JSON.stringify(first.text)}`);
 if (first.kind !== 'error') fails.push(`not-an-image file: status kind was ${JSON.stringify(first.kind)}`);
@@ -48,8 +57,7 @@ const fake = path.join(outDir, 'fake-image.png');
 fs.writeFileSync(fake, 'this is not a png');
 const fakeInput = await page.$('input[type=file][accept="image/*"]');
 await fakeInput.uploadFile(fake);
-await new Promise(r => setTimeout(r, 800));
-const second = await page.evaluate(() => ({ text: document.getElementById('status')?.textContent || '', kind: document.getElementById('status')?.dataset.kind || '' }));
+const second = await readStatus();
 if (!/صورة/.test(second.text) || /decoded|decode/.test(second.text)) fails.push(`unreadable image: status was ${JSON.stringify(second.text)}`);
 
 const stored = await page.evaluate(() => {

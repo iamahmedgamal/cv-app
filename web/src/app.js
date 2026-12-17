@@ -402,6 +402,18 @@ async function shrink(file, max = 512) {
   return canvas.toDataURL('image/jpeg', 0.85);
 }
 
+// A dropped file can be anything: a PDF, a .docx, a folder. The browser's own words for a file it cannot decode
+// ("The source image could not be decoded.") name neither the field nor the fix, and arrive in English inside an
+// Arabic page. So the type is checked first and the message says what the field needs.
+const PHOTO_NOT_IMAGE = {
+  ar: 'خانة الصورة تحتاج ملف صورة (JPG أو PNG أو WebP)؛ هذا الملف ليس صورة.',
+  en: 'The photo field needs an image file (JPG, PNG or WebP); this file is not an image.',
+};
+const PHOTO_UNREADABLE = {
+  ar: 'تعذّرت قراءة هذه الصورة — جرّب صورة بصيغة JPG أو PNG.',
+  en: 'This image could not be read — try a JPG or PNG.',
+};
+
 function photoField(personal) {
   const current = personal.photo;
   const isData = typeof current === 'string' && current.startsWith('data:image/');
@@ -409,12 +421,18 @@ function photoField(personal) {
   input.addEventListener('change', async () => {
     const file = input.files && input.files[0];
     if (!file) return;
+    if (!/^image\//.test(file.type || '')) {
+      setStatus(PHOTO_NOT_IMAGE[uiLang] || PHOTO_NOT_IMAGE.en, 'error');
+      input.value = '';
+      return;
+    }
     try {
       personal.photo = await shrink(file);
       touch();
       rerender();
     } catch (err) {
-      setStatus(String(err.message || err), 'error');
+      setStatus(PHOTO_UNREADABLE[uiLang] || PHOTO_UNREADABLE.en, 'error');
+      input.value = '';
     }
   });
   return h('div', { class: 'field' },
