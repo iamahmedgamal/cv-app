@@ -4,6 +4,8 @@ import { SIX_TEMPLATES, migrateTemplateId, atsCheck, keywordMatch, duplicateCv, 
 import { mergeOnSignIn, pdfFileName, planSave, readAccount, signInPlan } from '../src/shape.js';
 import { normalizeDoc, profileHasText } from '../src/doc.js';
 import { rateCv } from '../src/rate.js';
+import { readJobUrl } from '../src/tracker.js';
+import { matchPosting } from '../src/cover.js';
 import { parseCv } from '../src/import/parse.js';
 
 let n = 0;
@@ -370,4 +372,21 @@ ok('a current job covers the years after it, so no gap is invented', () => {
   const cv = { id: 'cv1', locale: 'en', templateId: 'ats', preset: 'international', sections: [], fields: {}, style: {} };
   const ids = rateCv({ doc: d, cv, pageCount: 1 }).findings.map(f => f.id);
   assert.equal(ids.includes('gap'), true, 'the real five-year gap between the two jobs was not reported');
+});
+
+ok('a job link names the company, not the country code and not the board', () => {
+  const li = readJobUrl('https://eg.linkedin.com/jobs/view/3812345678');
+  assert.notEqual(String(li && li.company || '').toLowerCase(), 'eg', 'the country subdomain was read as the company');
+  const wk = readJobUrl('https://apply.workable.com/acme-corp/j/ABC123/');
+  assert.equal(String(wk && wk.company || '').toLowerCase(), 'acme corp', `the company on a board link came out as ${JSON.stringify(wk && wk.company)}`);
+  const word = readJobUrl('hello');
+  assert.equal(Boolean(word && word.company), false, `a single word became the company: ${JSON.stringify(word && word.company)}`);
+});
+
+ok('the posting match folds the Arabic preposition on both sides and keeps short tools', () => {
+  const profile = { personal: { headline: { ar: 'محاسب', en: 'Accountant' } }, summary: { ar: '', en: '' }, experience: [{ title: { ar: '', en: 'Accountant' }, company: { und: 'X' }, bullets: [{ text: { ar: 'عملت على المبيعات والتقارير.', en: 'Worked on sales and reports with SQL and .NET.' } }] }], education: [], skills: [{ name: { und: 'SQL' } }], languages: [], courses: [] };
+  const m = matchPosting(profile, 'en', 'We need an accountant for sales reporting with SQL and .NET experience.');
+  assert.ok(m.matched.includes('sales'), `sales did not match: ${JSON.stringify(m.matched)}`);
+  assert.ok(m.matched.some(w => /sql/i.test(w)), 'SQL was dropped for being short');
+  assert.ok(m.matched.some(w => /^\.?net$/i.test(w)), '.NET was dropped for being short');
 });

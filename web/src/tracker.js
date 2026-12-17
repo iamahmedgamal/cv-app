@@ -44,7 +44,14 @@ export function readJobUrl(raw) {
   if (!text) return null;
   let url;
   try { url = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`); } catch { return null; }
-  const host = url.hostname.replace(/^www\./, '');
+  let host = url.hostname.replace(/^www\./, '');
+  // A board prints a country label in front of its own name ("eg.linkedin.com"). Read as its own site it made the
+  // company "Eg" and left "at Company" in the role.
+  const BOARD = /^(?:[a-z]{2}|[a-z]{2}-[a-z]{2})\.(linkedin\.com|indeed\.com|glassdoor\.com|bayt\.com|wuzzuf\.net)$/i;
+  const boardMatch = host.match(BOARD);
+  if (boardMatch) host = boardMatch[1].toLowerCase();
+  // A single word is not a link: "hello" became a company called Hello instead of the row saying it could not read it.
+  if (!url.hostname.includes('.') && !url.pathname.replace(/\//g, '')) return null;
   const parts = url.pathname.split('/').filter(Boolean);
   // An id, a uuid, or a slug made only of hex pieces: none of them is a role.
   const looksLikeId = (v) => {
@@ -86,7 +93,10 @@ export function readJobUrl(raw) {
     fromSlug(parts[0], true);
     fromSlug(parts[1], false);
   } else if (host.endsWith('.workable.com')) {
-    fromSlug(host.split('.')[0], true);
+    // apply.workable.com/<company>/j/<id>: the company is in the path, not the "apply" label.
+    const label = host.split('.')[0];
+    if (HOST_GENERIC.has(label) || label === 'apply') fromSlug(parts[0], true);
+    else fromSlug(label, true);
     fromSlug(parts[1] || parts[0], false);
   } else if (host.endsWith('.recruitee.com')) {
     fromSlug(host.split('.')[0], true);
