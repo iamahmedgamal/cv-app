@@ -49,7 +49,7 @@ export function blankDoc() {
       preset: 'international',
       sections: SECTION_KINDS.map((kind, i) => ({ id: kind, kind, visible: true, order: i })),
       fields: {},
-      style: { dateFormat: 'MMM YYYY', digits: 'latin', fontSizeScale: 1 },
+      style: { dateFormat: 'MMM YYYY', digits: ar ? 'arabic-indic' : 'latin', fontSizeScale: 1 },
     }],
   };
 }
@@ -82,7 +82,9 @@ export function normalizeDoc(doc) {
   for (const cv of doc.cvs) {
     cv.style = cv.style || {};
     cv.style.dateFormat = cv.style.dateFormat || 'MMM YYYY';
-    cv.style.digits = cv.style.digits || 'latin';
+    // A document prints its own digit system: an Arabic CV with Latin numerals reads as a machine's output, and the
+    // Word file already used Arabic-Indic digits while the PDF did not. An explicit choice by the person still wins.
+    cv.style.digits = cv.style.digits || (cv.locale === 'ar' ? 'arabic-indic' : 'latin');
     if (typeof cv.style.fontSizeScale !== 'number') cv.style.fontSizeScale = 1;
     if (typeof cv.style.fitTarget !== 'number') cv.style.fitTarget = 1;
     cv.fields = cv.fields || {};

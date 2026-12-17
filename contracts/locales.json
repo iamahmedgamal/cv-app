@@ -1,104 +1,104 @@
 {
- "contractVersion": "1.0.0",
- "note": "Content locale = language a CV is written in. UI locale = app language. Tier 1 ships at launch, Tier 2 is allowed in the engine and added by dictionary/catalog only, Tier 3 later. Every locale needs a font stack that covers its script (see tokens.json fonts). v1.0.22: he and hi removed: no PDF font for Hebr or Deva exists in the pdf set. A locale returns together with a font that has provenance.",
- "locales": [
-  {
-   "code": "ar",
-   "name": "العربية",
-   "english": "Arabic",
-   "dir": "rtl",
-   "script": "Arab",
-   "tier": 1,
-   "digits": "latin"
-  },
-  {
-   "code": "en",
-   "name": "English",
-   "english": "English",
-   "dir": "ltr",
-   "script": "Latn",
-   "tier": 1,
-   "digits": "latin"
-  },
-  {
-   "code": "fr",
-   "name": "Français",
-   "english": "French",
-   "dir": "ltr",
-   "script": "Latn",
-   "tier": 2
-  },
-  {
-   "code": "es",
-   "name": "Español",
-   "english": "Spanish",
-   "dir": "ltr",
-   "script": "Latn",
-   "tier": 2
-  },
-  {
-   "code": "de",
-   "name": "Deutsch",
-   "english": "German",
-   "dir": "ltr",
-   "script": "Latn",
-   "tier": 2
-  },
-  {
-   "code": "tr",
-   "name": "Türkçe",
-   "english": "Turkish",
-   "dir": "ltr",
-   "script": "Latn",
-   "tier": 2
-  },
-  {
-   "code": "pt",
-   "name": "Português",
-   "english": "Portuguese",
-   "dir": "ltr",
-   "script": "Latn",
-   "tier": 2
-  },
-  {
-   "code": "it",
-   "name": "Italiano",
-   "english": "Italian",
-   "dir": "ltr",
-   "script": "Latn",
-   "tier": 2
-  },
-  {
-   "code": "fa",
-   "name": "فارسی",
-   "english": "Persian",
-   "dir": "rtl",
-   "script": "Arab",
-   "tier": 2
-  },
-  {
-   "code": "ur",
-   "name": "اردو",
-   "english": "Urdu",
-   "dir": "rtl",
-   "script": "Arab",
-   "tier": 2
-  },
-  {
-   "code": "ru",
-   "name": "Русский",
-   "english": "Russian",
-   "dir": "ltr",
-   "script": "Cyrl",
-   "tier": 3
-  },
-  {
-   "code": "id",
-   "name": "Bahasa Indonesia",
-   "english": "Indonesian",
-   "dir": "ltr",
-   "script": "Latn",
-   "tier": 3
-  }
- ]
+  "contractVersion": "1.0.0",
+  "note": "Content locale = language a CV is written in. UI locale = app language. Tier 1 ships at launch, Tier 2 is allowed in the engine and added by dictionary/catalog only, Tier 3 later. Every locale needs a font stack that covers its script (see tokens.json fonts). v1.0.22: he and hi removed: no PDF font for Hebr or Deva exists in the pdf set. A locale returns together with a font that has provenance.",
+  "locales": [
+    {
+      "code": "ar",
+      "name": "العربية",
+      "english": "Arabic",
+      "dir": "rtl",
+      "script": "Arab",
+      "tier": 1,
+      "digits": "arabic-indic"
+    },
+    {
+      "code": "en",
+      "name": "English",
+      "english": "English",
+      "dir": "ltr",
+      "script": "Latn",
+      "tier": 1,
+      "digits": "latin"
+    },
+    {
+      "code": "fr",
+      "name": "Français",
+      "english": "French",
+      "dir": "ltr",
+      "script": "Latn",
+      "tier": 2
+    },
+    {
+      "code": "es",
+      "name": "Español",
+      "english": "Spanish",
+      "dir": "ltr",
+      "script": "Latn",
+      "tier": 2
+    },
+    {
+      "code": "de",
+      "name": "Deutsch",
+      "english": "German",
+      "dir": "ltr",
+      "script": "Latn",
+      "tier": 2
+    },
+    {
+      "code": "tr",
+      "name": "Türkçe",
+      "english": "Turkish",
+      "dir": "ltr",
+      "script": "Latn",
+      "tier": 2
+    },
+    {
+      "code": "pt",
+      "name": "Português",
+      "english": "Portuguese",
+      "dir": "ltr",
+      "script": "Latn",
+      "tier": 2
+    },
+    {
+      "code": "it",
+      "name": "Italiano",
+      "english": "Italian",
+      "dir": "ltr",
+      "script": "Latn",
+      "tier": 2
+    },
+    {
+      "code": "fa",
+      "name": "فارسی",
+      "english": "Persian",
+      "dir": "rtl",
+      "script": "Arab",
+      "tier": 2
+    },
+    {
+      "code": "ur",
+      "name": "اردو",
+      "english": "Urdu",
+      "dir": "rtl",
+      "script": "Arab",
+      "tier": 2
+    },
+    {
+      "code": "ru",
+      "name": "Русский",
+      "english": "Russian",
+      "dir": "ltr",
+      "script": "Cyrl",
+      "tier": 3
+    },
+    {
+      "code": "id",
+      "name": "Bahasa Indonesia",
+      "english": "Indonesian",
+      "dir": "ltr",
+      "script": "Latn",
+      "tier": 3
+    }
+  ]
 }

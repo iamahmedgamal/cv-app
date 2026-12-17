@@ -1,5 +1,5 @@
 // GENERATED FILE - do not edit. Source: contracts/reference/resolve.mjs
-// source sha256 75327ce43d07cbe082f23214da42421663d5bc510dfe4aa2347427e4d492621c
+// source sha256 ceeba7a76e6f3612c3694b67c8a357f943abc97f8194c57d8d5139cdc95566fb
 // Regenerate: node scripts/make-web-resolver.mjs
 // Reference resolver. This file defines the SEMANTICS of the contract. Kotlin (lane B) and TypeScript (lane C)
 // implementations must produce identical resolved JSON for every corpus case. Do not "improve" it without a version bump.
@@ -100,7 +100,9 @@ export function resolve(doc, cvId, opts = {}) {
   const reg = TPL[cv.templateId] || {};
   const variant = (cv.style && cv.style.variant) || 'b';
   const style = { margins: 'normal', dateFormat: 'MMM YYYY', digits: (loc && loc.digits) || 'latin', photoShape: 'round', fontSizeScale: 1, variant, accent: ((variant === 'b' ? (reg.colourB || reg.colour) : reg.colour)) || '#141414', ...(cv.style || {}) };
-  const digits = style.digits;
+  // One digit system per document, and it follows the document's language: an Arabic CV prints Arabic-Indic
+  // numerals whether the stored style still says the old default or never said anything at all.
+  const digits = (L === 'ar' && (!style.digits || style.digits === 'latin')) ? 'arabic-indic' : style.digits;
   const preset = PRESETS[cv.preset || 'custom'] || {};
   const fields = cv.fields || {};
   const visible = (p, dflt) => (fields[p] && typeof fields[p].visible === 'boolean') ? fields[p].visible : dflt;
@@ -125,7 +127,9 @@ export function resolve(doc, cvId, opts = {}) {
   const country = pr.country && visible('personal.country', true) ? text(pr.country, 'personal.country') : null;
   const where = [city, country].filter(Boolean).join(L === 'ar' || L === 'fa' || L === 'ur' ? '، ' : ', ');
   if (where) contacts.push({ runs: runsOf(where, D, digits) });
-  for (const l of (pr.links || [])) if (visible(`personal.links.${l.id}`, true)) contacts.push({ runs: [one(l.url, 'ltr', 'url', true)] });
+  // A link row with no address in it is not a contact: it used to be pushed as an empty run, which put a
+  // separator on the end of the header line - "Cairo, Egypt ·" - in every CV that had a blank link row.
+  for (const l of (pr.links || [])) if (String(l.url || '').trim() && visible(`personal.links.${l.id}`, true)) contacts.push({ runs: [one(l.url, 'ltr', 'url', true)] });
   const showPhoto = visible('personal.photo', preset.photo === true) && pr.photo;
   const header = { name: runsOf(name || '', D, digits, 'name'), contacts, photo: showPhoto ? pr.photo : null };
   if (head) header.headline = runsOf(head, D, digits);

@@ -1352,6 +1352,9 @@ function shell() {
         h('button', { id: 'import', class: 'ghost', onclick: openImport }, t('importCv')),
         h('button', { id: 'download', class: 'primary download-free', disabled: true, onclick: download }, t('download')),
         h('button', { id: 'download-docx', class: 'ghost download-free', disabled: true, onclick: downloadDocx }, uiLang === 'ar' ? 'حمّل Word مجانًا' : 'Download Word free'),
+        // The Word file is plain text on purpose (an ATS reads it), but a person who downloads it and finds a black
+        // file must have been told before, not after: the difference is stated under the button.
+        h('p', { class: 'download-note' }, uiLang === 'ar' ? 'Word نصّي بسيط تقرأه أنظمة التوظيف · PDF للتصميم' : 'Plain-text Word for ATS systems · PDF for the design'),
         h('details', { class: 'more-actions' },
           h('summary', {}, uiLang === 'ar' ? 'المزيد' : 'More'),
           h('div', { class: 'more-menu' },

@@ -509,3 +509,6 @@ button.ghost.danger.danger-quiet:focus-visible { color: #b42318; background: #fd
   .actions .download-free { min-height: 46px; padding-inline: 6px; }
   .more-menu { min-width: min(240px, 80vw); }
 }
+
+/* The Word file is plain text on purpose; this line says so before the download, not after it. */
+.download-note { margin: 6px 0 0; font-size: 12px; line-height: 1.5; color: #6b7280; }
