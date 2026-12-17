@@ -150,7 +150,10 @@ export function resolve(doc, cvId, opts = {}) {
   const range = (s, e) => {
     if (!s && !e) return null;
     const a = s ? fmtYM(s, style.dateFormat, L, digits, T) : '';
-    const b = e ? fmtYM(e, style.dateFormat, L, digits, T) : T('label.present');
+    // An open-ended job stored as the word "present" (or its Arabic twin) is the present, not a date to print
+    // verbatim: printing it put a Latin word inside an Arabic CV.
+    const openEnd = !e || /^(?:present|now|current|till now|until now|to date|date|الآن|الان|حاليًا|حاليا|حتى الآن|حتي الان|حتي الآن|تاريخ الحاضر)$/i.test(String(e).trim());
+    const b = openEnd ? T('label.present') : fmtYM(e, style.dateFormat, L, digits, T);
     return dateRun(`${a} – ${b}`);
   };
   const ordered = [...cv.sections].sort((a, b) => a.order - b.order);

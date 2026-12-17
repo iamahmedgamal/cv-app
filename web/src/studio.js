@@ -410,30 +410,66 @@ export function docxBytes(doc, cv) {
   para(txt(personal.headline, locale));
   para([personal.email, personal.phone, txt(personal.city, locale), txt(personal.country, locale),
     ...((personal.links || []).map(l => l.url).filter(Boolean))].filter(Boolean).join(' | '));
+  const MONTHS = {
+    ar: ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'],
+    en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+  };
+  const LEVELS = {
+    ar: { native: 'اللغة الأم', fluent: 'بطلاقة', advanced: 'متقدم', intermediate: 'متوسط', basic: 'أساسي', expert: 'خبير' },
+    en: { native: 'Native', fluent: 'Fluent', advanced: 'Advanced', intermediate: 'Intermediate', basic: 'Basic', expert: 'Expert' },
+  };
+  const OPEN = /^(?:present|now|current|till now|until now|to date|date|الآن|الان|حاليًا|حاليا|حتى الآن|حتي الان|حتي الآن|تاريخ الحاضر)$/i;
+  const arDigits = (v) => String(v).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]);
+  // A date is printed in the language of the document, never as a stored machine value: "2019-01" is not a date a
+  // person reads, and a Latin "present" has no place in an Arabic CV.
+  const fmtDate = (v) => {
+    const s = String(v ?? '').trim();
+    if (!s) return '';
+    if (OPEN.test(s)) return locale === 'ar' ? 'حتى الآن' : 'Present';
+    const ym = /^(\d{4})-(\d{1,2})$/.exec(s);
+    if (ym) { const name = MONTHS[locale][Number(ym[2]) - 1]; if (name) return locale === 'ar' ? arDigits(`${name} ${ym[1]}`) : `${name} ${ym[1]}`; }
+    return locale === 'ar' ? arDigits(s) : s;
+  };
+  const SEP = locale === 'ar' ? '، ' : ', ';
+  // A heading that opens nothing is a blank section in a file a recruiter reads: it is printed only when it has a line.
+  const section = (heading, lines) => {
+    const body = (lines || []).filter((l) => String(typeof l === 'string' ? l : (l && l.text) || '').trim());
+    if (!body.length) return;
+    para(heading, { heading: true });
+    for (const line of body) {
+      if (typeof line === 'string') para(line);
+      else para(line.text, { bold: Boolean(line.bold) });
+    }
+  };
   const visible = (cv.sections || []).filter(s => s.visible !== false).sort((a, b) => a.order - b.order).map(s => s.kind);
   for (const kind of visible) {
-    if (kind === 'summary') { para(HEADINGS[locale].summary, { heading: true }); para(txt(P.summary, locale)); }
+    if (kind === 'summary') section(HEADINGS[locale].summary, [txt(P.summary, locale)]);
     if (kind === 'experience') {
-      para(HEADINGS[locale].experience, { heading: true });
+      const lines = [];
       for (const e of P.experience || []) {
-        para([txt(e.title, locale), txt(e.company, locale), txt(e.location, locale)].filter(Boolean).join(' — '), { bold: true });
-        para([e.start, e.end].filter(Boolean).join(' – '));
-        for (const b of e.bullets || []) para(`• ${txt(b.text, locale)}`);
+        lines.push({ text: [txt(e.title, locale), txt(e.company, locale), txt(e.location, locale)].filter(Boolean).join(' — '), bold: true });
+        lines.push([fmtDate(e.start), fmtDate(e.end)].filter(Boolean).join(' – '));
+        for (const b of e.bullets || []) {
+          const t = txt(b.text, locale);
+          if (String(t || '').trim()) lines.push(`• ${t}`);
+        }
       }
+      section(HEADINGS[locale].experience, lines);
     }
     if (kind === 'education') {
-      para(HEADINGS[locale].education, { heading: true });
+      const lines = [];
       for (const e of P.education || []) {
-        para([txt(e.degree, locale), txt(e.field, locale), txt(e.school, locale)].filter(Boolean).join(' — '), { bold: true });
-        para([[e.start, e.end].filter(Boolean).join(' – '), txt(e.grade, locale)].filter(Boolean).join(' | '));
+        lines.push({ text: [txt(e.degree, locale), txt(e.field, locale), txt(e.school, locale)].filter(Boolean).join(' — '), bold: true });
+        lines.push([[fmtDate(e.start), fmtDate(e.end)].filter(Boolean).join(' – '), txt(e.grade, locale)].filter(Boolean).join(' | '));
       }
+      section(HEADINGS[locale].education, lines);
     }
-    if (kind === 'skills') { para(HEADINGS[locale].skills, { heading: true }); para((P.skills || []).map(s => txt(s.name, locale)).filter(Boolean).join('، ')); }
-    if (kind === 'languages') { para(HEADINGS[locale].languages, { heading: true }); para((P.languages || []).map(l => [txt(l.name, locale), l.level].filter(Boolean).join(': ')).filter(Boolean).join(' | ')); }
-    if (kind === 'courses') {
-      para(HEADINGS[locale].courses, { heading: true });
-      for (const c of P.courses || []) para([txt(c.name, locale), txt(c.provider, locale), c.date].filter(Boolean).join(' — '));
+    if (kind === 'skills') section(HEADINGS[locale].skills, [(P.skills || []).map(s => txt(s.name, locale)).filter(Boolean).join(SEP)]);
+    if (kind === 'languages') {
+      const levels = LEVELS[locale];
+      section(HEADINGS[locale].languages, [(P.languages || []).map(l => [txt(l.name, locale), levels[String(l.level || '').toLowerCase()] || l.level].filter(Boolean).join(': ')).filter(Boolean).join(' | ')]);
     }
+    if (kind === 'courses') section(HEADINGS[locale].courses, (P.courses || []).map(c => [txt(c.name, locale), txt(c.provider, locale), fmtDate(c.date)].filter(Boolean).join(' — ')));
   }
   const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
     `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${paras.join('')}` +

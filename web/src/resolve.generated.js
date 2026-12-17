@@ -1,5 +1,5 @@
 // GENERATED FILE - do not edit. Source: contracts/reference/resolve.mjs
-// source sha256 64190a07cc626b0a756dcca66631a702220915d21ccad8306f429800dfd8581d
+// source sha256 75327ce43d07cbe082f23214da42421663d5bc510dfe4aa2347427e4d492621c
 // Regenerate: node scripts/make-web-resolver.mjs
 // Reference resolver. This file defines the SEMANTICS of the contract. Kotlin (lane B) and TypeScript (lane C)
 // implementations must produce identical resolved JSON for every corpus case. Do not "improve" it without a version bump.
@@ -151,7 +151,10 @@ export function resolve(doc, cvId, opts = {}) {
   const range = (s, e) => {
     if (!s && !e) return null;
     const a = s ? fmtYM(s, style.dateFormat, L, digits, T) : '';
-    const b = e ? fmtYM(e, style.dateFormat, L, digits, T) : T('label.present');
+    // An open-ended job stored as the word "present" (or its Arabic twin) is the present, not a date to print
+    // verbatim: printing it put a Latin word inside an Arabic CV.
+    const openEnd = !e || /^(?:present|now|current|till now|until now|to date|date|الآن|الان|حاليًا|حاليا|حتى الآن|حتي الان|حتي الآن|تاريخ الحاضر)$/i.test(String(e).trim());
+    const b = openEnd ? T('label.present') : fmtYM(e, style.dateFormat, L, digits, T);
     return dateRun(`${a} – ${b}`);
   };
   const ordered = [...cv.sections].sort((a, b) => a.order - b.order);
