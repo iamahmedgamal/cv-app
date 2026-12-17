@@ -967,11 +967,23 @@ function downloadDocx() {
   catch (err) { setStatus(String(err.message || err), 'error'); }
 }
 function downloadJson() { saveBlob(jsonBackup(doc), 'application/json', 'json'); }
+// A restore or a "start over" while a sign-in is still settling would write over a document the sync is about to
+// replace, and the next sign-in uploads whatever landed. Both are refused with a sentence until the sync is done.
+function syncBusy() {
+  return Boolean(user) && syncState === 'saving';
+}
+
 function openBackup() {
   const input = h('input', { type: 'file', accept: '.json,application/json', class: 'file-input' });
   input.addEventListener('change', async () => {
     const file = input.files && input.files[0];
     if (!file) return;
+    if (syncBusy()) {
+      setStatus(uiLang === 'ar'
+        ? 'المزامنة لسه شغالة — استنى ثانية وبعدها استرجع.'
+        : 'The sync is still running — wait a moment, then restore.', 'warn');
+      return;
+    }
     try {
       const restored = normalizeDoc(parseBackup(await file.text()));
       for (const k of Object.keys(doc)) delete doc[k];
@@ -1217,6 +1229,12 @@ function applyImport(parsed, chosen) {
 // That needs its own explicit confirmation naming the cloud, separate from the local clear confirm:
 // cancelling it leaves everything untouched, and only the explicit yes lets the blank sync.
 function resetClick() {
+  if (syncBusy()) {
+    setStatus(uiLang === 'ar'
+      ? 'المزامنة لسه شغالة — استنى ثانية وبعدها ابدأ من جديد.'
+      : 'The sync is still running — wait a moment, then start over.', 'warn');
+    return;
+  }
   if (!confirm(t('confirmReset'))) return;
   if (user && !confirm(uiLang === 'ar'
     ? 'أنت مسجّل الدخول: البدء من جديد يمحو سيرتك من السحابة أيضًا، وستجد كل أجهزتك فارغة. هل تريد محو النسخة السحابية؟'

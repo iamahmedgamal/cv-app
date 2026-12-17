@@ -285,3 +285,12 @@ ok('a job that runs to today sorts first, in either language', () => {
   const order = arrangeImportedSection('experience', items).map(x => x.title.en);
   assert.deepEqual(order, ['Current', 'Now', 'Arabic current', 'Mid', 'Old']);
 });
+
+ok('Word is printed from the version\'s own profile, not the live one', () => {
+  const d = doc();
+  d.profile.personal.fullName = { ar: '', en: 'Imported Person' };
+  d.cvs[0].profile = { ...JSON.parse(JSON.stringify(d.profile)), personal: { ...d.profile.personal, fullName: { ar: '', en: 'Samira Hassan' } } };
+  const xml = new TextDecoder().decode(docxBytes(d, d.cvs[0]));
+  assert.ok(xml.includes('Samira Hassan'), 'the version\'s own name is missing from the Word file');
+  assert.equal(xml.includes('Imported Person'), false, 'the live profile leaked into an older version\'s Word file');
+});

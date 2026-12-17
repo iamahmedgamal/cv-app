@@ -351,7 +351,9 @@ const HEADINGS = {
 export function docxBytes(doc, cv) {
   const locale = cv.locale === 'ar' ? 'ar' : 'en';
   const rtl = locale === 'ar';
-  const P = doc.profile || {}; const personal = P.personal || {};
+  // A version keeps the profile it was written from. Printing the live profile instead put the imported person's name
+  // on a Word file made from an older version, and the file looked right until it was read.
+  const P = (cv && cv.profile) || doc.profile || {}; const personal = P.personal || {};
   const paras = [];
   const para = (text, { bold = false, size = 22, heading = false } = {}) => {
     if (!String(text || '').trim()) return;
