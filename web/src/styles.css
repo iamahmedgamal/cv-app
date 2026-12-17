@@ -452,3 +452,60 @@ button.ghost.danger { color: #b42318; }
 .link-list { display: grid; gap: 6px; }
 .link-row { display: flex; gap: 6px; align-items: flex-end; }
 .link-row .field { flex: 1; }
+
+/* Visual declutter 2026-12-18: the toolbar keeps only import and the two
+   free downloads; account, language, the other views and backup/restore
+   live in the More menu, reset last and separated inside it. Destructive
+   actions are quiet until hover/focus and sit separated or behind a
+   disclosure, never as the loudest thing on the card. Every toolbar and
+   menu control is at least 44px tall, and on a phone the toolbar is two
+   rows: import + More, then the two free downloads. */
+.actions { gap: 6px; }
+.actions > button { min-height: 44px; }
+.actions .download-free { min-height: 44px; font-weight: 600; white-space: nowrap; }
+.more-actions { position: relative; }
+.more-actions summary {
+  list-style: none; cursor: pointer; font: inherit; color: var(--muted);
+  padding: 6px 8px; border-radius: 9px; min-height: 44px;
+  display: inline-flex; align-items: center;
+}
+.more-actions summary::-webkit-details-marker { display: none; }
+.more-actions summary:hover { background: var(--wash); color: var(--ink); }
+.more-menu {
+  position: absolute; inset-inline-end: 0; top: calc(100% + 6px); z-index: 20;
+  display: flex; flex-direction: column; align-items: stretch; gap: 2px;
+  min-width: 220px; padding: 6px; background: var(--paper);
+  border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: 0 6px 18px rgba(20, 20, 20, 0.12), 0 18px 40px rgba(20, 20, 20, 0.10);
+}
+.more-menu button { text-align: start; min-height: 44px; }
+.more-sep { height: 1px; margin: 4px 8px; background: var(--line); }
+#nav-apps.on, #nav-cover.on { background: var(--wash); color: var(--ink); font-weight: 600; }
+button.ghost.danger.danger-quiet { color: var(--muted); font-size: 13px; }
+button.ghost.danger.danger-quiet:hover,
+button.ghost.danger.danger-quiet:focus-visible { color: #b42318; background: #fdf0ee; }
+.version-delete { margin-inline-start: auto; min-height: 44px; }
+.danger-zone { margin-inline-start: auto; }
+.danger-zone summary {
+  list-style: none; cursor: pointer; color: var(--muted); font-size: 13px;
+  padding: 6px 8px; border-radius: 9px; min-height: 44px;
+  display: inline-flex; align-items: center;
+}
+.danger-zone summary::-webkit-details-marker { display: none; }
+.danger-zone summary:hover { background: var(--wash); color: var(--ink); }
+.danger-zone-body { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.danger-zone-body button { min-height: 44px; }
+.check-summary { margin: 0; font-size: 12px; color: var(--muted); }
+.rating-card, .ats-card { padding: 12px 15px 13px; }
+.ats-card .cover-posting { min-height: 64px; margin-top: 8px; }
+@media (max-width: 900px) {
+  .actions { grid-template-columns: 1fr 1fr; }
+  .actions > button { min-height: 44px; }
+  .actions #import { order: 1; }
+  .actions .more-actions { order: 2; }
+  .actions .more-actions summary { width: 100%; justify-content: center; min-height: 44px; }
+  .actions #download { order: 3; grid-column: auto; }
+  .actions #download-docx { order: 4; }
+  .actions .download-free { min-height: 46px; padding-inline: 6px; }
+  .more-menu { min-width: min(240px, 80vw); }
+}
