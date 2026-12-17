@@ -649,7 +649,9 @@ function openImport() {
       parsed = parseCv(lines);
       if (!parsed.fields.length) { review.replaceChildren(h('p', { class: 'import-hint' }, t('importNothing'))); return; }
       const uncertain = parsed.fields.filter(f => f.confidence < 0.7).length;
-      review.replaceChildren(
+      // replaceChildren() stringifies a null child, so a conditional row has to be filtered out rather than passed
+      // as null: the sheet printed a bare "null" above the first row for every file that had an uncertain field.
+      review.replaceChildren(...[
         h('p', { class: 'import-hint' }, t('importFound')),
         // A line the extractor read across a hole may be missing a letter, so the sheet says so once at the top and
         // marks each affected row, rather than letting the person add a mangled value as if the file had said it.
@@ -668,7 +670,8 @@ function openImport() {
               h('span', { class: 'rev-value', dir: 'auto' }, importValue(f)),
               f.source && f.source !== importValue(f) ? h('span', { class: 'rev-source', dir: 'auto' }, `${t('importSource')}: ${f.source.length > 90 ? `${f.source.slice(0, 88)}…` : f.source}`) : null));
         }),
-        parsed.skipped.length ? h('p', { class: 'import-hint' }, `${parsed.skipped.length} ${t('importSkipped')}: ${parsed.skipped.slice(0, 3).map(s => s.line).join(' · ')}`) : null);
+        parsed.skipped.length ? h('p', { class: 'import-hint' }, `${parsed.skipped.length} ${t('importSkipped')}: ${parsed.skipped.slice(0, 3).map(s => s.line).join(' · ')}`) : null,
+      ].filter(Boolean));
       applyBtn.disabled = false;
     } catch (err) {
       review.replaceChildren(h('p', { class: 'import-hint' }, String(err.message || err)));
@@ -683,12 +686,20 @@ function openImport() {
   });
 }
 
-// Writes the chosen values into the document. A section replaces its list outright (there is no honest way to merge two
-// lists of jobs), and a CV that was empty takes the imported language so its page is not blank after the import.
+// An import produces a CV; it does not edit the one that happens to be open. A field the file does not carry has to stay
+// empty, or the new CV inherits a stranger's summary and jobs: a real PDF imported into an open CV came out carrying the
+// previous CV's employer and link, and a DOCX imported after it carried the previous CV's name. The CV that was open is
+// kept in the document as a second CV rather than thrown away.
 function applyImport(parsed, chosen) {
   const loc = parsed.locale;
+  const previous = cvIsEmpty() ? null : { ...cv(), id: uid('v') };
+  const fresh = blankDoc();
+  const nextCv = fresh.cvs[0];
+  nextCv.id = cvId;
+  nextCv.locale = loc;
+  doc.profile = fresh.profile;
+  doc.cvs = previous ? [nextCv, previous] : [nextCv];
   const P = doc.profile;
-  const wasEmpty = cvIsEmpty();
   let n = 0;
   for (const f of chosen) {
     const p = f.path;
@@ -712,7 +723,6 @@ function applyImport(parsed, chosen) {
       n++;
     }
   }
-  if (wasEmpty && cv().locale !== loc) cv().locale = loc;
   touch();
   rerender();
   schedulePreview();

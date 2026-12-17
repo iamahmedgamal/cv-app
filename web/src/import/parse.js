@@ -104,7 +104,7 @@ const EMAIL = /[A-Za-z0-9._%+'-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
 const URL = /((https?:\/\/)?(www\.)?(linkedin\.com|github\.com|gitlab\.com|behance\.net|dribbble\.com|medium\.com|x\.com|twitter\.com)\/[^\s,;|]+)|((https?:\/\/)[^\s,;|]+)/i;
 // A phone number: 8 to 15 digits, allowing spaces, dashes, dots, parentheses and one leading plus. Anchored on a run so
 // a year range ("2019 - 2021") and a date ("01/2022") are not read as a phone.
-const PHONE = /(\+?\d[\d\s().-]{6,18}\d)/;
+const PHONE = /(\(?\+?\d[\d\s().-]{6,18}\d\)?)/;
 const MONTHS = {
   jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12,
   january: 1, february: 2, march: 3, april: 4, june: 6, july: 7, august: 8, september: 9, october: 10, november: 11, december: 12,
@@ -272,11 +272,14 @@ export function parseCv(rawLines, opts = {}) {
   if (nameLine) {
     profile.personal.fullName[locale] = nameLine.text;
     add('personal.fullName', 'name', nameLine.text, nameLine.text, sized.length ? 0.95 : 0.8);
-    // The headline is the next non-contact line in the header, if there is one before the first section.
+    // The headline is the next non-contact line in the header, if there is one before the first section. A postal
+    // address is not a headline: "100 Main Street - Dahlonega, GA 30533" sits right under the name on a real CV and
+    // would otherwise become the job title the person has to delete on every import.
+    const looksLikeAddress = (s) => /\d/.test(s) && (/,\s*\S/.test(s) || /\b\d{4,6}\b/.test(s) || /^\s*\d+\s+\S/.test(s));
     const idx = head.indexOf(nameLine);
     for (let i = idx + 1; i < head.length; i++) {
       const t = head[i].text;
-      if (contactOnly(t) || headingKind(t) || t.length > 90) continue;
+      if (contactOnly(t) || headingKind(t) || t.length > 90 || looksLikeAddress(t)) continue;
       if (sized.length && head[i].size && head[i].size >= nameLine.size) continue;
       profile.personal.headline[locale] = t;
       add('personal.headline', 'headline', t, t, 0.7);
