@@ -128,7 +128,7 @@ function paintSync() {
   const who = user && user.email ? ` · ${user.email}` : '';
   const syncLabel = !user ? (uiLang === 'ar' ? 'بدون حساب — المزامنة اختيارية' : 'no account — sync is optional')
     : uploadChoice === 'pending' ? (uiLang === 'ar' ? `داخل بحسابك${who} — اختر مصير سيرتك` : `signed in${who} — choose what happens to this CV`)
-    : uploadChoice === 'device' ? (uiLang === 'ar' ? `سيرتك على الجهاز — مش مرفوعة للحساب${who}` : `on this device — not uploaded${who}`)
+    : uploadChoice === 'device' ? (uiLang === 'ar' ? `سيرتك على الجهاز — غير مرفوعة إلى الحساب${who}` : `on this device — not uploaded${who}`)
     : syncState === 'synced' ? (uiLang === 'ar' ? `متزامن مع حسابك${who}` : `synced to your account${who}`)
     : syncState === 'error' ? (uiLang === 'ar' ? 'المزامنة فشلت، والنسخة المحلية محفوظة' : 'sync failed, local copy is safe')
     : (uiLang === 'ar' ? 'بيزامن…' : 'syncing…');
@@ -161,14 +161,14 @@ function paintChoice() {
     box.replaceChildren(
       h('strong', {}, ar ? 'دخلت بحسابك' : 'You are signed in'),
       h('span', {}, ar
-        ? `الحساب (${who}) فاضي، والسيرة اللي على الجهاز فيها شغل مكتوب. مش هرفعها لوحدي — اختار:`
+        ? `الحساب (${who}) فارغ، والسيرة على هذا الجهاز تحمل عملًا مكتوبًا. لن أرفعها من تلقاء نفسي — اختر:`
         : `The account (${who}) is empty and this device already holds a CV. Nothing is uploaded until you choose:`),
       upload, keep);
   } else {
     box.replaceChildren(
       h('strong', {}, ar ? 'سيرتك على الجهاز' : 'Your CV is on this device'),
       h('span', {}, ar
-        ? `مش مرفوعة للحساب (${who}). تقدر ترفعها في أي وقت، وساعتها بس هتتزامن.`
+        ? `غير مرفوعة إلى الحساب (${who}). يمكنك رفعها في أي وقت، وعندها فقط ستتزامن.`
         : `Not uploaded to ${who}. You can upload it at any time, and only then does it sync.`),
       upload);
   }
@@ -206,7 +206,7 @@ function paintConflict() {
   const kids = [h('strong', {}, ar ? 'تعارض مزامنة' : 'Sync conflict')];
   if (profile) {
     kids.push(h('span', {}, ar
-      ? `بيانات الحساب وبيانات هذا الجهاز مختلفان. احتفظنا بـ${profile.kept === 'local' ? 'نسخة هذا الجهاز لأنها الأحدث' : 'نسخة الحساب لأنها الأحدث'}، وتقدر تبدّل كل قسم لوحده:`
+      ? `بيانات الحساب وبيانات هذا الجهاز مختلفتان. احتفظنا بـ${profile.kept === 'local' ? 'نسخة هذا الجهاز لأنها الأحدث' : 'نسخة الحساب لأنها الأحدث'}، ويمكنك تبديل كل قسم على حدة:`
       : `Your account and this device differ. We kept the ${profile.kept === 'local' ? 'device copy because it is newer' : 'account copy because it is newer'}; flip any section on its own:`));
     for (const sec of profile.sections || []) {
       kids.push(h('button', { class: 'ghost', type: 'button', onclick: () => {
@@ -235,7 +235,7 @@ function paintConflict() {
     } }, ar ? `«${c.name}»: استخدم النسخة الأخرى` : `"${c.name}": use the other copy`));
   }
   kids.push(h('button', { class: 'ghost', type: 'button', onclick: () => { syncConflict = null; paintSync(); } },
-    ar ? 'تمام، خليها كده' : 'Keep it this way'));
+    ar ? 'حسنًا، أبقِها كما هي' : 'Keep it this way'));
   box.replaceChildren(...kids);
 }
 
@@ -451,7 +451,7 @@ function versionsCard() {
   return h('section', { class: 'card versions-card' },
     h('h2', {}, ar ? 'نسخ السيرة' : 'CV versions'),
     h('p', { class: 'import-hint' }, ar
-      ? 'بياناتك الأساسية واحدة، وكل نسخة لها قالبها ولغتها وترتيب أقسامها — نسخة لكل وظيفة من غير ما تعيد الكتابة.'
+      ? 'بياناتك الأساسية واحدة، ولكل نسخة قالبها ولغتها وترتيب أقسامها — نسخة لكل وظيفة دون إعادة الكتابة.'
       : 'One shared profile; each version owns its template, language and section order — a version per job without retyping.'),
     h('div', { class: 'version-list' }, doc.cvs.map(v =>
       h('button', { class: `version-chip${v.id === cvId ? ' on' : ''}`, onclick: () => { cvId = v.id; doc.activeCvId = v.id; saveDoc(doc); rerender(); schedulePreview(); } },
@@ -505,7 +505,7 @@ function accountCard() {
     h('h2', {}, ar ? 'الحساب والمزامنة' : 'Account and sync'),
     h('p', { class: 'import-hint' }, user
       ? (ar ? `مسجّل بـ${user.email || ''}. السيرة تتزامن، ولو مسحت التطبيق ورجعت تلاقيها.` : `Signed in as ${user.email || ''}. Your CV syncs, so reinstalling finds it again.`)
-      : (ar ? 'تقدر تكتب وتحمّل PDF وWord من غير حساب. الحساب للمزامنة بس: لو غيّرت جهازك أو مسحت التطبيق تلاقي سيرتك.' : 'Write and download PDF and Word with no account. An account is only for sync: change phones or reinstall and your CV is there.')),
+      : (ar ? 'يمكنك الكتابة والتنزيل بصيغة PDF وWord دون حساب. الحساب للمزامنة فقط: إذا غيّرت جهازك أو حذفت التطبيق وجدت سيرتك.' : 'Write and download PDF and Word with no account. An account is only for sync: change phones or reinstall and your CV is there.')),
     h('div', { class: 'version-actions' },
       h('button', { class: 'ghost', onclick: accountClick }, user ? (ar ? 'تسجيل الخروج' : 'Sign out') : (ar ? 'دخول بـGoogle للمزامنة' : 'Sign in with Google to sync')),
       user ? h('button', { class: 'ghost danger', onclick: deleteAccountClick }, ar ? 'حذف الحساب وكل البيانات' : 'Delete account and all data') : null,
@@ -529,7 +529,7 @@ async function deleteAccountClick() {
   }
   const names = doc.cvs.map(c => c.name).filter(Boolean).join('، ');
   if (!confirm(ar
-    ? `حذف حسابك وكل سيرك من السحابة نهائيًا؟ اللي هيتمسح: ${doc.cvs.length} نسخة (${names}) وبياناتك الشخصية. لا يمكن التراجع.`
+    ? `حذف حسابك وكل سيرك من السحابة نهائيًا؟ الذي سيُحذف: ${doc.cvs.length} نسخة (${names}) وبياناتك الشخصية. لا يمكن التراجع.`
     : `Permanently delete your account and every synced CV? This removes ${doc.cvs.length} version(s) (${names}) and your profile. This cannot be undone.`)) return;
   clearTimeout(remoteTimer);
   try {
@@ -622,7 +622,7 @@ function editor() {
       ltRow(t('drivingLicense'), personal, 'drivingLicense'),
       photoField(personal),
       h('p', { class: 'import-hint warn-text' }, uiLang === 'ar'
-        ? 'الصورة اختيارية ومقفولة افتراضيًا: أنظمة ATS تتجاهلها، وبعض جهات التوظيف تفضّل سيرة من غير صورة.'
+        ? 'الصورة اختيارية ومعطّلة افتراضيًا: أنظمة ATS تتجاهلها، وبعض جهات التوظيف تفضّل سيرة دون صورة.'
         : 'The photo is optional and off by default: ATS systems ignore it, and some employers prefer no photo.'),
       h('div', { class: 'toggles' },
         fieldToggle('personal.photo', t('photo'), false),
@@ -634,7 +634,7 @@ function editor() {
 
     h('section', { class: 'card' }, h('h2', {}, t('summary')), ltRow('', P, 'summary', { multiline: true }),
       h('p', { class: 'import-hint' }, uiLang === 'ar'
-        ? 'مثال بصياغة بشرية: «محاسب بخبرة في إقفال الشهر والتقارير الضريبية، أعمل بدقة وألتزم بالمواعيد.» — اكتب ما ينطبق عليك، من غير أرقام مخترعة.'
+        ? 'مثال بصياغة بشرية: «محاسب بخبرة في إقفال الشهر والتقارير الضريبية، أعمل بدقة وألتزم بالمواعيد.» — اكتب ما ينطبق عليك، دون أرقام مخترعة.'
         : 'A human example: "Accountant experienced in month-end closing and tax reporting, accurate and deadline-driven." Write what is true of you, with no invented numbers.')),
 
     group(t('experience'), P.experience, (e) => [
@@ -789,7 +789,7 @@ function fitLabel({ pages, level, reached, natural }) {
   const base = pagesLabel(pages);
   if (!level) return base;
   if (reached) return `${base} · ${uiLang === 'ar' ? 'مضغوط لمستوى' : 'fit level'} ${level}`;
-  return `${base} · ${uiLang === 'ar' ? `مش ممكن تنزل تحت ${natural}` : `cannot fit under ${natural}`}`;
+  return `${base} · ${uiLang === 'ar' ? `لا يمكن أن تنزل تحت ${natural}` : `cannot fit under ${natural}`}`;
 }
 
 function pagesLabel(n) {
@@ -825,7 +825,7 @@ function paintLangHint(resolved, empty) {
     ? `السيرة دي متظبطة على ${name(cur)} وحقول ${name(cur)} فاضية.`
     : `This CV prints in ${name(cur)}, and its ${name(cur)} fields are empty.`;
   box.querySelector('span').textContent = uiLang === 'ar'
-    ? `النص اللي كتبته موجود في حقول ${name(other)}، عشان كده الصفحة بتطلع فاضية.`
+    ? `النص الذي كتبته موجود في حقول ${name(other)}، ولذلك تظهر الصفحة فارغة.`
     : `Your text is in the ${name(other)} fields, so the page comes out blank.`;
   const btn = box.querySelector('button');
   btn.textContent = uiLang === 'ar' ? `حوّل السيرة لـ${name(other)}` : `Switch this CV to ${name(other)}`;
@@ -969,7 +969,7 @@ function openImport() {
   const input = h('input', { type: 'file', accept: '.pdf,.docx,.txt,application/pdf', class: 'file-input', id: 'import-file', dir: 'ltr' });
   const review = h('div', { class: 'review', id: 'import-review' });
   const hint = h('p', { class: 'import-hint' }, t('importHint') + ' ' + (uiLang === 'ar'
-    ? 'القراءة والترتيب بيحصلوا على جهازك: الملف ما بيطلعش بره، والخبرة والتعليم بيترتبوا الأحدث أولًا. الأقسام المستوردة بتندمج مع اللي كتبته — مفيش حاجة بتتمسح، والمكرر بيتلغي.'
+    ? 'القراءة والترتيب يحدثان على جهازك: الملف لا يخرج منه، وتُرتَّب الخبرة والتعليم من الأحدث أولًا. الأقسام المستوردة تندمج مع ما كتبته — لا يُحذف شيء، ويُلغى المكرر.'
     : 'Reading and arranging happen on your device: the file never leaves it, and experience and education are ordered newest first. Imported sections merge with what you already wrote — nothing is deleted, duplicates are skipped.'));
   const applyBtn = h('button', { class: 'primary', disabled: true, id: 'import-apply' }, t('importApply'));
   // LinkedIn sign-in cannot fill a CV: OIDC returns only name/email/picture, and the full profile
@@ -978,7 +978,7 @@ function openImport() {
   const linkedInBox = h('div', { class: 'linkedin-import' },
     h('strong', {}, uiLang === 'ar' ? 'استورد من LinkedIn (PDF)' : 'Import from LinkedIn (PDF)'),
     h('p', { class: 'import-hint' }, uiLang === 'ar'
-      ? 'افتح بروفايلك على LinkedIn ← More (المزيد) ← Save to PDF، وبعدين ارفع الملف هنا. تسجيل الدخول بـLinkedIn بيدينا الاسم والإيميل بس، فالملف ده هو اللي فيه خبرتك وتعليمك ومهاراتك — وهتراجع كل حقل قبل ما يتضاف.'
+      ? 'افتح ملفك على LinkedIn ← More (المزيد) ← Save to PDF، ثم ارفع الملف هنا. تسجيل الدخول بـLinkedIn يمنحنا الاسم والإيميل فقط، فالملف هو ما يحمل خبرتك وتعليمك ومهاراتك — وستُراجع كل حقل قبل إضافته.'
       : 'Open your LinkedIn profile -> More -> Save to PDF, then upload that file here. Signing in with LinkedIn only gives us your name and email, so this file is what carries your experience, education and skills — and you review every field before it is added.'),
     h('button', { class: 'ghost', type: 'button', id: 'import-linkedin', onclick: () => input.click() },
       uiLang === 'ar' ? 'اختر ملف LinkedIn PDF' : 'Choose the LinkedIn PDF'));
@@ -1035,11 +1035,11 @@ function openImport() {
         // A line the extractor read across a hole may be missing a letter, so the sheet says so once at the top and
         // marks each affected row, rather than letting the person add a mangled value as if the file had said it.
         uncertain ? h('p', { class: 'import-hint', id: 'import-check-note' },
-          uiLang === 'ar' ? `${uncertain} حقل غير مؤكد ومتروك من غير تعليم — علّم عليه بنفسك لو صح.` : `${uncertain} uncertain field(s) left unticked — tick them yourself if they are right.`) : null,
+          uiLang === 'ar' ? `${uncertain} حقل غير مؤكد وتُرِك دون تعليم — علّم عليه بنفسك إن كان صحيحًا.` : `${uncertain} uncertain field(s) left unticked — tick them yourself if they are right.`) : null,
         h('div', { class: 'version-actions' },
           h('button', { class: 'ghost', type: 'button', onclick: bulk('confident') }, uiLang === 'ar' ? 'المؤكد بس' : 'Confident only'),
           h('button', { class: 'ghost', type: 'button', onclick: bulk('all') }, uiLang === 'ar' ? 'الكل' : 'All'),
-          h('button', { class: 'ghost', type: 'button', onclick: bulk('none') }, uiLang === 'ar' ? 'ولا حاجة' : 'None')),
+          h('button', { class: 'ghost', type: 'button', onclick: bulk('none') }, uiLang === 'ar' ? 'لا شيء' : 'None')),
         ...parsed.fields.map((f) => {
           const box = h('input', { type: 'checkbox', checked: startsTicked(f) });
           boxes.push(box);
@@ -1123,7 +1123,7 @@ function applyImport(parsed, chosen) {
 function resetClick() {
   if (!confirm(t('confirmReset'))) return;
   if (user && !confirm(uiLang === 'ar'
-    ? 'إنت مسجّل دخول: البدء من جديد هيمسح سيرتك من السحابة كمان، وكل أجهزتك هتلاقيها فاضية. متأكد إنك عايز تمسح السحابة؟'
+    ? 'أنت مسجّل الدخول: البدء من جديد يمحو سيرتك من السحابة أيضًا، وستجد كل أجهزتك فارغة. هل تريد محو النسخة السحابية؟'
     : 'You are signed in: starting over also erases your CV from the cloud, and every device will find it empty. Erase the cloud copy too?')) return;
   const fresh = blankDoc();
   Object.assign(doc, fresh);
