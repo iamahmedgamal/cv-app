@@ -82,6 +82,8 @@ function paint() {
 document.getElementById('lang').addEventListener('click', () => {
   lang = lang === 'ar' ? 'en' : 'ar';
   localStorage.setItem('cv-studio.landing', lang);
+  // The editor reads cv-studio.ui; writing the choice to both keys is what keeps one choice one choice.
+  localStorage.setItem('cv-studio.ui', lang);
   paint();
 });
 paint();

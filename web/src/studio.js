@@ -117,8 +117,11 @@ export function keywordMatch(doc, cv, posting) {
   const fold = (w) => (w.length > 4 && w.startsWith('ال') ? w.slice(2) : w);
   const tokensOf = (text) => (String(text || '').toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}+#.-]{2,}/gu) || []).map(fold);
   const typed = [];
+  // A catalogue value is not a word the CV says: marital status "single" matched a posting that said "single" and the
+  // person was told their CV carries a keyword it never prints.
+  const CATALOGUE = new Set(['maritalStatus', 'militaryStatus', 'birthDate', 'drivingLicense']);
   const walk = (v, key) => {
-    if (key === 'id' || key === 'photo') return;
+    if (key === 'id' || key === 'photo' || CATALOGUE.has(key)) return;
     if (typeof v === 'string') typed.push(v);
     else if (Array.isArray(v)) v.forEach(x => walk(x));
     else if (v && typeof v === 'object') Object.entries(v).forEach(([k, x]) => walk(x, k));

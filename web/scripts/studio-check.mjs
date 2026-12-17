@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { SIX_TEMPLATES, migrateTemplateId, atsCheck, keywordMatch, duplicateCv, languageTwin, deleteCv, importStartsTicked, arrangeImportedSection, mergeImportedSection, jsonBackup, parseBackup, docxBytes, crc32, archiveLiveVersions, ensureActiveProfile, switchCvProfile } from '../src/studio.js';
 import { mergeOnSignIn, pdfFileName, planSave, readAccount, signInPlan } from '../src/shape.js';
 import { normalizeDoc, profileHasText } from '../src/doc.js';
+import { rateCv } from '../src/rate.js';
 import { parseCv } from '../src/import/parse.js';
 
 let n = 0;
@@ -343,4 +344,30 @@ ok('a document title is not the person\'s name', () => {
     'EXPERIENCE', 'Senior Accountant', 'Delta Audit', 'January 2019 - Present', 'Closed the annual books.',
   ].map(text => ({ text })));
   assert.equal(parsed.profile.personal.fullName.en, 'Samira Hassan', `the name came out as ${JSON.stringify(parsed.profile.personal.fullName.en)}`);
+});
+
+ok('the rating counts what the page prints, not the other language', () => {
+  const d = { profile: { personal: { fullName: { ar: '', en: 'Samira Hassan' }, headline: { ar: '', en: 'Accountant' }, email: 'a@b.co', phone: '+20 100 000 0000' }, summary: { ar: '', en: 'x' }, experience: [], education: [], skills: [], languages: [], courses: [] }, cvs: [] };
+  const arCv = { id: 'cv1', locale: 'ar', templateId: 'ats', preset: 'international', sections: [], fields: {}, style: {} };
+  const rated = rateCv({ doc: d, cv: arCv, pageCount: 1 });
+  const ids = rated.findings.map(f => f.id);
+  assert.ok(ids.includes('no_name'), `an Arabic page with no Arabic name was rated as named (${JSON.stringify(ids)})`);
+});
+
+ok('a word from a catalogue field is not a match in the job posting', () => {
+  const d = { profile: { personal: { fullName: { ar: '', en: 'Samira' }, maritalStatus: 'single', militaryStatus: 'exempt', email: 'a@b.co' }, summary: { ar: '', en: 'Accountant' }, experience: [], education: [], skills: [], languages: [], courses: [] } };
+  const cv = { id: 'cv1', locale: 'en', templateId: 'ats', preset: 'international', sections: [], fields: {}, style: {} };
+  const m = keywordMatch(d, cv, 'single accountant wanted');
+  assert.equal(m.matched.includes('single'), false, 'a marital-status value was counted as a keyword the CV carries');
+  assert.ok(m.matched.includes('accountant'), 'a real word from the CV stopped matching');
+});
+
+ok('a current job covers the years after it, so no gap is invented', () => {
+  const d = { profile: { personal: { fullName: { ar: '', en: 'S' }, email: 'a@b.co', phone: '12345678' }, summary: { ar: '', en: 'x' }, experience: [
+    { title: { ar: '', en: 'A' }, company: { und: 'X' }, start: '2010-01', end: '2015-01', bullets: [{ text: { ar: '', en: 'b' } }] },
+    { title: { ar: '', en: 'B' }, company: { und: 'Y' }, start: '2020-01', end: '', bullets: [{ text: { ar: '', en: 'b' } }] },
+  ], education: [{ degree: { ar: '', en: 'BSc' }, school: { ar: '', en: 'U' } }], skills: [{ name: { und: 'Excel' } }], languages: [{ name: { ar: '', en: 'English' }, level: 'fluent' }], courses: [] }, cvs: [] };
+  const cv = { id: 'cv1', locale: 'en', templateId: 'ats', preset: 'international', sections: [], fields: {}, style: {} };
+  const ids = rateCv({ doc: d, cv, pageCount: 1 }).findings.map(f => f.id);
+  assert.equal(ids.includes('gap'), true, 'the real five-year gap between the two jobs was not reported');
 });

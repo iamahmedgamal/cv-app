@@ -37,7 +37,11 @@ const word = (group, value) => ((WORDS[uiLang] || WORDS.en)[group] || {})[value]
 
 const doc = loadDoc();
 let cvId = doc.activeCvId || doc.cvs[0].id;
-let uiLang = (localStorage.getItem('cv-studio.ui') || (currentCv(doc, cvId).locale === 'ar' ? 'ar' : 'en'));
+// The landing page asks for a language before the editor exists. It wrote its own key, so picking English there opened
+// an Arabic editor; the choice is one choice now.
+let uiLang = (localStorage.getItem('cv-studio.ui')
+  || localStorage.getItem('cv-studio.landing')
+  || (currentCv(doc, cvId).locale === 'ar' ? 'ar' : 'en'));
 let lastPdf = null;
 let lastPdfText = null; // text extracted back out of the last exported PDF; null = not measured yet
 let lastPages = 0;
@@ -236,6 +240,9 @@ function paintConflict() {
       const i = doc.cvs.findIndex(x => x.id === c.id);
       if (i >= 0) doc.cvs[i] = { ...other, updatedAtMillis: Date.now() };
       syncConflict.cvs = syncConflict.cvs.filter(x => x.id !== c.id);
+      // A flipped copy can belong to another person: the editor must not stay on it while showing the live profile.
+      cvId = ensureActiveProfile(doc) || cvId;
+      doc.activeCvId = cvId;
       touch(false); rerender(); schedulePreview(); paintSync();
     } }, ar ? `«${c.name}»: استخدم النسخة الأخرى` : `"${c.name}": use the other copy`));
   }
@@ -907,7 +914,7 @@ function paintLangHint(resolved, empty) {
     : `Your text is in the ${name(other)} fields, so the page comes out blank.`;
   const btn = box.querySelector('button');
   btn.textContent = uiLang === 'ar' ? `حوّل السيرة لـ${name(other)}` : `Switch this CV to ${name(other)}`;
-  btn.onclick = () => { cv().locale = other; saveDoc(doc); rerender(); schedulePreview(); };
+  btn.onclick = () => { cv().locale = other; touch(false); rerender(); };
 }
 
 function schedulePreview() {
