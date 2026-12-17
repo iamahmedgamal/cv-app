@@ -209,6 +209,22 @@ function headingKind(text) {
   return null;
 }
 
+// Some PDFs carry no readable text layer at all: a CV saved from an old Word or a legacy Arabic font keeps its
+// glyphs in the Presentation Forms block (U+FB50-FDFF, U+FE70-FEFF) and hands over runs like "¢SƒG" beside them. Read
+// as a CV that becomes two rows of symbols presented as a name and a job title. The share of Arabic characters sitting
+// in those blocks is the measure: a modern export writes none of them, and a legacy one is mostly them.
+export const UNREADABLE_PRESENTATION_SHARE = 0.3;
+const PRESENTATION_FORM = /[\uFB50-\uFDFF\uFE70-\uFEFF]/u;
+const ANY_ARABIC = /[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/u;
+export function textLayerUnreadable(lines) {
+  const all = lines.map(l => l.text).join(' ');
+  const arabic = [...all].filter(c => ANY_ARABIC.test(c));
+  if (!arabic.length) return { unreadable: false, share: 0, arabic: 0 };
+  const presented = arabic.filter(c => PRESENTATION_FORM.test(c)).length;
+  const share = presented / arabic.length;
+  return { unreadable: share > UNREADABLE_PRESENTATION_SHARE, share, arabic: arabic.length };
+}
+
 // ---------------------------------------------------------------- the parser
 
 /**
@@ -223,6 +239,16 @@ export function parseCv(rawLines, opts = {}) {
   const lines = rawLines
     .map(l => ({ text: clean(l.text), size: l.size || 0, hole: Boolean(l.hole) }))
     .filter(l => l.text.length > 0);
+
+  // Nothing is read out of a text layer that is not text: the sheet says so and stops, instead of offering rows of
+  // symbols for the person to tick.
+  const quality = textLayerUnreadable(lines);
+  if (quality.unreadable) {
+    return {
+      locale: 'ar', garbled: true, quality, profile: null, fields: [], skipped: [],
+      counts: { lines: lines.length, fields: 0, low: 0 },
+    };
+  }
 
   const all = lines.map(l => l.text).join(' ');
   const locale = opts.locale || (arabicCount(all) > latinCount(all) * 0.35 ? 'ar' : 'en');

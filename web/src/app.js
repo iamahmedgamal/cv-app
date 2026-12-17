@@ -1022,6 +1022,12 @@ function openImport() {
       const lines = await readFileLines(file);
       if (!lines.length) { review.replaceChildren(h('p', { class: 'import-hint' }, t('importNoText'))); return; }
       parsed = parseCv(lines);
+      if (parsed.garbled) {
+        review.replaceChildren(h('p', { class: 'import-hint', id: 'import-unreadable' }, uiLang === 'ar'
+          ? 'نص هذا الملف غير مقروء — جرّب تصديره مرة أخرى، أو ارفع صورة أوضح.'
+          : 'This file\'s text cannot be read — try exporting it again, or upload a clearer image.'));
+        return;
+      }
       if (!parsed.fields.length) { review.replaceChildren(h('p', { class: 'import-hint' }, t('importNothing'))); return; }
       // A field this device already holds text for is the person's own writing: the imported value starts
       // unticked, so one press of apply cannot replace the name or the summary they typed.
