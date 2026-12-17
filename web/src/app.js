@@ -538,7 +538,9 @@ function versionsCard() {
         const twin = languageTwin(doc, cvId);
         cvId = twin.id; doc.activeCvId = twin.id; touch(false); rerender(); schedulePreview();
       } }, ar ? 'النسخة الإنجليزية/العربية' : 'Arabic/English twin'),
-      doc.cvs.length > 1 ? h('button', { class: 'ghost danger', onclick: () => {
+      // Quiet until it is pointed at: a red button sitting in a row of ordinary ones is a button that gets pressed by
+      // accident. The confirmation is unchanged.
+      doc.cvs.length > 1 ? h('button', { class: 'ghost danger danger-quiet', onclick: () => {
         if (!confirm(ar ? `حذف نسخة «${cv().name}»؟ البيانات الأساسية تفضل.` : `Delete version "${cv().name}"? The shared profile stays.`)) return;
         dropLocalArchive(cvId); deleteCv(doc, cvId); cvId = ensureActiveProfile(doc) || doc.activeCvId; doc.activeCvId = cvId; touch(false); rerender(); schedulePreview();
       } }, ar ? 'حذف هذه النسخة' : 'Delete this version') : null));
@@ -583,6 +585,9 @@ function accountCard() {
       : (ar ? 'يمكنك الكتابة والتنزيل بصيغة PDF وWord دون حساب. الحساب للمزامنة فقط: إذا غيّرت جهازك أو حذفت التطبيق وجدت سيرتك.' : 'Write and download PDF and Word with no account. An account is only for sync: change phones or reinstall and your CV is there.')),
     h('div', { class: 'version-actions' },
       h('button', { class: 'ghost', onclick: accountClick }, user ? (ar ? 'تسجيل الخروج' : 'Sign out') : (ar ? 'دخول بـGoogle للمزامنة' : 'Sign in with Google to sync')),
+      h('details', { class: 'danger-zone' },
+        h('summary', { class: 'ghost danger-quiet' }, ar ? 'إجراءات الحذف' : 'Delete actions'),
+        h('div', { class: 'more-menu' },
       user ? h('button', { class: 'ghost danger', onclick: deleteAccountClick }, ar ? 'حذف الحساب وكل البيانات' : 'Delete account and all data') : null,
       h('button', { class: 'ghost danger', onclick: async () => {
         if (!confirm(ar ? 'مسح كل البيانات من هذا الجهاز؟' : 'Erase everything on this device?')) return;
@@ -592,7 +597,7 @@ function accountCard() {
         if (user) { try { await signOutNow(); } catch { /* still erase locally */ } user = null; syncState = 'local'; }
         clearLocalDoc(); Object.assign(doc, blankDoc()); cvId = doc.cvs[0].id; syncConflict = null;
         saveDoc(doc); rerender(); schedulePreview(); paintSync();
-      } }, ar ? 'مسح بيانات هذا الجهاز' : 'Erase this device')));
+      } }, ar ? 'مسح بيانات هذا الجهاز' : 'Erase this device')))));
 }
 
 async function deleteAccountClick() {

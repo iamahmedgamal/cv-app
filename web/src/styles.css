@@ -532,3 +532,9 @@ button.ghost.danger.danger-quiet:focus-visible { color: #b42318; background: #fd
 
 /* The ATS card leads with a count instead of a wall of ticks. */
 .ats-summary { margin: 2px 0 8px; font-size: 13px; color: var(--muted); }
+
+/* The account's destructive actions: one quiet disclosure, so a red button is never sitting in a row of ordinary ones. */
+.danger-zone { position: relative; }
+.danger-zone > summary { list-style: none; cursor: pointer; }
+.danger-zone > summary::-webkit-details-marker { display: none; }
+.danger-zone .more-menu { display: grid; gap: 6px; margin-top: 6px; }
