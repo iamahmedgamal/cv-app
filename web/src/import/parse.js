@@ -19,8 +19,17 @@ export const FIELD_LABELS = {
 const HEADINGS = [
   ['summary', ['summary', 'professional summary', 'profile', 'about', 'about me', 'objective', 'career objective', 'personal statement',
     'نبذة', 'نبذة مهنية', 'ملخص', 'الملخص', 'ملخص مهني', 'الهدف الوظيفي', 'هدف وظيفي', 'عني', 'عنّي', 'الملف الشخصي']],
+  // Real CVs name this section by the kind of work it holds: research, teaching, clinical, volunteer, leadership,
+  // projects. Every one of those is a list of jobs with dates, so they belong in experience. A CV whose section is
+  // called RESEARCH EXPERIENCE used to lose all of it to the "lines we could not place" list.
   ['experience', ['experience', 'work experience', 'professional experience', 'employment', 'employment history', 'work history', 'career history',
-    'الخبرة', 'الخبرات', 'الخبرة العملية', 'الخبرات العملية', 'المسار الوظيفي', 'الخبرة المهنية', 'تاريخ العمل']],
+    'research experience', 'teaching experience', 'clinical experience', 'relevant experience', 'professional background',
+    'internship', 'internships', 'internship experience', 'volunteer experience', 'volunteer work', 'volunteering',
+    'leadership experience', 'leadership activities', 'activities', 'extracurricular activities', 'projects', 'academic projects',
+    'field experience', 'practicum', 'professional training',
+    'الخبرة', 'الخبرات', 'الخبرة العملية', 'الخبرات العملية', 'المسار الوظيفي', 'الخبرة المهنية', 'تاريخ العمل',
+    'الخبرة البحثية', 'الخبرات البحثية', 'الخبرة التدريسية', 'الخبرة التطوعية', 'الأعمال التطوعية', 'المشاريع', 'الأنشطة',
+    'الأنشطة الطلابية', 'التدريب العملي', 'الخبرة الميدانية']],
   ['education', ['education', 'academic background', 'qualifications', 'education and training', 'academic qualifications',
     'التعليم', 'التعليم والمؤهلات', 'المؤهل', 'المؤهلات', 'المؤهلات العلمية', 'الدراسة', 'التعليم والتأهيل']],
   ['skills', ['top skills', 'skills', 'key skills', 'technical skills', 'core skills', 'skills and abilities', 'competencies', 'expertise',

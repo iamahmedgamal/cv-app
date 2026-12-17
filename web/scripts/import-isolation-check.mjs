@@ -39,6 +39,13 @@ async function importFile(file) {
     const hints = [...document.querySelectorAll('.import-hint')].map(h => h.innerText.trim());
     return { rows, hints };
   });
+  // The sheet starts a low-confidence row unticked by design, so a person who wants everything ticks "All" first.
+  const all = await p.$$('button');
+  for (const btn of all) {
+    const label = await p.evaluate(el => el.textContent.trim(), btn);
+    if (/^(All|الكل)$/.test(label)) { await btn.click(); break; }
+  }
+  await sleep(300);
   const buttons = await p.$$('button');
   for (const btn of buttons) {
     const label = await p.evaluate(el => el.textContent.trim(), btn);
@@ -96,7 +103,9 @@ const textA = await textOf(pdfA);
 const textB = await textOf(pdfB);
 
 // One distinctive string per document: the person's name on the first, the first job on the second.
-const A_ONLY = ['Nadine Nighthawk'];
+// The name, and an experience entry from a section called RESEARCH EXPERIENCE: real CVs name that section by the kind
+// of work it holds, and it used to be dropped into "lines we could not place".
+const A_ONLY = ['Nadine Nighthawk', 'UNG Annual Research Conference'];
 const B_ONLY = ['Administrative Intern', 'Methodist'];
 const has = (text, needles) => needles.filter(n => text.includes(n));
 
