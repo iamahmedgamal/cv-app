@@ -973,8 +973,10 @@ async function doRender() {
     if (hint) hint.hidden = !empty;
     const nameHint = document.getElementById('name-hint');
     if (nameHint) {
+      // The hint is about the page, so it reads the page's language only: a CV printing in Arabic with a name written
+      // in English has no name on it, and the fallback to the other language hid exactly that case.
       const fn = (doc.profile.personal && doc.profile.personal.fullName) || {};
-      nameHint.hidden = empty || !!(String(fn[cv().locale] || '').trim() || String(fn.ar || fn.en || '').trim());
+      nameHint.hidden = empty || Boolean(String(fn[cv().locale] || '').trim());
     }
     paintLangHint(resolved, empty);
     setStatus(empty ? '' : fitLabel({ pages, level, reached, natural }), empty ? '' : (reached ? 'ok' : 'warn'));
@@ -1173,6 +1175,11 @@ function openImport() {
         parsed.source === 'linkedin' ? h('p', { class: 'import-hint', id: 'import-linkedin-note' },
           uiLang === 'ar' ? 'ده ملف LinkedIn — راجع الخبرة والتعليم والمهارات قبل ما تضيفهم.' : 'This is a LinkedIn export — check the experience, education and skills before adding them.') : null,
         h('p', { class: 'import-hint' }, t('importFound')),
+        // A file with no name arrives as a CV with a blank line where the name belongs. The sheet says it here, where
+        // the person can still type it, instead of leaving them to find it on the PDF.
+        parsed.noName ? h('p', { class: 'import-hint warn-text', id: 'import-no-name' }, uiLang === 'ar'
+          ? 'هذا الملف لا يحمل اسمًا — اكتبه في البيانات الشخصية بعد الإضافة، وإلا طُبعت السيرة بلا اسم.'
+          : 'This file carries no name — write it in Personal details after adding, or the CV prints without one.') : null,
         parsed.fields.some(f => f.path === 'personal.fullName' && String(f.value || '').trim()) ? null
           : h('p', { class: 'import-hint warn-text', id: 'import-no-name' }, uiLang === 'ar'
             ? 'لم نجد الاسم في الملف. اكتبه بعد الاستيراد من البيانات الشخصية، وسيظهر في أعلى المعاينة.'
