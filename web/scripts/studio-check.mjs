@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { SIX_TEMPLATES, migrateTemplateId, atsCheck, keywordMatch, duplicateCv, languageTwin, deleteCv, importStartsTicked, arrangeImportedSection, mergeImportedSection, jsonBackup, parseBackup, docxBytes, crc32, archiveLiveVersions, ensureActiveProfile, switchCvProfile } from '../src/studio.js';
 import { mergeOnSignIn, pdfFileName, planSave, readAccount, signInPlan } from '../src/shape.js';
-import { normalizeDoc } from '../src/doc.js';
+import { normalizeDoc, profileHasText } from '../src/doc.js';
 import { parseCv } from '../src/import/parse.js';
 
 let n = 0;
@@ -327,4 +327,20 @@ ok('in a document of two people, the losing copies keep their owner', () => {
   const loser = (merged.cvConflicts && merged.cvConflicts[0] && merged.cvConflicts[0].remoteCv) || null;
   assert.ok(loser, 'the merge did not report the copy it set aside');
   assert.equal(loser.profile && loser.profile.personal.fullName.en, 'Ahmed', 'the losing copy does not carry the person it belongs to');
+});
+
+// ---- round 4
+ok('a photo is not text: a CV holding only an image is still empty', () => {
+  const withPhoto = { personal: { fullName: { ar: '', en: '' }, photo: 'data:image/jpeg;base64,AAAA' }, summary: { ar: '', en: '' }, experience: [], education: [], skills: [], languages: [], courses: [] };
+  assert.equal(profileHasText(withPhoto), false, 'the photo was counted as written text, so the download opened on a blank page');
+  const withName = { ...withPhoto, personal: { ...withPhoto.personal, fullName: { ar: '', en: 'Samira' } } };
+  assert.equal(profileHasText(withName), true, 'a real name was not counted');
+});
+
+ok('a document title is not the person\'s name', () => {
+  const parsed = parseCv([
+    'Curriculum Vitae', 'Samira Hassan', 'Accountant', 'samira@example.com',
+    'EXPERIENCE', 'Senior Accountant', 'Delta Audit', 'January 2019 - Present', 'Closed the annual books.',
+  ].map(text => ({ text })));
+  assert.equal(parsed.profile.personal.fullName.en, 'Samira Hassan', `the name came out as ${JSON.stringify(parsed.profile.personal.fullName.en)}`);
 });

@@ -168,6 +168,23 @@ export function dropLocalArchive(id) {
   } catch { /* nothing to drop */ }
 }
 
+// What counts as written: a string a person typed, in any language, anywhere in the profile. A photo is a data URL,
+// not writing — counted as text it made an empty CV look filled, so the download opened on a blank page and the start
+// card that tells the person what to do first was hidden.
+export function profileHasText(profile) {
+  const walk = (value, key) => {
+    if (key === 'id' || key === 'photo') return false;
+    if (typeof value === 'string') {
+      if (/^data:[a-z]+\//i.test(value.trim())) return false;
+      return Boolean(value.trim());
+    }
+    if (Array.isArray(value)) return value.some(v => walk(v));
+    if (value && typeof value === 'object') return Object.entries(value).some(([k, v]) => walk(v, k));
+    return false;
+  };
+  return walk(profile || {});
+}
+
 export function currentCv(doc, cvId) {
   return doc.cvs.find(c => c.id === cvId) || doc.cvs[0];
 }

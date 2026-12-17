@@ -328,8 +328,11 @@ export function parseCv(rawLines, opts = {}) {
 
   // The name: the largest text in the header when the extractor reports font size, else the first line that is not a
   // contact line and reads like a name (2 to 5 words, no digits, no punctuation that belongs to an address).
+  // "Curriculum Vitae" is the name of the document, not of the person. Taken as the name it also pushed the real
+  // name down into the headline, so the CV printed a title where the person belongs.
+  const DOC_TITLE = /^(?:curriculum\s+vitae|curriculum\s+vitæ|resume|resumé|cv|my\s+cv|السيرة\s+الذاتية|سيرة\s+ذاتية|السيره\s+الذاتيه)$/i;
   const contactOnly = (t) => EMAIL.test(t) || (URL.test(t) && t.length < 90) || /^[\d\s+().-]+$/.test(t);
-  const nameCandidates = head.filter(l => !contactOnly(l.text) && !headingKind(l.text)
+  const nameCandidates = head.filter(l => !contactOnly(l.text) && !headingKind(l.text) && !DOC_TITLE.test(l.text.trim())
     && !/[0-9]/.test(l.text) && l.text.length <= 60 && l.text.split(' ').length <= 6);
   const sized = nameCandidates.filter(l => l.size > 0);
   const nameLine = (sized.length ? sized.reduce((a, b) => (b.size > a.size ? b : a)) : nameCandidates[0]) || null;

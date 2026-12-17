@@ -2,7 +2,7 @@
 // resolve.generated.js turns it into the resolved document the template prints, and engine.js compiles that to the
 // PDF shown in the preview and handed to the user on download.
 import { APP_NAME, APP_VERSION } from './brand.js';
-import { loadDoc, saveDoc, blankDoc, currentCv, SECTION_KINDS, uid, watchSaveState, clearLocalDoc, normalizeDoc, syncOwner, setSyncOwner, archiveLocal, localArchive, dropLocalArchive } from './doc.js';
+import { loadDoc, saveDoc, blankDoc, currentCv, SECTION_KINDS, uid, watchSaveState, clearLocalDoc, normalizeDoc, syncOwner, setSyncOwner, profileHasText, archiveLocal, localArchive, dropLocalArchive } from './doc.js';
 import { SIX_TEMPLATES, templateMeta, atsCheck, keywordMatch, duplicateCv, languageTwin, deleteCv, importStartsTicked, arrangeImportedSection, mergeImportedSection, jsonBackup, parseBackup, docxBytes, snapshotProfile, switchCvProfile, archiveLiveVersions, ensureActiveProfile } from './studio.js';
 import { resolve } from './resolve.generated.js';
 import { preview, pdf, warmUp } from './engine.js';
@@ -83,7 +83,7 @@ function typedStrings(value, key) {
   if (value && typeof value === 'object') return Object.entries(value).flatMap(([k, v]) => typedStrings(v, k));
   return [];
 }
-const cvIsEmpty = () => typedStrings(doc.profile).length === 0;
+const cvIsEmpty = () => !profileHasText(doc.profile);
 
 // Only a profile edit moves the profile stamp: a template or section change on this device must not make
 // its (possibly stale) profile look newer than a real profile edit made on another device at sign-in merge.
@@ -619,6 +619,20 @@ async function deleteAccountClick() {
   }
 }
 
+// Every link the CV prints is a link the person can change. The editor showed the first one only, so a second link
+// brought in by a restore or a sync was printed in the PDF and in Word with no way to fix or remove it.
+function linkRows(personal) {
+  personal.links = Array.isArray(personal.links) && personal.links.length ? personal.links : [{ id: 'li', url: '' }];
+  const rows = personal.links.map((link, i) => h('div', { class: 'link-row' },
+    strRow(i === 0 ? t('link') : t('link') + ' ' + (i + 1), link, 'url', { placeholder: 'linkedin.com/in/…' }),
+    personal.links.length > 1
+      ? h('button', { class: 'ghost small', type: 'button', onclick: () => { personal.links.splice(i, 1); touch(); rerender(); } }, '×')
+      : null));
+  return h('div', { class: 'link-list' }, rows,
+    h('button', { class: 'add small', type: 'button', onclick: () => { personal.links.push({ id: uid('ln'), url: '' }); touch(); rerender(); } },
+      `+ ${t('link')}`));
+}
+
 function selectRow(label, obj, key, options, group) {
   const sel = h('select', { class: 'field-input' },
     options.map(o => h('option', { value: o.value, selected: (obj[key] ?? '') === o.value },
@@ -674,7 +688,7 @@ function editor() {
       strRow(t('phone'), personal, 'phone', { type: 'tel' }),
       ltRow(t('city'), personal, 'city'),
       ltRow(t('country'), personal, 'country'),
-      strRow(t('link'), personal.links[0], 'url', { placeholder: 'linkedin.com/in/…' }),
+      linkRows(personal),
       strRow(t('birthDate'), personal, 'birthDate', { type: 'date' }),
       ltRow(t('nationality'), personal, 'nationality'),
       selectRow(t('maritalStatus'), personal, 'maritalStatus', [
