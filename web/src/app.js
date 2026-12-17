@@ -3,7 +3,7 @@
 // PDF shown in the preview and handed to the user on download.
 import { APP_NAME, APP_VERSION } from './brand.js';
 import { loadDoc, saveDoc, blankDoc, currentCv, SECTION_KINDS, uid, watchSaveState, clearLocalDoc, normalizeDoc, syncOwner, setSyncOwner, archiveLocal, localArchive, dropLocalArchive } from './doc.js';
-import { SIX_TEMPLATES, templateMeta, atsCheck, keywordMatch, duplicateCv, languageTwin, deleteCv, importStartsTicked, arrangeImportedSection, mergeImportedSection, jsonBackup, parseBackup, docxBytes, snapshotProfile, switchCvProfile } from './studio.js';
+import { SIX_TEMPLATES, templateMeta, atsCheck, keywordMatch, duplicateCv, languageTwin, deleteCv, importStartsTicked, arrangeImportedSection, mergeImportedSection, jsonBackup, parseBackup, docxBytes, snapshotProfile, switchCvProfile, archiveLiveVersions, ensureActiveProfile } from './studio.js';
 import { resolve } from './resolve.generated.js';
 import { preview, pdf, warmUp } from './engine.js';
 import { watchAuth, signIn, signOutNow, loadRemote, saveRemote, watchRemote, finishRedirect, deleteAccountData } from './firebase.js';
@@ -263,6 +263,8 @@ function adoptRemote(remote, { keepLocalApps = true } = {}) {
   for (const k of Object.keys(doc)) delete doc[k];
   Object.assign(doc, normalized);
   if (!doc.cvs.some(c => c.id === cvId)) cvId = doc.cvs[0].id;
+  doc.activeCvId = cvId;
+  cvId = ensureActiveProfile(doc) || cvId;
   doc.activeCvId = cvId;
   saveDoc(doc);
   adopting = false;
@@ -531,7 +533,7 @@ function versionsCard() {
       } }, ar ? 'النسخة الإنجليزية/العربية' : 'Arabic/English twin'),
       doc.cvs.length > 1 ? h('button', { class: 'ghost danger', onclick: () => {
         if (!confirm(ar ? `حذف نسخة «${cv().name}»؟ البيانات الأساسية تفضل.` : `Delete version "${cv().name}"? The shared profile stays.`)) return;
-        dropLocalArchive(cvId); deleteCv(doc, cvId); cvId = doc.activeCvId; touch(false); rerender(); schedulePreview();
+        dropLocalArchive(cvId); deleteCv(doc, cvId); cvId = ensureActiveProfile(doc) || doc.activeCvId; doc.activeCvId = cvId; touch(false); rerender(); schedulePreview();
       } }, ar ? 'حذف هذه النسخة' : 'Delete this version') : null));
 }
 
@@ -1179,21 +1181,29 @@ function applyImport(parsed, chosen) {
   const loc = parsed.locale;
   // The version open before the import keeps the profile it was written from: the import is about to replace the
   // live profile with the file's, and a version that renders the new person's name is not a copy of anything.
+  // Every version of the person open before the import keeps that person: the open one, a second one, a language twin.
+  // Archiving only the open version left the others following the imported profile and printing its name.
+  if (!cvIsEmpty()) archiveLiveVersions(doc);
   const previous = cvIsEmpty() ? null : { ...cv(), id: uid('v'), profile: JSON.parse(JSON.stringify(doc.profile)) };
   // The jobs already written down belong to the CV that was open, not to the one being imported.
   if (previous && Array.isArray(doc.applications) && doc.applications.length) {
-    archiveLocal(previous.id, { applications: doc.applications });
+    // Against the version that was open, which stays in the document under its own id.
+    archiveLocal(cvId, { applications: doc.applications });
   }
   const fresh = blankDoc();
   const nextCv = fresh.cvs[0];
-  nextCv.id = cvId;
+  // The import adds a version; it does not replace the list. Reusing the open version's id and keeping only a copy of it
+  // silently dropped the person's other versions (a second CV, a language twin) from the document.
+  nextCv.id = uid('cv');
   nextCv.locale = loc;
   // Two versions with the same name are two buttons the person cannot tell apart, and the wrong one gets edited. The
   // imported CV is named after the person the file named, or the day it arrived, and never twice the same.
   nextCv.name = uniqueVersionName(parsed.profile.personal.fullName[loc] || parsed.profile.personal.fullName.en || '', doc.cvs);
   doc.profile = fresh.profile;
   if (previous) doc.applications = [];
-  doc.cvs = previous ? [nextCv, previous] : [nextCv];
+  doc.cvs = [nextCv, ...doc.cvs];
+  doc.activeCvId = nextCv.id;
+  cvId = nextCv.id;
   const P = doc.profile;
   let n = 0;
   for (const f of chosen) {

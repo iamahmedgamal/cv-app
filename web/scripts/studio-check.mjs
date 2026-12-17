@@ -1,6 +1,6 @@
 // Pure-logic proof for the six-template studio. Run: node scripts/studio-check.mjs
 import assert from 'node:assert/strict';
-import { SIX_TEMPLATES, migrateTemplateId, atsCheck, keywordMatch, duplicateCv, languageTwin, deleteCv, importStartsTicked, arrangeImportedSection, mergeImportedSection, jsonBackup, parseBackup, docxBytes, crc32 } from '../src/studio.js';
+import { SIX_TEMPLATES, migrateTemplateId, atsCheck, keywordMatch, duplicateCv, languageTwin, deleteCv, importStartsTicked, arrangeImportedSection, mergeImportedSection, jsonBackup, parseBackup, docxBytes, crc32, archiveLiveVersions, ensureActiveProfile, switchCvProfile } from '../src/studio.js';
 import { mergeOnSignIn, pdfFileName, planSave, readAccount, signInPlan } from '../src/shape.js';
 import { normalizeDoc } from '../src/doc.js';
 import { parseCv } from '../src/import/parse.js';
@@ -293,4 +293,38 @@ ok('Word is printed from the version\'s own profile, not the live one', () => {
   const xml = new TextDecoder().decode(docxBytes(d, d.cvs[0]));
   assert.ok(xml.includes('Samira Hassan'), 'the version\'s own name is missing from the Word file');
   assert.equal(xml.includes('Imported Person'), false, 'the live profile leaked into an older version\'s Word file');
+});
+
+// ---- round 3: one profile per person, and versions that belong to someone
+const person = (name) => ({ personal: { fullName: { ar: '', en: name } }, experience: [], education: [], skills: [], languages: [], courses: [], summary: { ar: '', en: '' } });
+
+ok('importing archives every version of the person, not only the open one', () => {
+  const d = { profile: person('Samira'), cvs: [{ id: 'cv1', name: 'A' }, { id: 'cv2', name: 'Twin' }], activeCvId: 'cv1' };
+  const archived = archiveLiveVersions(d);
+  assert.equal(archived, 2, 'not every live version was archived');
+  for (const c of d.cvs) assert.equal(c.profile && c.profile.personal.fullName.en, 'Samira', `version ${c.id} did not keep its person`);
+});
+
+ok('switching to another person\'s version archives the live person and brings theirs', () => {
+  const d = { profile: person('Samira'), cvs: [{ id: 'cv1', name: 'A' }, { id: 'cv2', name: 'Imported', profile: person('Ahmed') }], activeCvId: 'cv1' };
+  assert.equal(switchCvProfile(d, 'cv1', 'cv2'), true);
+  assert.equal(d.profile.personal.fullName.en, 'Ahmed', 'the profile did not switch to the version\'s own person');
+  assert.equal(d.cvs[0].profile.personal.fullName.en, 'Samira', 'the person being left was not archived');
+  assert.equal(d.cvs[1].profile, undefined, 'the version now live still carries an archive of itself');
+});
+
+ok('the active version falls back to one of the same person, never onto another person', () => {
+  const d = { profile: person('Samira'), cvs: [{ id: 'cv1', name: 'A' }, { id: 'cv2', name: 'Imported', profile: person('Ahmed') }], activeCvId: 'cv2' };
+  const next = ensureActiveProfile(d);
+  assert.equal(d.profile.personal.fullName.en, 'Ahmed', 'the profile does not match the version it landed on');
+  assert.equal(d.cvs.find(c => c.id === next).profile === undefined, true, 'the editor landed on an archived version');
+});
+
+ok('in a document of two people, the losing copies keep their owner', () => {
+  const local = { profile: person('Samira'), profileUpdatedAtMillis: 9, cvs: [{ id: 'cv1', name: 'A', updatedAtMillis: 9 }] };
+  const remote = { profile: person('Ahmed'), profileUpdatedAtMillis: 1, cvs: [{ id: 'cv1', name: 'A', updatedAtMillis: 1 }] };
+  const merged = mergeOnSignIn(local, remote);
+  const loser = (merged.cvConflicts && merged.cvConflicts[0] && merged.cvConflicts[0].remoteCv) || null;
+  assert.ok(loser, 'the merge did not report the copy it set aside');
+  assert.equal(loser.profile && loser.profile.personal.fullName.en, 'Ahmed', 'the losing copy does not carry the person it belongs to');
 });

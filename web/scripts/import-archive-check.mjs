@@ -27,7 +27,10 @@ await page.evaluate(() => {
       experience: [{ id: 'e1', title: { ar: '', en: 'Senior Accountant' }, company: { und: 'Delta Audit' }, location: { ar: '', en: '' }, start: '2019-01', end: 'present', bullets: [{ id: 'b1', text: { ar: '', en: 'Closed the annual books.' } }] }],
       education: [], skills: [], languages: [], courses: [],
     },
-    cvs: [{ id: 'cv1', name: 'My CV', locale: 'en', templateId: 'ats', preset: 'international', sections: [{ id: 'summary', kind: 'summary', visible: true, order: 0 }, { id: 'experience', kind: 'experience', visible: true, order: 1 }], fields: [], style: {}, updatedAtMillis: 1000 }],
+    cvs: [
+      { id: 'cv1', name: 'My CV', locale: 'en', templateId: 'ats', preset: 'international', sections: [{ id: 'summary', kind: 'summary', visible: true, order: 0 }, { id: 'experience', kind: 'experience', visible: true, order: 1 }], fields: [], style: {}, updatedAtMillis: 1000 },
+      { id: 'cv2', name: 'My CV (Arabic)', locale: 'ar', templateId: 'ats', preset: 'international', sections: [{ id: 'experience', kind: 'experience', visible: true, order: 1 }], fields: [], style: {}, updatedAtMillis: 1000 },
+    ],
   };
   localStorage.setItem('cv-studio.document.v1', JSON.stringify(doc));
 });
@@ -81,6 +84,11 @@ if (state.versions.length < 2) fails.push(`only ${state.versions.length} version
 if (state.liveApps !== 0) fails.push(`the imported CV inherited ${state.liveApps} job(s) from the tracker`);
 const kept = state.versions.find(v => v.id !== state.activeId);
 if (kept && !kept.hasProfile) fails.push(`the kept version "${kept.name}" carries no profile of its own, so it renders the imported person's data`);
+const second = state.versions.find(v => v.id === 'cv2');
+if (!second || second.profileName !== 'Samira Hassan') {
+  // A second version of the same person must not follow the imported profile either.
+  fails.push(`the person's other version kept the name ${JSON.stringify(second && second.profileName)}`);
+}
 if (kept && kept.profileName !== 'Samira Hassan') {
   // the name written before the import has to survive with the version it belongs to
   fails.push(`the kept version carries the name ${JSON.stringify(kept.profileName)} instead of "Samira Hassan"`);

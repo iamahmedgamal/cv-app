@@ -93,6 +93,9 @@ export function mergeOnSignIn(local, remote) {
   // Same CV edited on two devices: the newer copy is kept, but no longer silently — each such CV is
   // reported with both copies so the person can flip that one CV without touching the rest.
   const cvConflicts = [];
+  const localProfileNow = (local && local.profile) || null;
+  const remoteProfileNow = (remote && remote.profile) || null;
+  const twoPeople = !!localProfileNow && !!remoteProfileNow && JSON.stringify(localProfileNow) !== JSON.stringify(remoteProfileNow);
   // A version deleted on this device while signed out stays deleted, unless the account's copy was edited after the
   // deletion: that is the person working on it elsewhere, and their newer work wins.
   const deleted = new Map(((local && local.deletedCvIds) || []).map(d => [d.id, d.at || 0]));
@@ -106,7 +109,14 @@ export function mergeOnSignIn(local, remote) {
     if (JSON.stringify(cv) === JSON.stringify(held)) continue;
     const localNewer = (cv.updatedAtMillis ?? 0) > (held.updatedAtMillis ?? 0);
     if (localNewer) byId.set(cv.id, cv);
-    cvConflicts.push({ id: cv.id, name: cv.name || held.name || cv.id, kept: localNewer ? 'local' : 'remote', localCv: cv, remoteCv: held });
+    // In a document that holds two people, a version without a profile of its own belongs to the person whose profile
+    // was live on its side. The copy set aside keeps its owner, so it cannot be opened and printed as the other person.
+    const owned = (copy, profile) => (copy && !copy.profile && profile ? { ...copy, profile } : copy);
+    cvConflicts.push({
+      id: cv.id, name: cv.name || held.name || cv.id, kept: localNewer ? 'local' : 'remote',
+      localCv: twoPeople ? owned(cv, localProfileNow) : cv,
+      remoteCv: twoPeople ? owned(held, remoteProfileNow) : held,
+    });
   }
   // The profile used to be "remote always wins", which silently threw away edits made on this device while signed
   // out. Now the newer stamp wins, and when both sides hold different text the caller is told it was a conflict

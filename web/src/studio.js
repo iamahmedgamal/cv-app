@@ -149,13 +149,53 @@ export function snapshotProfile(doc, id) {
   return cv || null;
 }
 
+// Every version without a profile of its own belongs to the person whose profile is live. Before that live profile is
+// replaced — by an import, or by switching to a version that belongs to someone else — they all take a copy, otherwise
+// they follow the new person and print their name.
+export function archiveLiveVersions(doc) {
+  let n = 0;
+  for (const c of doc.cvs || []) {
+    if (!c.profile && doc.profile) { c.profile = clone(doc.profile); n++; }
+  }
+  return n;
+}
+
+// Opening a version: same person means nothing to swap. A version that carries a profile of its own belongs to someone
+// else, so the live person is archived onto their versions and that person is brought forward.
 export function switchCvProfile(doc, fromId, toId) {
-  const from = doc.cvs.find(c => c.id === fromId);
   const to = doc.cvs.find(c => c.id === toId);
   if (!to) return false;
-  if (from && doc.profile) from.profile = clone(doc.profile);
-  if (to.profile) doc.profile = clone(to.profile);
-  return Boolean(to.profile);
+  if (!to.profile) {
+    const from = doc.cvs.find(c => c.id === fromId);
+    if (from && !from.profile) return false;
+    return false;
+  }
+  archiveLiveVersions(doc);
+  const next = to.profile;
+  delete to.profile;
+  doc.profile = clone(next);
+  return true;
+}
+
+// The editor never sits on a version while showing another person's profile. If the active version went away, land on
+// one of the live person's own; if the active version is someone else's, bring that person forward.
+export function ensureActiveProfile(doc) {
+  const active = (doc.cvs || []).find(c => c.id === doc.activeCvId);
+  if (active && active.profile) {
+    archiveLiveVersions(doc);
+    const next = active.profile;
+    delete active.profile;
+    doc.profile = clone(next);
+    return active.id;
+  }
+  if (active) return active.id;
+  const live = (doc.cvs || []).find(c => !c.profile);
+  if (live) { doc.activeCvId = live.id; return live.id; }
+  const first = (doc.cvs || [])[0];
+  if (!first) return '';
+  if (first.profile) { doc.profile = clone(first.profile); delete first.profile; }
+  doc.activeCvId = first.id;
+  return first.id;
 }
 
 export function duplicateCv(doc, sourceId, name) {
