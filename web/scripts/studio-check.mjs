@@ -390,3 +390,14 @@ ok('the posting match folds the Arabic preposition on both sides and keeps short
   assert.ok(m.matched.some(w => /sql/i.test(w)), 'SQL was dropped for being short');
   assert.ok(m.matched.some(w => /^\.?net$/i.test(w)), '.NET was dropped for being short');
 });
+
+ok('an import with no name says so instead of quietly arriving nameless', () => {
+  const parsed = parseCv([
+    'samira@example.com',
+    'EXPERIENCE', 'Senior Accountant', 'Delta Audit', 'January 2019 - Present', 'Closed the annual books.',
+  ].map(text => ({ text })));
+  assert.equal(parsed.profile.personal.fullName.en, '', 'the fixture named the person after all');
+  assert.equal(parsed.noName, true, 'the import did not flag that the file carries no name');
+  const named = parseCv(['Samira Hassan', 'Accountant', 'EXPERIENCE', 'Senior Accountant', 'Delta Audit', 'January 2019 - Present'].map(text => ({ text })));
+  assert.equal(named.noName, false, 'a file with a name was flagged as nameless');
+});

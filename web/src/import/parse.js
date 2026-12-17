@@ -469,6 +469,10 @@ export function parseCv(rawLines, opts = {}) {
     };
   }
 
+  // A file that carries no name arrives as a CV with a nameless head, and the person finds out when the PDF has a blank
+  // line where their name belongs. The sheet says it instead.
+  const noName = !(profile.personal.fullName && String(profile.personal.fullName[locale] || '').trim());
+
   // Any header line that belonged to no section and was not the name or a contact detail is reported, not guessed at.
   const claimed = new Set([nameLine && nameLine.text]);
   for (const f of fields) if (f.source) claimed.add(f.source);
@@ -479,7 +483,7 @@ export function parseCv(rawLines, opts = {}) {
   }
 
   const low = fields.filter(f => f.confidence < 0.7).length;
-  return { locale, source: 'cv', profile, fields, skipped, counts: { lines: lines.length, fields: fields.length, low } };
+  return { locale, source: 'cv', noName, profile, fields, skipped, counts: { lines: lines.length, fields: fields.length, low } };
 }
 
 // ---------------------------------------------------------------- LinkedIn "Save to PDF" export

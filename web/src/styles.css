@@ -37,7 +37,7 @@ body { min-height: 100vh; }
 }
 
 .brand { display: flex; align-items: baseline; gap: 8px; }
-.brand .mark { font-weight: 700; font-size: 17px; letter-spacing: -0.01em; margin: 0; }
+.brand .mark { font-weight: 700; font-size: 17px; letter-spacing: -0.01em; }
 .brand .tag { font-size: 11px; color: var(--muted); }
 
 .brand-line { display: flex; align-items: center; gap: 12px; }
@@ -58,10 +58,6 @@ button {
   transition: background 120ms ease, border-color 120ms ease, opacity 120ms ease;
 }
 button:hover { border-color: #c9c9d0; }
-/* Keyboard focus must be visible on every control, not only text fields: buttons, links,
-   selects, checkboxes and the More summary had no focus style at all. */
-:focus-visible { outline: 2px solid #14494a; outline-offset: 2px; }
-.app-role:focus, .app-company:focus { outline: 2px solid #14494a; outline-offset: 1px; }
 button:disabled { opacity: 0.45; cursor: default; }
 button.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
 button.primary:hover { background: #000; }
@@ -191,23 +187,17 @@ textarea.field-input { resize: vertical; min-height: 64px; }
 .bullet-row .field { flex: 1; margin: 0; }
 
 .photo-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.link-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
-.link-row .field-input { flex: 1; }
-.link-row .ghost { min-width: 40px; min-height: 40px; }
 .photo-thumb { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; border: 1px solid var(--line); }
 .file-input { font-size: 13px; max-width: 100%; }
 
-.tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px; }
 .tpl {
-  display: flex; align-items: center; gap: 7px; min-height: 44px;
+  display: flex; align-items: center; gap: 7px;
   padding: 8px 10px; font-size: 13px; text-align: start;
   border-radius: 9px; background: #fcfcfd;
 }
 .tpl .dot { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; border: 1px solid rgba(0,0,0,0.12); }
-/* Template names are the choice itself: wrap them, never ellipsize the
-   Arabic names into indistinguishable fragments beside the ATS badge. */
-.tpl .tpl-name { flex: 1 1 auto; min-width: 0; line-height: 1.35; overflow-wrap: anywhere; }
-.tpl .ats-badge { flex: 0 0 auto; }
+.tpl .tpl-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tpl.on { border-color: var(--ink); background: #fff; box-shadow: inset 0 0 0 1px var(--ink); font-weight: 600; }
 
 .toggles { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
@@ -317,6 +307,7 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--ink); }
 .rev-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.03em; color: var(--muted); display: flex; align-items: center; gap: 6px; }
 .rev-value { font-size: 14px; line-height: 1.5; color: var(--ink); overflow-wrap: anywhere; }
 .rev-source { font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
+.rev-note { font-size: 12px; color: #8a5a1f; overflow-wrap: anywhere; }
 .badge {
   font-size: 10px;
   letter-spacing: 0;
@@ -369,7 +360,7 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--ink); }
 }
 .app-role { font-size: 15px; font-weight: 600; }
 .app-company { font-size: 13px; color: var(--muted); }
-.app-role:focus, .app-company:focus { background: var(--wash); border-radius: 6px; padding-inline: 6px; }
+.app-role:focus, .app-company:focus { outline: none; background: var(--wash); border-radius: 6px; padding-inline: 6px; }
 .app-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .app-date { font: inherit; font-size: 12px; border: 1px solid var(--line); border-radius: 8px; padding: 5px 7px; background: #fcfcfd; color: var(--muted); }
 .app-status { font: inherit; font-size: 12px; border-radius: 999px; padding: 5px 9px; border: 1px solid var(--line); background: var(--wash); }
@@ -428,6 +419,9 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--ink); }
 .ats-badge.safe { color: #0f7a4a; border-color: #cdebd8; background: #eefaf1; }
 .ats-badge.caution { color: #8a4b00; border-color: #f0d6b0; background: #fff4e5; }
 .ats-badge.warn { color: #b42318; border-color: #f0d6d2; background: #fdf0ee; }
+.variant-row { display: flex; align-items: center; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.variant { font: inherit; font-size: 12px; padding: 4px 10px; border: 1px solid var(--line, #d9d9d9); border-radius: 999px; background: #fff; cursor: pointer; }
+.variant.on { border-color: var(--ink); background: var(--ink); color: #fff; font-weight: 600; }
 .tpl-note { margin: 6px 0 0; font-size: 12px; line-height: 1.6; color: var(--muted); }
 .tpl-note.warn, .warn-text { color: #8a4b00; }
 .version-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
@@ -452,14 +446,27 @@ button.ghost.danger { color: #b42318; }
   .version-chip { flex: 1 1 44%; }
 }
 
-/* First-run start card and the toolbar disclosure: the primary path stays visible, backup/restore/
-   start-over sit behind one "More" so ten equal buttons (one destructive) do not greet a newcomer. */
-.start-card { border-color: var(--ink); }
-.start-card .version-actions button { min-height: 44px; }
+/* A heading a screen reader can land on, with nothing added to the page for the eye. */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+.link-list { display: grid; gap: 6px; }
+.link-row { display: flex; gap: 6px; align-items: flex-end; }
+.link-row .field { flex: 1; }
+
+/* Visual declutter 2026-12-18: the toolbar keeps only import and the two
+   free downloads; account, language, the other views and backup/restore
+   live in the More menu, reset last and separated inside it. Destructive
+   actions are quiet until hover/focus and sit separated or behind a
+   disclosure, never as the loudest thing on the card. Every toolbar and
+   menu control is at least 44px tall, and on a phone the toolbar is two
+   rows: import + More, then the two free downloads. */
+.actions { gap: 6px; }
+.actions > button { min-height: 44px; }
+.actions .download-free { min-height: 44px; font-weight: 600; white-space: nowrap; }
 .more-actions { position: relative; }
 .more-actions summary {
   list-style: none; cursor: pointer; font: inherit; color: var(--muted);
-  padding: 6px 8px; border-radius: 9px; min-height: 40px;
+  padding: 6px 8px; border-radius: 9px; min-height: 44px;
   display: inline-flex; align-items: center;
 }
 .more-actions summary::-webkit-details-marker { display: none; }
@@ -472,69 +479,33 @@ button.ghost.danger { color: #b42318; }
   box-shadow: 0 6px 18px rgba(20, 20, 20, 0.12), 0 18px 40px rgba(20, 20, 20, 0.10);
 }
 .more-menu button { text-align: start; min-height: 44px; }
-.actions > button { min-height: 40px; }
-@media (max-width: 900px) {
-  .editor-panel .start-card { order: -2; }
-  .actions .more-actions summary { width: 100%; justify-content: center; min-height: 40px; }
-  .more-menu { min-width: min(240px, 80vw); }
-}
-
-/* Round 3 touch targets: the smallest icon buttons (bullet remove, tracker
-   delete) and the manual-add path meet the same 40px floor as the rest. */
-.bullet-row .ghost, .app-del { min-width: 40px; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; }
-.entry-head .ghost { min-height: 40px; }
-.app-add .ghost { min-height: 42px; white-space: nowrap; }
-#app-add-error:empty { display: none; }
-#app-add-error { margin-top: 8px; }
-@media (max-width: 900px) { .app-add .ghost { width: 100%; } }
-
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
-
-/* Visual declutter 2026-12-18: the toolbar keeps only import and the two
-   free downloads; everything else lives in the More menu. Destructive
-   actions are quiet until hover/focus and sit separated or behind a
-   disclosure, never as the loudest thing on the card. */
-.actions { gap: 6px; }
-.actions .download-free { min-height: 44px; font-weight: 600; white-space: nowrap; }
 .more-sep { height: 1px; margin: 4px 8px; background: var(--line); }
 #nav-apps.on, #nav-cover.on { background: var(--wash); color: var(--ink); font-weight: 600; }
 button.ghost.danger.danger-quiet { color: var(--muted); font-size: 13px; }
 button.ghost.danger.danger-quiet:hover,
 button.ghost.danger.danger-quiet:focus-visible { color: #b42318; background: #fdf0ee; }
-.version-delete { margin-inline-start: auto; }
+.version-delete { margin-inline-start: auto; min-height: 44px; }
 .danger-zone { margin-inline-start: auto; }
 .danger-zone summary {
   list-style: none; cursor: pointer; color: var(--muted); font-size: 13px;
-  padding: 6px 8px; border-radius: 9px; min-height: 40px;
+  padding: 6px 8px; border-radius: 9px; min-height: 44px;
   display: inline-flex; align-items: center;
 }
 .danger-zone summary::-webkit-details-marker { display: none; }
 .danger-zone summary:hover { background: var(--wash); color: var(--ink); }
 .danger-zone-body { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.danger-zone-body button { min-height: 44px; }
 .check-summary { margin: 0; font-size: 12px; color: var(--muted); }
 .rating-card, .ats-card { padding: 12px 15px 13px; }
 .ats-card .cover-posting { min-height: 64px; margin-top: 8px; }
 @media (max-width: 900px) {
   .actions { grid-template-columns: 1fr 1fr; }
+  .actions > button { min-height: 44px; }
   .actions #import { order: 1; }
   .actions .more-actions { order: 2; }
+  .actions .more-actions summary { width: 100%; justify-content: center; min-height: 44px; }
   .actions #download { order: 3; grid-column: auto; }
   .actions #download-docx { order: 4; }
   .actions .download-free { min-height: 46px; padding-inline: 6px; }
+  .more-menu { min-width: min(240px, 80vw); }
 }
-
-/* Kept from this tree's own work: a note under a review row, a heading only a screen reader sees, and the
-   list wrapper the link rows sit in. Muse's file does not carry them and dropping them loses both. */
-.rev-note { font-size: 12px; color: #8a5a1f; overflow-wrap: anywhere; }
-.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-.link-list { display: grid; gap: 6px; }
-.link-row .field { flex: 1; }
-
-/* The ATS card leads with a count instead of a wall of ticks. */
-.ats-summary { margin: 2px 0 8px; font-size: 13px; color: var(--muted); }
-
-/* The account's destructive actions: one quiet disclosure, so a red button is never sitting in a row of ordinary ones. */
-.danger-zone { position: relative; }
-.danger-zone > summary { list-style: none; cursor: pointer; }
-.danger-zone > summary::-webkit-details-marker { display: none; }
-.danger-zone .more-menu { display: grid; gap: 6px; margin-top: 6px; }

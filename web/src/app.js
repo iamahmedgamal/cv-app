@@ -96,6 +96,7 @@ function touch(profileChanged = true) {
   if (profileChanged) doc.profileUpdatedAtMillis = Date.now();
   cv().updatedAtMillis = Date.now();
   saveDoc(doc);
+  paintExports();
   schedulePreview();
   if (user && !adopting) queueRemote();
 }
@@ -139,7 +140,7 @@ function paintSync() {
   el.textContent = `${localLabel} · ${syncLabel}`;
   el.dataset.kind = (localSave.state === 'error' || syncState === 'error') ? 'error' : (user && syncState === 'synced') ? 'ok' : '';
   const btn = document.getElementById('account');
-  if (btn) btn.textContent = user ? (uiLang === 'ar' ? 'خروج' : 'Sign out') : (uiLang === 'ar' ? 'دخول للمزامنة' : 'Sign in to sync');
+  if (btn) btn.textContent = user ? (uiLang === 'ar' ? 'تسجيل الخروج' : 'Sign out') : (uiLang === 'ar' ? 'تسجيل الدخول للمزامنة' : 'Sign in to sync');
   paintConflict();
   paintChoice();
 }
@@ -538,16 +539,14 @@ function versionsCard() {
         const twin = languageTwin(doc, cvId);
         cvId = twin.id; doc.activeCvId = twin.id; touch(false); rerender(); schedulePreview();
       } }, ar ? 'النسخة الإنجليزية/العربية' : 'Arabic/English twin'),
-      // Quiet until it is pointed at: a red button sitting in a row of ordinary ones is a button that gets pressed by
-      // accident. The confirmation is unchanged.
-      doc.cvs.length > 1 ? h('button', { class: 'ghost danger danger-quiet', onclick: () => {
+      doc.cvs.length > 1 ? h('button', { class: 'ghost danger danger-quiet version-delete', onclick: () => {
         if (!confirm(ar ? `حذف نسخة «${cv().name}»؟ البيانات الأساسية تفضل.` : `Delete version "${cv().name}"? The shared profile stays.`)) return;
         dropLocalArchive(cvId); deleteCv(doc, cvId); cvId = ensureActiveProfile(doc) || doc.activeCvId; doc.activeCvId = cvId; touch(false); rerender(); schedulePreview();
       } }, ar ? 'حذف هذه النسخة' : 'Delete this version') : null));
 }
 
 const ATS_TEXT = {
-  ar: { title: 'فحص ATS — ما تراه أنظمة الفرز', template: 'ترتيب قراءة القالب', photo: 'الصورة (كثير من الأنظمة تتجاهلها، وبعض الجهات ترفضها)', contact: 'البريد والهاتف كنص في متن السيرة', name: 'الاسم كنص قابل للبحث', headings: 'عناوين أقسام قياسية', order: 'ترتيب أقسام متوقع', pages: 'عدد الصفحات (صفحة أو صفحتان)', dates: 'تواريخ الخبرة مكتملة', skills: 'مهارات مذكورة صراحة', textlayer: 'نص PDF قابل للنسخ والبحث — ليس صورة', ok: 'تمام', warn: 'انتبه', bad: 'مشكلة', unknown: 'يُقاس بعد تحميل PDF',
+  ar: { title: 'فحص ATS — ما تراه أنظمة الفرز', template: 'ترتيب قراءة القالب', photo: 'الصورة (كثير من الأنظمة تتجاهلها، وبعض الجهات ترفضها)', contact: 'البريد والهاتف كنص في متن السيرة', name: 'الاسم كنص قابل للبحث', headings: 'عناوين أقسام قياسية', order: 'ترتيب أقسام متوقع', pages: 'عدد الصفحات (صفحة أو صفحتان)', dates: 'تواريخ الخبرة مكتملة', skills: 'مهارات مذكورة صراحة', textlayer: 'نص PDF قابل للنسخ والبحث — ليس صورة', ok: 'سليم', warn: 'انتبه', bad: 'مشكلة', unknown: 'يُقاس بعد تحميل PDF',
     job: 'الصق إعلان الوظيفة لمطابقة الكلمات المفتاحية', matched: 'موجودة في سيرتك', missing: 'غير موجودة — أضف ما ينطبق عليك فعلًا فقط' },
   en: { title: 'ATS check — what screening systems see', template: 'Template reading order', photo: 'Photo (many systems ignore it, some employers reject it)', contact: 'Email and phone as body text', name: 'Name as searchable text', headings: 'Standard section headings', order: 'Expected section order', pages: 'Page count (one or two)', dates: 'Experience dates complete', skills: 'Skills named explicitly', textlayer: 'PDF text is copyable and searchable — not an image', ok: 'OK', warn: 'Check', bad: 'Problem', unknown: 'measured after PDF download',
     job: 'Paste the job post to match keywords', matched: 'in your CV', missing: 'not in your CV — add only what truly applies to you' },
@@ -557,20 +556,19 @@ function atsCard() {
   const T = ATS_TEXT[uiLang] || ATS_TEXT.en;
   const checks = atsCheck({ doc, cv: cv(), pageCount: lastPages, pdfText: lastPdfText });
   const kw = jobPosting.trim() ? keywordMatch(doc, cv(), jobPosting) : null;
+  const okCount = checks.filter(c => c.level === 'ok').length;
+  const shown = checks.filter(c => c.level !== 'ok');
   const area = h('textarea', { class: 'field-input cover-posting', placeholder: T.job, dir: 'auto' });
   area.value = jobPosting;
   area.addEventListener('change', () => { jobPosting = area.value; rerender(); });
-  const sound = checks.filter(c => c.level === 'ok').length;
-  const unsound = checks.filter(c => c.level !== 'ok');
   return h('section', { class: 'card ats-card', id: 'ats-card' },
     h('h2', {}, T.title),
-    // The count first, then only what is not sound: eleven rows of ticks said nothing the number does not.
-    h('p', { class: 'ats-summary' }, ar ? `سليم ${sound} من ${checks.length}` : `Sound ${sound} of ${checks.length}`),
-    h('ul', { class: 'ats-list' }, (unsound.length ? unsound : checks).map(c =>
+    h('p', { class: 'check-summary' }, ar ? `سليم ${okCount} من ${checks.length}` : `${okCount} of ${checks.length} OK`),
+    shown.length ? h('ul', { class: 'ats-list' }, shown.map(c =>
       h('li', { class: `ats-item ${c.level}` },
         h('span', { class: 'ats-mark' }, c.level === 'ok' ? '✓' : c.level === 'warn' ? '!' : c.level === 'bad' ? '✕' : '?'),
         h('span', {}, T[c.id] || c.id),
-        h('span', { class: 'ats-state' }, `${T[c.level]}${c.detail && c.id !== 'template' ? ' · ' + c.detail : ''}`)))),
+        h('span', { class: 'ats-state' }, `${T[c.level]}${c.detail && c.id !== 'template' ? ' · ' + c.detail : ''}`)))) : null,
     area,
     kw ? h('p', { class: 'import-hint' }, `${kw.matched.length}/${kw.total} ${T.matched}: ${kw.matched.slice(0, 24).join('، ') || '—'}`) : null,
     kw && kw.missing.length ? h('p', { class: 'import-hint warn-text' }, `${T.missing}: ${kw.missing.slice(0, 24).join('، ')}`) : null);
@@ -584,12 +582,12 @@ function accountCard() {
       ? (ar ? `مسجّل بـ${user.email || ''}. السيرة تتزامن، ولو مسحت التطبيق ورجعت تلاقيها.` : `Signed in as ${user.email || ''}. Your CV syncs, so reinstalling finds it again.`)
       : (ar ? 'يمكنك الكتابة والتنزيل بصيغة PDF وWord دون حساب. الحساب للمزامنة فقط: إذا غيّرت جهازك أو حذفت التطبيق وجدت سيرتك.' : 'Write and download PDF and Word with no account. An account is only for sync: change phones or reinstall and your CV is there.')),
     h('div', { class: 'version-actions' },
-      h('button', { class: 'ghost', onclick: accountClick }, user ? (ar ? 'تسجيل الخروج' : 'Sign out') : (ar ? 'دخول بـGoogle للمزامنة' : 'Sign in with Google to sync')),
+      h('button', { class: 'ghost', onclick: accountClick }, user ? (ar ? 'تسجيل الخروج' : 'Sign out') : (ar ? 'تسجيل الدخول باستخدام Google للمزامنة' : 'Sign in with Google to sync')),
       h('details', { class: 'danger-zone' },
-        h('summary', { class: 'ghost danger-quiet' }, ar ? 'إجراءات الحذف' : 'Delete actions'),
-        h('div', { class: 'more-menu' },
-      user ? h('button', { class: 'ghost danger', onclick: deleteAccountClick }, ar ? 'حذف الحساب وكل البيانات' : 'Delete account and all data') : null,
-      h('button', { class: 'ghost danger', onclick: async () => {
+        h('summary', {}, ar ? 'إجراءات الحذف' : 'Deletion actions'),
+        h('div', { class: 'danger-zone-body' },
+      user ? h('button', { class: 'ghost danger danger-quiet', onclick: deleteAccountClick }, ar ? 'حذف الحساب وكل البيانات' : 'Delete account and all data') : null,
+      h('button', { class: 'ghost danger danger-quiet', onclick: async () => {
         if (!confirm(ar ? 'مسح كل البيانات من هذا الجهاز؟' : 'Erase everything on this device?')) return;
         // Device-only means device-only: sign out first and never queue the blank document for sync,
         // or "erase this device" would wipe the account copy on every other device too.
@@ -805,11 +803,9 @@ function editor() {
           r.addEventListener('input', () => { c.style.fontSizeScale = Number(r.value); touch(false); });
           return r;
         })())),
-    accountCard(),
-    // The rating and the ATS check are reports about the writing, not the first thing to meet: they sit at the
-    // end of the editor, after the fields they describe.
     ratingCard(),
     atsCard(),
+    accountCard(),
   ];
 }
 
@@ -845,7 +841,7 @@ function paintRating(card) {
   }
   const { score, findings } = rateCv({ doc, cv: cv(), pageCount: lastPages || 1 });
   const words = { excellent: ['ممتازة', 'Excellent'], good: ['جيدة', 'Good'], fair: ['مقبولة', 'Fair'], weak: ['ضعيفة', 'Weak'] }[grade(score)];
-  const top = findings;
+  const top = findings.slice(0, 3);
   card.replaceChildren(
     h('div', { class: 'rating-head' },
       h('div', { class: 'rating-score' }, String(score), h('span', {}, '/100')),
@@ -856,7 +852,10 @@ function paintRating(card) {
       ? h('ul', { class: 'rating-list' }, top.map(f => h('li', { class: `rating-item ${f.severity}` },
         h('span', { class: 'rating-dot' }),
         h('span', {}, (RATE_TEXT[uiLang] || RATE_TEXT.en)[f.id] || f.id))))
-      : h('p', { class: 'import-hint' }, uiLang === 'ar' ? 'لا توجد ملاحظات. السيرة كاملة من ناحية الشكل والمحتوى.' : 'No notes. Nothing structural is missing.'));
+      : h('p', { class: 'import-hint' }, uiLang === 'ar' ? 'لا توجد ملاحظات. السيرة كاملة من ناحية الشكل والمحتوى.' : 'No notes. Nothing structural is missing.'),
+    findings.length > top.length
+      ? h('p', { class: 'check-summary' }, uiLang === 'ar' ? `و${findings.length - top.length} ملاحظة أخرى — عالج الأهم أولًا.` : `And ${findings.length - top.length} more — fix the most important first.`)
+      : null);
 }
 
 function refreshRating() {
@@ -875,6 +874,30 @@ document.addEventListener('focusout', (e) => {
   }, 0);
 });
 
+
+// Export availability follows the content, not the engine: Word and the JSON
+// backup never needed the preview render, yet only the PDF button was ever
+// enabled/disabled, so an empty CV could still download a blank Word file.
+function paintExports() {
+  const empty = cvIsEmpty();
+  // The JSON backup carries the tracker and the letter too: a person whose
+  // profile is still blank but who has tracked applications, a letter, a
+  // photo, or a version carrying its own saved profile must be able to back
+  // them up. Only the printed files wait for CV text.
+  const hasPhoto = !!(doc.profile.personal && doc.profile.personal.photo)
+    || doc.cvs.some(c => c.profile && c.profile.personal && c.profile.personal.photo);
+  const hasBackupContent = !empty || hasPhoto || (doc.applications || []).length > 0
+    || !!(doc.cover && String(doc.cover.text || '').trim())
+    || Object.keys(doc.localArchives || {}).length > 0
+    || doc.cvs.some(c => c.profile && typedStrings(c.profile).length > 0);
+  for (const id of ['download', 'download-docx', 'download-json']) {
+    const btn = document.getElementById(id);
+    if (!btn) continue;
+    const blocked = id === 'download-json' ? !hasBackupContent : empty;
+    if (blocked) { btn.setAttribute('disabled', ''); btn.title = uiLang === 'ar' ? 'اكتب اسمك أولًا، ثم يُتاح التحميل' : 'Write your name first, then downloading opens'; }
+    else { btn.removeAttribute('disabled'); btn.removeAttribute('title'); }
+  }
+}
 
 // ---------------------------------------------------------------- preview
 let previewTimer = 0;
@@ -948,10 +971,16 @@ async function doRender() {
     const empty = cvIsEmpty();
     const hint = document.getElementById('empty-hint');
     if (hint) hint.hidden = !empty;
+    const nameHint = document.getElementById('name-hint');
+    if (nameHint) {
+      // The hint is about the page, so it reads the page's language only: a CV printing in Arabic with a name written
+      // in English has no name on it, and the fallback to the other language hid exactly that case.
+      const fn = (doc.profile.personal && doc.profile.personal.fullName) || {};
+      nameHint.hidden = empty || Boolean(String(fn[cv().locale] || '').trim());
+    }
     paintLangHint(resolved, empty);
     setStatus(empty ? '' : fitLabel({ pages, level, reached, natural }), empty ? '' : (reached ? 'ok' : 'warn'));
-    const btn = document.getElementById('download');
-    if (btn) { if (empty) btn.setAttribute('disabled', ''); else btn.removeAttribute('disabled'); }
+    paintExports();
     refreshRating();
   } catch (err) {
     setStatus(String(err.message || err), 'error');
@@ -986,7 +1015,7 @@ async function download() {
   } catch (err) {
     setStatus(String(err.message || err), 'error');
   } finally {
-    btn?.removeAttribute('disabled');
+    paintExports();
   }
 }
 
@@ -1146,6 +1175,15 @@ function openImport() {
         parsed.source === 'linkedin' ? h('p', { class: 'import-hint', id: 'import-linkedin-note' },
           uiLang === 'ar' ? 'ده ملف LinkedIn — راجع الخبرة والتعليم والمهارات قبل ما تضيفهم.' : 'This is a LinkedIn export — check the experience, education and skills before adding them.') : null,
         h('p', { class: 'import-hint' }, t('importFound')),
+        // A file with no name arrives as a CV with a blank line where the name belongs. The sheet says it here, where
+        // the person can still type it, instead of leaving them to find it on the PDF.
+        parsed.noName ? h('p', { class: 'import-hint warn-text', id: 'import-no-name' }, uiLang === 'ar'
+          ? 'هذا الملف لا يحمل اسمًا — اكتبه في البيانات الشخصية بعد الإضافة، وإلا طُبعت السيرة بلا اسم.'
+          : 'This file carries no name — write it in Personal details after adding, or the CV prints without one.') : null,
+        parsed.fields.some(f => f.path === 'personal.fullName' && String(f.value || '').trim()) ? null
+          : h('p', { class: 'import-hint warn-text', id: 'import-no-name' }, uiLang === 'ar'
+            ? 'لم نجد الاسم في الملف. اكتبه بعد الاستيراد من البيانات الشخصية، وسيظهر في أعلى المعاينة.'
+            : 'No name was found in the file. Write it after importing, in Personal details, and it will head the preview.'),
         // A line the extractor read across a hole may be missing a letter, so the sheet says so once at the top and
         // marks each affected row, rather than letting the person add a mangled value as if the file had said it.
         uncertain ? h('p', { class: 'import-hint', id: 'import-check-note' },
@@ -1194,12 +1232,10 @@ function openImport() {
 // empty, or the new CV inherits a stranger's summary and jobs: a real PDF imported into an open CV came out carrying the
 // previous CV's employer and link, and a DOCX imported after it carried the previous CV's name. The CV that was open is
 // kept in the document as a second CV rather than thrown away.
-// "My CV" twice is a choice nobody can make. The imported version takes the name the file gave, or the day it arrived,
-// and a number when that name is already on the list.
+// "My CV" twice is a choice nobody can make. The imported version takes the name the file gave, or
+// «سيرة مستوردة» when it gave none, and a number when that name is already on the list.
 function uniqueVersionName(name, existing) {
-  const base = String(name || '').trim() || (uiLang === 'ar'
-    ? `مستورد ${new Date().toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' })}`
-    : `Imported ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`);
+  const base = String(name || '').trim() || (uiLang === 'ar' ? 'سيرة مستوردة' : 'Imported CV');
   const taken = new Set((existing || []).map(c => String(c.name || '').trim()));
   if (!taken.has(base)) return base;
   for (let i = 2; i < 100; i++) {
@@ -1229,8 +1265,11 @@ function applyImport(parsed, chosen) {
   nextCv.id = uid('cv');
   nextCv.locale = loc;
   // Two versions with the same name are two buttons the person cannot tell apart, and the wrong one gets edited. The
-  // imported CV is named after the person the file named, or the day it arrived, and never twice the same.
-  nextCv.name = uniqueVersionName(parsed.profile.personal.fullName[loc] || parsed.profile.personal.fullName.en || '', doc.cvs);
+  // imported CV is named after the person the file named, or «سيرة مستوردة», and never twice the same.
+  // Only a name the person actually ticked names the version: a name left
+  // unticked (or absent from the file) falls back to «سيرة مستوردة», never ''.
+  const nameField = chosen.find(f => f.path === 'personal.fullName');
+  nextCv.name = uniqueVersionName(nameField ? String(nameField.value || '').trim() : '', doc.cvs);
   doc.profile = fresh.profile;
   if (previous) doc.applications = [];
   doc.cvs = [nextCv, ...doc.cvs];
@@ -1305,30 +1344,29 @@ function shell() {
       h('div', { class: 'brand-line' },
         h('div', { class: 'brand' }, h('span', { class: 'mark' }, APP_NAME), h('span', { class: 'tag' }, `v${APP_VERSION}`)),
         h('span', { id: 'sync', class: 'sync' }, '')),
-      // The toolbar carries the main path only: import, then the two free downloads, named free on the buttons
-      // themselves. Account, language, the other views and the backup sit behind one More menu, and the destructive
-      // reset is last and quiet inside it. Ten buttons in a row read as a control panel, not as a CV builder.
+      // The toolbar carries only the main path: import, then the two free
+      // downloads named free on the buttons themselves. Account, language,
+      // the other views and backup/restore sit behind one More menu, and
+      // the destructive reset is last, separated and quiet inside it.
       h('div', { class: 'actions' },
         h('button', { id: 'import', class: 'ghost', onclick: openImport }, t('importCv')),
-        h('button', { id: 'download', class: 'primary download-free', disabled: true, onclick: download },
-          uiLang === 'ar' ? 'حمّل PDF مجانًا' : 'Download PDF free'),
-        h('button', { id: 'download-docx', class: 'ghost download-free', disabled: true, onclick: downloadDocx },
-          uiLang === 'ar' ? 'حمّل Word مجانًا' : 'Download Word free'),
+        h('button', { id: 'download', class: 'primary download-free', disabled: true, onclick: download }, t('download')),
+        h('button', { id: 'download-docx', class: 'ghost download-free', disabled: true, onclick: downloadDocx }, uiLang === 'ar' ? 'حمّل Word مجانًا' : 'Download Word free'),
         h('details', { class: 'more-actions' },
           h('summary', {}, uiLang === 'ar' ? 'المزيد' : 'More'),
           h('div', { class: 'more-menu' },
-            h('button', { id: 'account', class: 'ghost', onclick: accountClick }, uiLang === 'ar' ? 'تسجيل الدخول باستخدام Google' : 'Sign in with Google'),
-            // The whole shell is rebuilt, not just the editor: rerendering the editor alone left the top bar, the tabs
-            // and the download buttons in the previous language.
+            h('button', { id: 'account', class: 'ghost', onclick: accountClick }, uiLang === 'ar' ? 'تسجيل الدخول باستخدام Google' : 'Sign in'),
+            // Rebuild the whole shell, not just the editor: rerendering the editor alone left
+            // the top bar, tabs and download buttons in the previous language — a mixed screen.
             h('button', { class: 'ghost', onclick: () => {
               uiLang = uiLang === 'ar' ? 'en' : 'ar';
-              try { localStorage.setItem('cv-studio.ui', uiLang); } catch { /* the choice lasts this visit */ }
-              shell(); showView(view); paintSync(); schedulePreview();
+              try { localStorage.setItem('cv-studio.ui', uiLang); } catch { /* choice lasts for this visit only */ }
+              shell(); showView(view); paintSync(); paintExports(); schedulePreview();
             } }, uiLang === 'ar' ? 'English' : 'العربية'),
             h('button', { id: 'nav-apps', class: 'ghost', onclick: () => showView(view === 'apps' ? 'editor' : 'apps') }, t('navApps')),
             h('button', { id: 'nav-cover', class: 'ghost', onclick: () => showView(view === 'cover' ? 'editor' : 'cover') }, t('navCover')),
             h('span', { class: 'more-sep', 'aria-hidden': 'true' }),
-            h('button', { id: 'download-json', class: 'ghost', onclick: downloadJson }, uiLang === 'ar' ? 'نسخة JSON احتياطية' : 'JSON backup'),
+            h('button', { id: 'download-json', class: 'ghost', disabled: true, onclick: downloadJson }, uiLang === 'ar' ? 'نسخة JSON احتياطية' : 'JSON backup'),
             h('button', { id: 'restore-json', class: 'ghost', onclick: openBackup }, uiLang === 'ar' ? 'استرجاع نسخة احتياطية' : 'Restore a backup'),
             h('span', { class: 'more-sep', 'aria-hidden': 'true' }),
             h('button', { class: 'ghost danger danger-quiet', onclick: resetClick }, t('reset')))))),
@@ -1348,6 +1386,11 @@ function shell() {
           h('span', {}, uiLang === 'ar'
             ? 'لا يوجد شيء مكتوب بعد. ابدأ بالبيانات الشخصية من تبويب «تحرير»، وستتحدث المعاينة تلقائيًا.'
             : 'Nothing written yet. Start with your personal details in the Edit tab; the preview updates by itself.')),
+        h('div', { id: 'name-hint', class: 'empty-hint', hidden: true },
+          h('strong', {}, uiLang === 'ar' ? 'الاسم غير مكتوب بعد' : 'No name written yet'),
+          h('span', {}, uiLang === 'ar'
+            ? 'تظهر المعاينة من دون اسم في أعلاها. اكتب الاسم في البيانات الشخصية ليتصدر السيرة.'
+            : 'The preview has no name at its head. Write the name in Personal details so it heads the CV.')),
         h('div', { id: 'lang-hint', class: 'empty-hint', hidden: true },
           h('strong', {}, ''),
           h('span', {}, ''),
@@ -1358,17 +1401,25 @@ function shell() {
     // hide them.
     h('main', { id: 'tracker', class: 'tracker-view', hidden: true }),
     h('main', { id: 'cover', class: 'tracker-view', hidden: true }));
-  // The More menu is a disclosure, not a trap: choosing an action, pressing Escape or clicking elsewhere closes it
-  // instead of leaving it over the editor.
+  rerender();
+  // The More menu is a disclosure, not a trap: choosing an action or pressing
+  // Escape closes it instead of leaving it covering the editor.
   const more = app.querySelector('.more-actions');
   if (more) {
-    more.querySelectorAll('.more-menu button').forEach(b => b.addEventListener('click', () => more.removeAttribute('open')));
+    more.querySelectorAll('.more-menu button').forEach(b =>
+      b.addEventListener('click', () => { more.removeAttribute('open'); }));
     more.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { more.removeAttribute('open'); const sum = more.querySelector('summary'); if (sum) sum.focus(); }
+      if (e.key === 'Escape') { more.removeAttribute('open'); more.querySelector('summary')?.focus(); }
     });
   }
-  rerender();
 }
+
+// One outside-click closer for the More menu, registered once: shell()
+// rebuilds on language toggle and must not stack a handler per rebuild.
+document.addEventListener('click', (e) => {
+  const more = document.querySelector('.more-actions[open]');
+  if (more && !more.contains(e.target)) more.removeAttribute('open');
+});
 
 // Two views in one page: the CV, and the list of jobs it went to. The tracker is not a second app, it is the same
 // document's other half, so switching is a swap of what the page shows and nothing reloads.
@@ -1425,6 +1476,7 @@ function tabKeys(e) {
 watchSaveState((st) => { localSave = st; paintSync(); });
 shell();
 paintSync();
+paintExports();
 warmUp().then(() => schedulePreview()).catch(err => setStatus(`engine: ${err.message}`, 'error'));
 // A redirect that never comes back must not leave the page without its auth state: the check gets six seconds,
 // and the app starts either way.
