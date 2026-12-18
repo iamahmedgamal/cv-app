@@ -1,12 +1,20 @@
-/* The front door: the same ink, paper and rules as the editor, with room to breathe. No engine, no document. */
+/* Sira — سيرة. The front door is set like a printed page, not an app screen:
+   warm paper, black ink, one brick-red accent, rules instead of boxes.
+   No gradients, no glass, no shadows, no rounded blobs. Type does the work:
+   a serif display face for the wordmark and headings, a plain sans for text.
+   System faces only — no webfont download, nothing to fail offline.
+   Palette and rules: docs/BRAND.md. */
 :root {
-  --ink: #141414;
-  --muted: #6b6b73;
-  --line: #e2e2e6;
-  --paper: #ffffff;
-  --wash: #f5f5f7;
-  --radius: 12px;
-  font-family: "Noto Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --paper: #faf6ef;
+  --sheet: #fffdf8;
+  --ink: #1c1a17;
+  --muted: #5c554b;
+  --line: #ddd2bf;
+  --brick: #a63a24;
+  --brick-dark: #8f2f1d;
+  --serif: Georgia, "Times New Roman", "Noto Naskh Arabic", "Amiri", serif;
+  --sans: "Noto Sans", "Noto Sans Arabic", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: var(--sans);
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; background: var(--paper); color: var(--ink); -webkit-text-size-adjust: 100%; }
@@ -14,40 +22,79 @@ body { min-height: 100vh; display: flex; flex-direction: column; }
 a { color: inherit; }
 .wrap { width: min(1040px, 100% - 40px); margin-inline: auto; }
 
-.top { position: sticky; top: 0; z-index: 5; background: rgba(255,255,255,0.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
-.top-inner { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; }
-.brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 17px; text-decoration: none; letter-spacing: -0.01em; }
-.brand .dot { width: 10px; height: 10px; border-radius: 3px; background: var(--ink); display: inline-block; }
+/* Masthead: a heavy ink rule over a hairline, like a newspaper nameplate. */
+.top { position: sticky; top: 0; z-index: 5; background: var(--paper); border-top: 4px solid var(--ink); border-bottom: 1px solid var(--line); }
+.top-inner { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; }
+
+/* The wordmark is type alone: the name in serif, closed by a brick-red square
+   full stop. In Arabic the square falls on the left, where the sentence ends. */
+.brand { display: inline-flex; align-items: baseline; gap: 3px; font-family: var(--serif); font-weight: 700;
+  font-size: 26px; line-height: 1; text-decoration: none; letter-spacing: -0.01em; min-height: 44px; padding-block: 8px; }
+.brand .dot, .foot-brand .dot { width: 7px; height: 7px; background: var(--brick); display: inline-block; flex: none; }
 .top-nav { display: flex; align-items: center; gap: 10px; }
-.lang { font: inherit; font-size: 13px; background: transparent; border: 0; color: var(--muted); cursor: pointer; padding: 6px 4px; }
-.lang:hover { color: var(--ink); }
-.cta { display: inline-flex; align-items: center; justify-content: center; background: var(--ink); color: #fff; text-decoration: none;
-  padding: 13px 20px; border-radius: 10px; font-weight: 600; font-size: 15px; border: 1px solid var(--ink); }
-.cta:hover { background: #000; }
-.cta.small { padding: 8px 14px; font-size: 13px; border-radius: 9px; }
+.lang { font: inherit; font-size: 13px; background: transparent; border: 0; color: var(--muted); cursor: pointer; padding: 6px 10px; min-height: 44px; min-width: 44px; }
+.lang:hover { color: var(--brick-dark); text-decoration: underline; text-underline-offset: 3px; }
 
-.hero { padding: 64px 0 40px; max-width: 780px; }
-.hero h1 { margin: 0 0 14px; font-size: clamp(30px, 5vw, 46px); line-height: 1.15; letter-spacing: -0.02em; }
-.lede { margin: 0 0 24px; font-size: clamp(15px, 2vw, 18px); line-height: 1.7; color: var(--muted); }
+/* Buttons are ink blocks with square corners; the accent appears on hover. */
+.cta { display: inline-flex; align-items: center; justify-content: center; background: var(--ink); color: var(--paper);
+  text-decoration: none; padding: 13px 22px; border-radius: 2px; font-weight: 600; font-size: 15px;
+  border: 1px solid var(--ink); min-height: 48px; }
+.cta:hover { background: var(--brick-dark); border-color: var(--brick-dark); }
+.cta.small { padding: 8px 16px; font-size: 13px; min-height: 44px; }
+.cta.secondary { background: transparent; color: var(--ink); }
+.cta.secondary:hover { background: var(--sheet); color: var(--brick-dark); border-color: var(--brick-dark); }
+
+.hero { padding: 72px 0 44px; }
+.kicker { margin: 0 0 18px; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; color: var(--brick-dark);
+  display: flex; align-items: center; gap: 14px; }
+.kicker::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+[dir="ltr"] .kicker { text-transform: uppercase; }
+.hero h1 { margin: 0 0 18px; max-width: 800px; font-family: var(--serif); font-weight: 700;
+  font-size: clamp(34px, 5.4vw, 54px); line-height: 1.2; letter-spacing: -0.01em; }
+[dir="ltr"] .hero h1 { line-height: 1.12; }
+.lede { margin: 0 0 28px; font-size: clamp(15px, 2vw, 18px); line-height: 1.8; color: var(--muted); max-width: 680px; }
 .hero-actions { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-.quiet { font-size: 13px; color: var(--muted); }
+.quiet { font-size: 13px; line-height: 1.6; color: var(--muted); flex-basis: 100%; }
 
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; padding-bottom: 48px; }
-.card { border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 16px 18px; background: #fcfcfd; }
-.card h3 { margin: 0 0 6px; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
-.card p { margin: 0; font-size: 13.5px; line-height: 1.65; color: var(--muted); }
+/* A specimen line, ruled top and bottom like a line of type in a catalogue. */
+.specimen { margin: 36px 0 0; padding: 12px 2px; border-block: 1px solid var(--ink);
+  font-size: 13px; font-weight: 600; letter-spacing: 0.04em; }
 
-.band { background: var(--wash); border-block: 1px solid var(--line); }
-.band-inner { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 36px 0; flex-wrap: wrap; }
-.band h2 { margin: 0 0 8px; font-size: 20px; letter-spacing: -0.01em; }
-.band p { margin: 0; max-width: 560px; font-size: 14px; line-height: 1.7; color: var(--muted); }
+/* Features are an index, not cards: numbered entries under hairline rules. */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); column-gap: 40px; padding-bottom: 56px; counter-reset: feature; }
+.card { border-top: 1px solid var(--line); padding: 20px 0 22px; counter-increment: feature; }
+.card h2 { margin: 0 0 8px; font-family: var(--serif); font-size: 19px; font-weight: 700; line-height: 1.35; }
+.card h2::before { content: counter(feature, decimal-leading-zero); display: block; margin-bottom: 10px;
+  font-family: var(--sans); font-size: 12px; font-weight: 700; letter-spacing: 0.12em; color: var(--brick); }
+.card p { margin: 0; font-size: 14px; line-height: 1.75; color: var(--muted); }
 
-.foot { display: flex; align-items: center; gap: 8px; padding: 26px 0 40px; font-size: 12.5px; color: var(--muted); }
-.foot a { text-decoration: none; }
-.foot a:hover { color: var(--ink); }
+/* The privacy band is the one ink block on the page. */
+.band { background: var(--ink); color: var(--paper); }
+.band-inner { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 44px 0; flex-wrap: wrap; }
+.band h2 { margin: 0 0 10px; font-family: var(--serif); font-size: 26px; font-weight: 700; }
+.band h2::before { content: ""; display: block; width: 44px; border-top: 3px solid var(--brick); margin-bottom: 16px; }
+.band p { margin: 0; max-width: 560px; font-size: 14.5px; line-height: 1.8; color: #d8d0c0; }
+.band .cta { background: var(--paper); color: var(--ink); border-color: var(--paper); }
+.band .cta:hover { background: var(--brick); border-color: var(--brick); color: #fff; }
+
+/* Colophon footer under a double rule. */
+.foot { display: flex; align-items: center; gap: 8px; padding: 22px 0 40px; font-size: 12.5px; color: var(--muted);
+  border-top: 3px double var(--ink); margin-top: 0; }
+.foot-brand { display: inline-flex; align-items: baseline; gap: 3px; font-family: var(--serif);
+  font-weight: 700; font-size: 16px; color: var(--ink); }
+.foot-brand .dot { width: 5px; height: 5px; }
+.foot a { text-decoration: none; display: inline-flex; align-items: center; min-height: 44px; padding-inline: 6px; }
+.foot a:hover { color: var(--brick-dark); text-decoration: underline; text-underline-offset: 3px; }
 .sep { color: var(--line); }
+
+:focus-visible { outline: 2px solid var(--brick); outline-offset: 2px; }
+.band :focus-visible { outline-color: var(--paper); }
+
 @media (max-width: 640px) {
-  .hero { padding: 40px 0 28px; }
-  .hero-actions .cta { width: 100%; }
-  .band-inner { padding: 26px 0; }
+  .hero { padding: 44px 0 32px; }
+  .hero-actions .cta { width: 100%; min-height: 48px; }
+  .band-inner { padding: 32px 0; }
+  .band .cta { width: 100%; }
 }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }

@@ -1,7 +1,7 @@
 // The web editor. One document, one resolver, one engine: the editor writes the same document the Android app holds,
 // resolve.generated.js turns it into the resolved document the template prints, and engine.js compiles that to the
 // PDF shown in the preview and handed to the user on download.
-import { APP_NAME, APP_VERSION } from './brand.js';
+import { APP_NAME, APP_NAME_AR, APP_VERSION } from './brand.js';
 import { loadDoc, saveDoc, blankDoc, currentCv, SECTION_KINDS, uid, watchSaveState, clearLocalDoc, normalizeDoc, syncOwner, setSyncOwner, profileHasText, archiveLocal, localArchive, dropLocalArchive } from './doc.js';
 import { SIX_TEMPLATES, templateMeta, atsCheck, keywordMatch, duplicateCv, languageTwin, deleteCv, importStartsTicked, arrangeImportedSection, mergeImportedSection, jsonBackup, parseBackup, docxBytes, snapshotProfile, switchCvProfile, archiveLiveVersions, ensureActiveProfile } from './studio.js';
 import { resolve } from './resolve.generated.js';
@@ -13,6 +13,7 @@ import { docxLines } from './import/docxtext.js';
 import { mountTracker } from './tracker.js';
 import { mountCover } from './coverview.js';
 import { rateCv, grade } from './rate.js';
+import { improveSummary, AI_DISCLOSURE } from './ai.js';
 import { UI, WORDS, TEMPLATE_LABELS, RATE_TEXT } from './ui.js';
 // The worker is emitted as its own asset, so the editor still loads before anyone imports a CV. It is the patched copy
 // in vendor/pdfjs, not the package's own: upstream drops the letter of any glyph whose ToUnicode mapping ends in a
@@ -723,6 +724,14 @@ function editor() {
         fieldToggle('personal.drivingLicense', t('drivingLicense'), false))),
 
     h('section', { class: 'card' }, h('h2', {}, t('summary')), ltRow('', P, 'summary', { multiline: true }),
+      h('button', { class: 'ghost', type: 'button', onclick: async () => {
+        const lang = uiLang === 'ar' ? 'ar' : 'en'; const text = (P.summary?.[lang] || '').trim();
+        if (!text) { setStatus(lang === 'ar' ? 'اكتب ملخصًا أولًا ثم اطلب تحسينه.' : 'Write a summary first, then ask to improve it.', 'error'); return; }
+        if (!confirm(AI_DISCLOSURE[lang])) return;
+        const r = await improveSummary(text, { consent: true, lang });
+        if (!r.ok || !r.changed) { setStatus(lang === 'ar' ? 'تعذر التحسين الآن، وبقي نصك كما هو.' : 'Could not improve it now; your text is unchanged.', 'error'); return; }
+        if (confirm((lang === 'ar' ? 'النص المقترح:\n\n' : 'Suggested text:\n\n') + r.text)) { P.summary[lang] = r.text; touch(); rerender(); schedulePreview(); }
+      } }, uiLang === 'ar' ? 'حسّن الملخص بالذكاء الاصطناعي' : 'Improve summary with AI'),
       h('p', { class: 'import-hint' }, uiLang === 'ar'
         ? 'مثال بصياغة بشرية: «محاسب بخبرة في إقفال الشهر والتقارير الضريبية، أعمل بدقة وألتزم بالمواعيد.» — اكتب ما ينطبق عليك، دون أرقام مخترعة.'
         : 'A human example: "Accountant experienced in month-end closing and tax reporting, accurate and deadline-driven." Write what is true of you, with no invented numbers.')),
@@ -1335,7 +1344,7 @@ function shell() {
       // The editor is a page, not a fragment: a screen reader needs one heading to land on before the fields.
       h('h1', { class: 'sr-only' }, uiLang === 'ar' ? 'محرر السيرة الذاتية' : 'CV editor'),
       h('div', { class: 'brand-line' },
-        h('div', { class: 'brand' }, h('span', { class: 'mark' }, APP_NAME), h('span', { class: 'tag' }, `v${APP_VERSION}`)),
+        h('div', { class: 'brand' }, h('span', { class: 'mark' }, uiLang === 'ar' ? APP_NAME_AR : APP_NAME), h('span', { class: 'tag' }, `v${APP_VERSION}`)),
         h('span', { id: 'sync', class: 'sync' }, '')),
       // The toolbar carries only the main path: import, then the two free
       // downloads named free on the buttons themselves. Account, language,

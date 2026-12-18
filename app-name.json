@@ -1,6 +1,1 @@
-{
-  "name": "Rafeeq CV",
-  "name_ar": "رفيق سي في",
-  "name_latin": "Rafeeq CV",
-  "note": "Single place the app name lives for anything published before Ahmed picks the final name. `name_ar` is what the Arabic artwork and the Arabic listing print; `name_latin` is the Latin spelling that goes on the English artwork, so a fully Arabic name is never mixed into an English line. The privacy page and the store artwork are both generated from this file."
-}
+{"meaning":"From «سيرة ذاتية» (curriculum vitae): the Arabic word for a life story.","name":"Sira","name_ar":"سيرة","name_latin":"Sira","note":"Single place the app name lives. `name_ar` is what the Arabic artwork and the Arabic listing print; `name_latin` is the Latin spelling that goes on the English artwork, so a fully Arabic name is never mixed into an English line. The privacy page and the store artwork are generated from this file and must be regenerated from it before publishing under the new name — until then they still carry the old name. See docs/BRAND.md.","pronunciation":"SEE-rah","status":"proposed — trademark, domain, app-store and handle availability have not been checked and are not claimed"}

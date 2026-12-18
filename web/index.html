@@ -3,16 +3,19 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#ffffff" />
-    <title>CV Studio — سيرة ذاتية عربي وإنجليزي</title>
-    <meta name="description" content="مولّد سيرة ذاتية مجاني: استيراد من PDF وWord مع مراجعة، ٦ قوالب منها ATS، نسخ لكل وظيفة، وتصدير PDF وWord. عربي وإنجليزي، والحساب للمزامنة فقط." />
+    <meta name="theme-color" content="#faf6ef" />
+    <title>سيرة — محرر سيرة ذاتية بالعربية والإنجليزية</title>
+    <meta name="description" content="سيرة: محرر سيرة ذاتية مجاني بالعربية والإنجليزية. استيراد من PDF و Word مع مراجعة كل حقل، ستة قوالب منها قالب ATS بعمود واحد، وتصدير إلى PDF و Word. التحميل مجاني دون حساب، والحساب للمزامنة فقط." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="سيرة — محرر سيرة ذاتية بالعربية والإنجليزية" />
+    <meta property="og:description" content="استورد سيرتك، وراجع كل حقل، وصدّرها إلى PDF و Word. ستة قوالب منها ATS، والتحميل مجاني دون حساب." />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="stylesheet" href="./src/landing.css" />
   </head>
   <body>
     <header class="top">
       <div class="wrap top-inner">
-        <a class="brand" href="./index.html"><span class="dot"></span><span id="brand-name">CV Studio</span></a>
+        <a class="brand" id="brand-link" href="./index.html" aria-label="سيرة — الصفحة الرئيسية"><span id="brand-name">سيرة</span><span class="dot" aria-hidden="true"></span></a>
         <nav class="top-nav">
           <button class="lang" id="lang" type="button">English</button>
           <a class="cta small" href="./app.html" id="open-top">افتح المحرر</a>
@@ -22,14 +25,17 @@
 
     <main>
       <section class="hero wrap">
-        <h1 id="h1">سيرة ذاتية تطلع صح — عربي وإنجليزي</h1>
+        <p class="kicker" id="kicker">«سيرة» — من السيرة الذاتية نفسها</p>
+        <h1 id="h1">سيرة ذاتية سليمة، بالعربية والإنجليزية</h1>
         <p class="lede" id="lede">
-          استورد سيرتك من PDF أو Word، عدّل كل حقل، وشوف الصفحة بتتغيّر قدامك. ٦ قوالب ممتازة منها ATS، وتصدير PDF وWord.
+          استورد سيرتك من PDF أو Word، وراجع كل حقل، وشاهد الصفحة تتغيّر أمامك أثناء التحرير. ستة قوالب — منها قالب ATS بعمود واحد — وتصدير إلى PDF و Word ونسخة JSON احتياطية.
         </p>
         <div class="hero-actions">
-          <a class="cta" href="./app.html" id="open-hero">ابدأ من غير حساب</a>
-          <span class="quiet" id="quiet">بيشتغل على جهازك. الحساب للمزامنة بس.</span>
+          <a class="cta" href="./app.html" id="open-hero">ابدأ مجانًا دون حساب</a>
+          <a class="cta secondary" href="./app.html#import" id="open-import">لديّ سيرة قديمة — استوردها</a>
+          <span class="quiet" id="quiet">التحميل مجاني. يعمل على جهازك، والحساب للمزامنة فقط — ليس شرطًا للبدء أو التحميل.</span>
         </div>
+        <p class="specimen" id="specimen">PDF · Word · ATS · عربي وإنجليزي · دون حساب</p>
       </section>
 
       <section class="grid wrap" id="features"></section>
@@ -37,9 +43,9 @@
       <section class="band">
         <div class="wrap band-inner">
           <div>
-            <h2 id="band-title">بياناتك تفضل معاك</h2>
+            <h2 id="band-title">بياناتك تبقى معك</h2>
             <p id="band-text">
-              السيرة بتتحفظ على جهازك، والاستيراد بيتقرا في المتصفح. مفيش حساب إجباري، ومفيش رفع لمكان تاني إلا لو
+              تُحفظ السيرة على جهازك، ويُقرأ الاستيراد داخل المتصفح. لا حساب إلزامي، ولا رفع إلى مكان آخر إلا إذا
               فعّلت المزامنة بنفسك.
             </p>
           </div>
@@ -49,11 +55,11 @@
     </main>
 
     <footer class="foot wrap">
-      <span id="foot-brand">CV Studio</span>
-      <span class="sep">·</span>
+      <span class="foot-brand"><span id="foot-brand">سيرة</span><span class="dot" aria-hidden="true"></span></span>
+      <span class="sep" aria-hidden="true">·</span>
       <a href="./privacy.html" id="foot-privacy">الخصوصية</a>
-      <span class="sep">·</span>
-      <span id="foot-note">نسخة محلية، لسه مش منشورة</span>
+      <span class="sep" aria-hidden="true">·</span>
+      <span id="foot-note">v0.2.0</span>
     </footer>
     <script type="module" src="./src/landing.js"></script>
   </body>
