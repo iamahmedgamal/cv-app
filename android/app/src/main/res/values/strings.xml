@@ -1,4 +1,6 @@
 <resources>
-    <!-- Launcher label only. All in-app text comes from the catalogs (ui.*). -->
-    <string name="app_name">CV</string>
+    <!-- Launcher label only. All in-app text comes from the catalogs (ui.*).
+         One script per surface: English prints "Sira", Arabic (values-ar)
+         prints «سيرة». See docs/BRAND.md and Brand.kt. -->
+    <string name="app_name">Sira</string>
 </resources>

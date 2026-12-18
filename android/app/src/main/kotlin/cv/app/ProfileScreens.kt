@@ -203,6 +203,12 @@ fun ProfileList(vm: AppViewModel, key: String, go: (Screen) -> Unit, back: () ->
                     SectionCard {
                         LabeledField(env.t("section.summary"), s, { v -> vm.edit(null) { Edit.setSummary(it, loc, v) } }, multiline = true)
                         Muted(env.t("ui.profile.summaryHint"))
+                        // Keyed by the writing language: a suggestion asked
+                        // for in Arabic can never land in the English field
+                        // if the language row is switched while it loads.
+                        androidx.compose.runtime.key(loc) {
+                            AiSummaryButton(s) { v -> vm.edit(null) { Edit.setSummary(it, loc, v) } }
+                        }
                     }
                 }
             } else {

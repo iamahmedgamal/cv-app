@@ -1,5 +1,13 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
-    <path android:fillColor="#0F766E" android:pathData="M0,0h48v48h-48z" />
-    <path android:fillColor="#FFFFFF" android:pathData="M14,8h14l8,8v24h-22z" />
-    <path android:fillColor="#0F766E" android:pathData="M18,22h14v2h-14zM18,28h14v2h-14zM18,34h9v2h-9z" />
+    <!-- Sira: the letter S set as type in ink on warm paper, closed by the
+         brick-red square full stop. No document clip-art, no gradient.
+         Colours are the brand kit in docs/BRAND.md: paper #FAF6EF,
+         ink #1C1A17, brick #A63A24. -->
+    <path android:fillColor="#FAF6EF" android:pathData="M0,0h48v48h-48z" />
+    <path
+        android:pathData="M31.5,15.5C29.8,12.8 27.2,11.5 24,11.5C19.6,11.5 16.5,14.1 16.5,17.8C16.5,21.3 19.3,23 24,24.2C28.7,25.4 31.5,27.1 31.5,30.6C31.5,34.3 28.2,37 23.6,37C20.2,37 17.4,35.5 15.8,32.8"
+        android:strokeWidth="4.6"
+        android:strokeColor="#1C1A17"
+        android:strokeLineCap="square" />
+    <path android:fillColor="#A63A24" android:pathData="M34.2,34.2h4.6v4.6h-4.6z" />
 </vector>

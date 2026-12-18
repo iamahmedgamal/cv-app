@@ -130,6 +130,11 @@ and works offline.
   name from here.
 - `app-name.json` — the same name for artwork, store listing and the privacy
   page generator.
+- Android: `Brand.kt` (`NAME` / `NAME_AR` / `PRONUNCIATION`), the launcher
+  label in `res/values/strings.xml` ("Sira") and `res/values-ar/strings.xml`
+  («سيرة»), the launcher icon in `res/drawable/ic_launcher.xml` (the letter
+  S in ink on paper with the brick square), and `ui.app.name` in the string
+  catalogs.
 
 ## Not yet renamed (follow-ups, outside the landing change)
 
@@ -146,5 +151,6 @@ These still carry the old names and must be swept before publishing as Sira:
   "CV Studio backup". Decide deliberately: the backup *format* name may need
   to stay for compatibility with files users already hold, even if the
   product name in the message changes.
-- Android app name, icon and store listing; the editor's in-app brand line
-  already follows `brand.js`.
+- Android store listing (the app name, launcher label and icon in code are
+  Sira / سيرة; nothing has been built, installed or photographed on a device
+  yet, and the listing itself is not written).

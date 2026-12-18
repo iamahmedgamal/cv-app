@@ -1,0 +1,5 @@
+<resources>
+    <!-- Launcher label in Arabic: «سيرة», never the Latin name beside it.
+         See docs/BRAND.md and Brand.kt. -->
+    <string name="app_name">سيرة</string>
+</resources>
