@@ -512,3 +512,8 @@ button.ghost.danger.danger-quiet:focus-visible { color: #b42318; background: #fd
 
 /* The Word file is plain text on purpose; this line says so before the download, not after it. */
 .download-note { margin: 6px 0 0; font-size: 12px; line-height: 1.5; color: #6b7280; }
+
+/* In-page questions: a native prompt()/confirm() can be suppressed, and the button then silently does nothing. */
+.ask-overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, .45); display: flex; align-items: center; justify-content: center; z-index: 90; }
+.ask-card { background: #fff; border-radius: 12px; padding: 20px; width: min(420px, 90vw); display: flex; flex-direction: column; gap: 12px; box-shadow: 0 18px 50px rgba(15, 23, 42, .25); }
+.ask-actions { display: flex; gap: 8px; justify-content: flex-end; }

@@ -7,7 +7,7 @@ import { SIX_TEMPLATES, templateMeta, atsCheck, keywordMatch, duplicateCv, langu
 import { resolve } from './resolve.generated.js';
 import { preview, pdf, warmUp } from './engine.js';
 import { watchAuth, signIn, signOutNow, loadRemote, saveRemote, watchRemote, finishRedirect, deleteAccountData } from './firebase.js';
-import { mergeOnSignIn, signInPlan, pdfFileName, shouldAdoptRemote } from './shape.js';
+import { mergeOnSignIn, signInPlan, pdfFileName, shouldAdoptRemote, noticeStillApplies } from './shape.js';
 import { parseCv } from './import/parse.js';
 import { docxLines } from './import/docxtext.js';
 import { mountTracker } from './tracker.js';
@@ -187,8 +187,13 @@ function startWatch(uid) {
     // The rule lives in shape.js because the profile stamp alone ignored every change made to a CV elsewhere.
     if (!shouldAdoptRemote(doc, remote)) return;
     const merged = mergeOnSignIn(doc, remote);
+    // The echo of our own save comes back looking like a conflict whenever the two copies differ in the field that was
+    // just written. If adopting would change nothing on this screen, there is no conflict to report - reporting one
+    // left a banner saying "we kept the other copy" over a page that already showed ours, and it never left.
+    const same = JSON.stringify([merged.profile, merged.cvs]) === JSON.stringify([doc.profile, doc.cvs]);
+    if (same) { syncConflict = null; paintSync(); return; }
     syncConflict = (merged.conflict || (merged.cvConflicts && merged.cvConflicts.length))
-      ? { profile: merged.conflict || null, cvs: merged.cvConflicts || [] } : null;
+      ? { profile: merged.conflict || null, cvs: merged.cvConflicts || [], at: Date.now() } : null;
     adoptRemote(merged);
     saveDoc(doc);
     syncState = 'synced';
@@ -199,6 +204,9 @@ function startWatch(uid) {
 function paintConflict() {
   const box = document.getElementById('sync-conflict');
   if (!box) return;
+  // A notice that outlives the difference it describes tells the person the opposite of what the page shows. Once the
+  // document has been edited since the merge, it goes.
+  if (syncConflict && !noticeStillApplies(syncConflict, doc)) syncConflict = null;
   const profile = syncConflict && syncConflict.profile;
   const cvs = (syncConflict && syncConflict.cvs) || [];
   box.hidden = !profile && !cvs.length;
@@ -517,6 +525,28 @@ function templatePicker() {
     h('p', { class: `tpl-note${meta.ats !== 'safe' ? ' warn' : ''}` }, meta.note[uiLang] || meta.note.en));
 }
 
+// A native prompt()/confirm() is not a dialog this app controls: some browsers suppress it, and the button then does
+// nothing at all and says nothing, which reads as a broken button. This draws the question in the page instead.
+function askInPage({ className = 'ask-overlay', title, label, value = '', okText, onOk }) {
+  const ar = uiLang === 'ar';
+  const wrap = h('div', { class: className });
+  const input = label ? h('input', { class: 'field-input', value }) : null;
+  const ok = h('button', { class: 'primary', type: 'button' }, okText || (ar ? 'موافق' : 'OK'));
+  const cancel = h('button', { class: 'ghost', type: 'button' }, ar ? 'إلغاء' : 'Cancel');
+  const close = () => { wrap.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = (e) => { if (e.key === 'Escape') close(); if (e.key === 'Enter' && input) { const v = input.value; close(); onOk(v); } };
+  ok.addEventListener('click', () => { const v = input ? input.value : null; close(); onOk(v); });
+  cancel.addEventListener('click', close);
+  document.addEventListener('keydown', onKey);
+  wrap.append(h('div', { class: 'ask-card' },
+    h('strong', {}, title),
+    input ? h('label', { class: 'field' }, h('span', { class: 'field-label' }, label), input) : null,
+    h('div', { class: 'ask-actions' }, ok, cancel)));
+  document.body.append(wrap);
+  if (input) { input.focus(); input.select(); }
+  return wrap;
+}
+
 function versionsCard() {
   const ar = uiLang === 'ar';
   return h('section', { class: 'card versions-card' },
@@ -529,18 +559,31 @@ function versionsCard() {
         h('span', {}, v.name), h('span', { class: 'version-meta' }, `${v.locale === 'ar' ? 'عربي' : 'English'} · ${templateLabel(v.templateId)}`)))),
     h('div', { class: 'version-actions' },
       h('button', { class: 'ghost', onclick: () => {
-        const name = prompt(ar ? 'اسم النسخة (الوظيفة أو الشركة):' : 'Version name (job or company):', '');
-        if (name === null) return;
-        const copy = duplicateCv(doc, cvId, name.trim() || undefined);
-        cvId = copy.id; doc.activeCvId = copy.id; touch(false); rerender(); schedulePreview();
+        askInPage({
+          className: 'ask-overlay version-ask',
+          title: ar ? 'نسخة جديدة' : 'New version',
+          label: ar ? 'اسم النسخة (الوظيفة أو الشركة):' : 'Version name (job or company):',
+          okText: ar ? 'إنشاء' : 'Create',
+          onOk: (name) => {
+            const copy = duplicateCv(doc, cvId, String(name || '').trim() || undefined);
+            cvId = copy.id; doc.activeCvId = copy.id; touch(false); rerender(); schedulePreview();
+          },
+        });
       } }, ar ? '+ نسخة لوظيفة' : '+ Copy for a job'),
       h('button', { class: 'ghost', onclick: () => {
         const twin = languageTwin(doc, cvId);
         cvId = twin.id; doc.activeCvId = twin.id; touch(false); rerender(); schedulePreview();
       } }, ar ? 'النسخة الإنجليزية/العربية' : 'Arabic/English twin'),
       doc.cvs.length > 1 ? h('button', { class: 'ghost danger danger-quiet version-delete', onclick: () => {
-        if (!confirm(ar ? `حذف نسخة «${cv().name}»؟ البيانات الأساسية تفضل.` : `Delete version "${cv().name}"? The shared profile stays.`)) return;
-        dropLocalArchive(cvId); deleteCv(doc, cvId); cvId = ensureActiveProfile(doc) || doc.activeCvId; doc.activeCvId = cvId; touch(false); rerender(); schedulePreview();
+        askInPage({
+          className: 'ask-overlay version-ask',
+          title: ar ? `حذف نسخة «${cv().name}»؟` : `Delete version "${cv().name}"?`,
+          label: ar ? 'البيانات الأساسية تفضل.' : 'The shared profile stays.',
+          okText: ar ? 'حذف' : 'Delete',
+          onOk: () => {
+            dropLocalArchive(cvId); deleteCv(doc, cvId); cvId = ensureActiveProfile(doc) || doc.activeCvId; doc.activeCvId = cvId; touch(false); rerender(); schedulePreview();
+          },
+        });
       } }, ar ? 'حذف هذه النسخة' : 'Delete this version') : null));
 }
 

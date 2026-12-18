@@ -1,6 +1,6 @@
 // Two devices, one account. The rules that keep one device from eating the other's work, checked without a network.
 //   node scripts/sync-plan-check.mjs
-import { planSave, shouldAdoptRemote } from '../src/shape.js';
+import { planSave, shouldAdoptRemote, noticeStillApplies } from '../src/shape.js';
 
 const cv = (id, at) => ({ id, name: id, updatedAtMillis: at, sections: [], style: {} });
 const doc = (cvs, extra = {}) => ({ profile: { personal: { fullName: { en: 'S' } } }, profileUpdatedAtMillis: 100, cvs, ...extra });
@@ -39,6 +39,17 @@ check('an identical snapshot is ignored',
 // 8. A CV edited on the account is adopted.
 check('a CV edited elsewhere is adopted',
   shouldAdoptRemote(doc([cv('a', 100)]), { profileUpdatedAtMillis: 100, cvs: [cv('a', 900)] }) === true);
+
+// 9. The conflict notice must stop describing a screen it no longer matches: after the person edits, the banner is
+//    talking about two copies that are both gone, and it sat there forever saying the opposite of what was displayed.
+const notice = { profile: { sections: [{ key: 'personal' }] }, cvs: [], at: 1000 };
+check('the conflict notice clears once the document is edited after the merge',
+  noticeStillApplies(notice, { profileUpdatedAtMillis: 2000 }) === false);
+// 10. An untouched document keeps the notice, so a person can still flip the copy that lost.
+check('the conflict notice stays while nothing has changed since the merge',
+  noticeStillApplies(notice, { profileUpdatedAtMillis: 900 }) === true);
+// 11. No conflict, no notice.
+check('no notice without a conflict', noticeStillApplies(null, { profileUpdatedAtMillis: 5000 }) === false);
 
 if (fails.length) { console.error(`FAIL ${fails.length} rule(s):`); for (const f of fails) console.error('  - ' + f); process.exit(1); }
 console.log('PASS: 8 sync rules — a device never tombstones work it has not received, deletions still reach the account, and the watch adopts new and newer CVs');

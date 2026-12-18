@@ -199,3 +199,14 @@ export function shouldAdoptRemote(local, remote) {
   }
   return false;
 }
+
+// Whether the sync notice still describes what is on the screen. It records a decision taken at merge time; once the
+// document has been edited since, the screen shows neither of the two copies the notice talks about.
+export function noticeStillApplies(conflict, doc) {
+  if (!conflict) return false;
+  const at = conflict.at || 0;
+  const stamp = (doc && doc.profileUpdatedAtMillis) || 0;
+  // Edited since the merge: the screen no longer shows either copy the notice is about, so it goes. A notice that
+  // contradicts the page and never leaves is worse than no notice at all.
+  return !(at && stamp > at);
+}
