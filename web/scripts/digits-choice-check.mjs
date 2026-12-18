@@ -5,6 +5,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { docxBytes } from '../src/studio.js';
+import { blankDoc, normalizeDoc } from '../src/doc.js';
 
 // The web resolver is written for the bundler, which reads JSON imports without attributes; Node needs them, so the
 // check loads the same file with the paths made absolute and the attribute added. Same source, no copy to maintain.
@@ -53,6 +54,13 @@ const legacy = dateText({ digits: 'latin' });
 check('PDF: a stored latin value with no explicit choice still follows the language', AR.test(legacy), legacy);
 const chosen = dateText({ digits: 'latin', digitsChosen: true });
 check('PDF: an explicit latin choice wins', !AR.test(chosen) && LAT.test(chosen), chosen);
+
+// What the settings picker shows has to be what the page prints: a control reading "0123456789" over a page of
+// Arabic numerals is the mismatch this rule exists to prevent.
+const normLegacy = normalizeDoc({ cvs: [{ id: 'cv1', locale: 'ar', sections, style: { digits: 'latin' } }], profile: {} });
+check('settings: an Arabic CV with the old latin default shows arabic-indic', normLegacy.cvs[0].style.digits === 'arabic-indic', normLegacy.cvs[0].style.digits);
+const normChosen = normalizeDoc({ cvs: [{ id: 'cv1', locale: 'ar', sections, style: { digits: 'latin', digitsChosen: true } }], profile: {} });
+check('settings: an explicit latin choice survives normalisation', normChosen.cvs[0].style.digits === 'latin', normChosen.cvs[0].style.digits);
 
 const wDflt = wordText({});
 check('Word: an Arabic CV defaults to Arabic-Indic digits', AR.test(wDflt), wDflt.slice(0, 120));

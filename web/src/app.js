@@ -647,11 +647,12 @@ function linkRows(personal) {
       `+ ${t('link')}`));
 }
 
-function selectRow(label, obj, key, options, group) {
+function selectRow(label, obj, key, options, group, onPick) {
   const sel = h('select', { class: 'field-input' },
     options.map(o => h('option', { value: o.value, selected: (obj[key] ?? '') === o.value },
       group && o.value ? word(group, o.value) : o.label)));
-  sel.addEventListener('change', () => { obj[key] = sel.value; touch(); rerender(); });
+  // onPick runs before the rerender, so a choice is recorded before the screen is rebuilt from the document.
+  sel.addEventListener('change', () => { obj[key] = sel.value; if (onPick) onPick(sel.value); touch(); rerender(); });
   return h('label', { class: 'field' }, h('span', { class: 'field-label' }, label), sel);
 }
 
@@ -789,16 +790,20 @@ function editor() {
       h('label', { class: 'field' }, h('span', { class: 'field-label' }, t('cvName')),
         bindString(h('input', { class: 'field-input', placeholder: t('cvName') }), c, 'name')),
       selectRow(t('preset'), c, 'preset', PRESETS.map(p => ({ value: p, label: p })), 'preset'),
+      // Switching the language moves the default digits with it, unless the person picked a set themselves.
       selectRow(t('locale'), c, 'locale', [
         { value: 'ar', label: 'العربية' }, { value: 'en', label: 'English' }, { value: 'fr', label: 'Français' },
-        { value: 'de', label: 'Deutsch' }, { value: 'es', label: 'Español' }, { value: 'tr', label: 'Türkçe' }]),
+        { value: 'de', label: 'Deutsch' }, { value: 'es', label: 'Español' }, { value: 'tr', label: 'Türkçe' }],
+      undefined, (picked) => { if (!c.style.digitsChosen) c.style.digits = picked === 'ar' ? 'arabic-indic' : 'latin'; }),
       // Picking a digit set is a decision, and a decision outranks the language default for good: the flag travels
       // with the document so the export never quietly puts the other numerals back.
       (() => {
-        const row = selectRow(t('digits'), c.style, 'digits', [
-          { value: 'latin', label: '0123456789' }, { value: 'arabic-indic', label: '٠١٢٣٤٥٦٧٨٩' }]);
-        row.querySelector('select').addEventListener('change', () => { c.style.digitsChosen = true; touch(); });
-        return row;
+        // The picker shows the digits the page will print. Without a choice the language decides, and the value is
+        // written into the document here so the control and the page can never disagree - imports included. Picking
+        // a set marks it as chosen before the screen rebuilds, so the default can never overwrite the decision.
+        if (!c.style.digitsChosen) c.style.digits = c.locale === 'ar' ? 'arabic-indic' : 'latin';
+        return selectRow(t('digits'), c.style, 'digits', [
+          { value: 'latin', label: '0123456789' }, { value: 'arabic-indic', label: '٠١٢٣٤٥٦٧٨٩' }], undefined, () => { c.style.digitsChosen = true; });
       })(),
       fitRow(uiLang === 'ar' ? 'تثبيت عدد الصفحات' : 'Fit to pages'),
       selectRow(t('dateFormat'), c.style, 'dateFormat', [

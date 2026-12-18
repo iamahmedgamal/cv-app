@@ -81,15 +81,17 @@ export function normalizeDoc(doc) {
   if (!Array.isArray(doc.applications)) doc.applications = [];
   for (const cv of doc.cvs) {
     cv.style = cv.style || {};
+    cv.locale = cv.locale || 'en';
     cv.style.dateFormat = cv.style.dateFormat || 'MMM YYYY';
-    // A document prints its own digit system: an Arabic CV with Latin numerals reads as a machine's output, and the
-    // Word file already used Arabic-Indic digits while the PDF did not. An explicit choice by the person still wins.
-    cv.style.digits = cv.style.digits || (cv.locale === 'ar' ? 'arabic-indic' : 'latin');
+    // A document prints its own digit system, and the picker has to show the one that will print: a control reading
+    // "0123456789" over a page of Arabic numerals is a lie the person cannot see through. A choice made in the
+    // settings carries the digitsChosen mark and always wins; without the mark the language decides, which also
+    // repairs documents saved under the old latin default.
+    cv.style.digits = cv.style.digitsChosen ? (cv.style.digits || 'latin') : (cv.locale === 'ar' ? 'arabic-indic' : 'latin');
     if (typeof cv.style.fontSizeScale !== 'number') cv.style.fontSizeScale = 1;
     if (typeof cv.style.fitTarget !== 'number') cv.style.fitTarget = 1;
     cv.fields = cv.fields || {};
     cv.preset = cv.preset || 'international';
-    cv.locale = cv.locale || 'en';
     cv.templateId = migrateTemplateId(cv.templateId || 'clean-1');
     if (typeof cv.updatedAtMillis !== 'number') cv.updatedAtMillis = 0;
     cv.name = cv.name || 'CV';
