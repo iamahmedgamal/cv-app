@@ -166,7 +166,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---- crash recovery: the latest state is also written at once to draft.json; the debounced save removes it
-    private fun writeDraft(d: CvDocument) { viewModelScope.launch(Dispatchers.IO) { try { cv.core.Draft.write(root, d) } catch (_: Exception) {} } }
+    private fun writeDraft(d: CvDocument) { val into = root; viewModelScope.launch(Dispatchers.IO) { try { cv.core.Draft.write(into, d) } catch (_: Exception) {} } }
 
     // ---- trash (30 days) and named snapshots, app-only files
     private val trashFile: File get() = File(root, "trash.json")
@@ -175,8 +175,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val trash: StateFlow<List<TrashedCv>> = _trash.asStateFlow()
     private val _snaps = MutableStateFlow(try { if (snapFile.exists()) HistoryCodec.decodeSnapshots(snapFile.readText()) else emptyList() } catch (_: Exception) { emptyList() })
     val snapshots: StateFlow<List<NamedSnapshot>> = _snaps.asStateFlow()
-    private fun persistTrash() { val l = _trash.value; viewModelScope.launch(Dispatchers.IO) { atomicWrite(trashFile, HistoryCodec.encodeTrash(l)) } }
-    private fun persistSnaps() { val l = _snaps.value; viewModelScope.launch(Dispatchers.IO) { atomicWrite(snapFile, HistoryCodec.encodeSnapshots(l)) } }
+    private fun persistTrash() { val l = _trash.value; val into = trashFile; viewModelScope.launch(Dispatchers.IO) { atomicWrite(into, HistoryCodec.encodeTrash(l)) } }
+    private fun persistSnaps() { val l = _snaps.value; val into = snapFile; viewModelScope.launch(Dispatchers.IO) { atomicWrite(into, HistoryCodec.encodeSnapshots(l)) } }
 
     fun deleteCv(cvId: String) {
         val cv = _doc.value.cvs.firstOrNull { it.id == cvId } ?: return
@@ -248,11 +248,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
 
     fun onSession(verifiedUid: String?) {
+        saveJob?.cancel()
         val changed = collections.switchTo(verifiedUid) { left -> left.save(_doc.value, null) }
         if (!changed) return
         _doc.value = collections.cvs.load()
             ?: Edit.emptyDocument("ar", strings.get(settings.uiLang, "ui.home.firstCvName"))
         _covers.value = collections.covers.load()
+        // Everything else this view model read from the collection being left must leave with it: the trash and
+        // snapshots are reloaded from the new collection (persisting the old lists would write the previous
+        // account's deleted CVs into this one), and undo is reset so it cannot put the previous document back
+        // on screen — and into this collection's store — under the new session.
+        _trash.value = try { if (trashFile.exists()) HistoryCodec.purge(HistoryCodec.decodeTrash(trashFile.readText()), System.currentTimeMillis()) else emptyList() } catch (_: Exception) { emptyList() }
+        _snaps.value = try { if (snapFile.exists()) HistoryCodec.decodeSnapshots(snapFile.readText()) else emptyList() } catch (_: Exception) { emptyList() }
+        undo.reset(_doc.value); undoFlags(); lastEditAt = 0L
+        dirtyCvs.clear(); lastSnapshot.clear()
+        _fitOn.value = emptySet(); _pages.value = emptyMap(); _measure.value = emptyMap(); measureKey.clear()
+        _versionsTick.value++
     }
 
     fun edit(changedCv: String? = null, f: (CvDocument) -> CvDocument) {
@@ -346,8 +357,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Force a version snapshot (called when leaving the editor). */
     fun snapshotNow(cvId: String) {
+        // Capture now: an import that lands before the IO runs must not become the "previous" version this
+        // snapshot was taken to preserve, and a session switch must not redirect the write.
+        val snapshot = _doc.value; val into = store
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { store.save(_doc.value, cvId) }
+            withContext(Dispatchers.IO) { into.save(snapshot, cvId) }
             lastSnapshot[cvId] = System.currentTimeMillis(); dirtyCvs.remove(cvId); _versionsTick.value++
         }
     }
@@ -429,6 +443,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
             _doc.value = Edit.emptyDocument("ar", strings.get(settings.uiLang, "ui.home.firstCvName"))
             _covers.value = emptyList()
+            _trash.value = emptyList(); _snaps.value = emptyList()
+            undo.reset(_doc.value); undoFlags(); lastEditAt = 0L
+            dirtyCvs.clear(); lastSnapshot.clear()
+            _fitOn.value = emptySet(); _pages.value = emptyMap(); _measure.value = emptyMap(); measureKey.clear()
             _save.value = SaveState.SAVED
             collections.switchTo(null) { }
         }
@@ -563,7 +581,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _covers.value = CoverLetters.update(_covers.value, id, System.currentTimeMillis(), f); persistCovers()
     }
     fun deleteCover(id: String) { _covers.value = CoverLetters.delete(_covers.value, id); persistCovers() }
-    private fun persistCovers() { val l = _covers.value; viewModelScope.launch(Dispatchers.IO) { coverStore.save(l) } }
+    private fun persistCovers() { val l = _covers.value; val into = coverStore; viewModelScope.launch(Dispatchers.IO) { into.save(l) } }
 
     // ---- backup
     fun backupText(): String = Backup.export(_doc.value, store.allVersions(), System.currentTimeMillis())
@@ -571,7 +589,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Returns null on success or the backup error code (not_a_backup | newer_version | corrupt). */
     fun restoreBackup(text: String): String? = try {
         val (d, v) = Backup.import(text)
-        _doc.value = d; store.save(d, null); store.replaceVersions(v); _versionsTick.value++; _save.value = SaveState.SAVED; null
+        _doc.value = d; store.save(d, null); store.replaceVersions(v); undo.reset(d); undoFlags(); lastEditAt = 0L; _versionsTick.value++; _save.value = SaveState.SAVED; null
     } catch (e: Backup.BackupException) { e.message ?: "corrupt" }
 }
 

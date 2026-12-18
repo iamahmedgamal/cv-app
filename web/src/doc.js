@@ -39,6 +39,8 @@ export function blankDoc() {
       courses: [{ id: uid('c'), name: lt('', ''), provider: { und: '' }, date: '' }],
     },
     applications: [],
+    cover: { posting: '', role: '', company: '', text: '' },
+    deletedCvIds: [],
     activeCvId: 'cv1',
     profileUpdatedAtMillis: 0,
     cvs: [{
@@ -159,6 +161,10 @@ export function archiveLocal(id, data) {
 export function localArchive(id) {
   if (!id) return null;
   return readArchives()[id] || null;
+}
+
+export function clearLocalArchives() {
+  try { localStorage.removeItem(ARCHIVE_KEY); } catch { /* nothing to clear */ }
 }
 
 export function dropLocalArchive(id) {

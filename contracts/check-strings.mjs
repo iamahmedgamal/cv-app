@@ -4,7 +4,10 @@ const menu = [/settings (and|&) privacy/i, /data privacy/i, /get a copy of your 
 // Egyptian dialect words that reached the web catalog once (the tracker notes, the import hint). The list is not a
 // grammar of the dialect; it is the words that actually slipped through, kept so they cannot slip through again.
 const colloquial = ['بكرة','تقدر','حاجة','بعدين','كمان','إيدك','دلوقتي','عشان','إزاي','ازاي','كده','مش','شيل','شيلها','شيلوا',
-  'اللي','اختار','اتقري','مفيهوش','بيقرا','بيتقرا','بيجهّز','بيتعرض','بيحدد','بيتشطب','بيتبعت','عايز','عاوز','خلي','من غير'];
+  'اللي','اختار','اتقري','مفيهوش','بيقرا','بيتقرا','بيجهّز','بيتعرض','بيحدد','بيتشطب','بيتبعت','عايز','عاوز','خلي','من غير',
+  // A second slip-through (2026-12-18 review): words the first list did not name, in template literals and in the
+  // Android catalogs this script never opened. Same rule: each word that shipped is kept so it cannot ship again.
+  'لسه','استنى','ده','دي','تاني','متظبطة','بيحفظ','بيزامن','اتقفلت','اتعدّلت','اتحذف','اتمسحت','محتاج','لازم','مفيش','هيتحذف','كملش','التاني','هيكمل','اتأكد'];
 const typos = [[/تزيل/, 'تزيل (remove) where تنزيل (download) is meant'], [/\bتحمل بياناتك/, 'تحمل (bear) where تحميل/تنزيل is meant']];
 for (const f of ['i18n/ar.json', 'i18n/en.json', 'i18n/ui.ar.json', 'i18n/ui.en.json']) {
   const d = JSON.parse(fs.readFileSync(f, 'utf8'));
@@ -23,9 +26,25 @@ for (const f of ['i18n/ar.json', 'i18n/en.json', 'i18n/ui.ar.json', 'i18n/ui.en.
 // web/src goes through the same list, so inline copy cannot drift into a register the catalog forbids.
 for (const file of fs.readdirSync('../web/src').filter(f => f.endsWith('.js'))) {
   const src = fs.readFileSync('../web/src/' + file, 'utf8');
-  for (const m of src.matchAll(/'([^'\\\n]*[\u0600-\u06FF][^'\\\n]*)'/g)) {
+  for (const m of src.matchAll(/'([^'\\\n]*[\u0600-\u06FF][^'\\\n]*)'|`([^`\\]*[\u0600-\u06FF][^`\\]*)`/g)) {
+    m[1] = m[1] ?? m[2];
     for (const w of colloquial) if (new RegExp('(^|[^\\u0600-\\u06FF])' + w + '($|[^\\u0600-\\u06FF])').test(m[1])) {
       console.error('web/src/' + file, 'colloquial word', w, '(app Arabic is neutral MSA)'); bad++;
+    }
+  }
+}
+// The Android app carries its own Arabic catalogs and a few inline strings; neither was scanned, and both held
+// dialect the web catalog forbids. Same list, same rule.
+for (const f of ['../android/app/src/main/assets/ui/ar.json', '../android/app/src/main/assets/contract/i18n/ui.ar.json']) {
+  const d = JSON.parse(fs.readFileSync(f, 'utf8'));
+  for (const [k, v] of Object.entries(d)) { if (typeof v !== 'string') continue;
+    for (const w of colloquial) if (new RegExp('(^|[^\\u0600-\\u06FF])' + w + '($|[^\\u0600-\\u06FF])').test(v)) { console.error(f, k, 'colloquial word', w, '(app Arabic is neutral MSA)'); bad++; } }
+}
+for (const file of fs.readdirSync('../android/app/src/main/kotlin/cv/app').filter(f => f.endsWith('.kt'))) {
+  const src = fs.readFileSync('../android/app/src/main/kotlin/cv/app/' + file, 'utf8');
+  for (const m of src.matchAll(/"([^"\\\n]*[\u0600-\u06FF][^"\\\n]*)"/g)) {
+    for (const w of colloquial) if (new RegExp('(^|[^\\u0600-\\u06FF])' + w + '($|[^\\u0600-\\u06FF])').test(m[1])) {
+      console.error('android/' + file, 'colloquial word', w, '(app Arabic is neutral MSA)'); bad++;
     }
   }
 }

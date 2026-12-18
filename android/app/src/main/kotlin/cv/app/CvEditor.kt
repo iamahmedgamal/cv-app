@@ -137,16 +137,16 @@ fun CvEditorScreen(vm: AppViewModel, cvId: String, go: (Screen) -> Unit, back: (
                         val name = { code: String -> if (code == "ar") "العربية" else "English" }
                         SectionCard(Modifier.padding(bottom = 8.dp)) {
                             Text(
-                                if (ar) "السيرة دي متظبطة على ${name(resolved.locale)} وحقول ${name(resolved.locale)} فاضية."
+                                if (ar) "هذه السيرة مضبوطة على ${name(resolved.locale)} وحقول ${name(resolved.locale)} فارغة."
                                 else "This CV prints in ${name(resolved.locale)}, and its ${name(resolved.locale)} fields are empty.",
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                             Muted(
-                                if (ar) "النص اللي كتبته موجود في حقول ${name(otherLang)}، عشان كده الصفحة بتطلع فاضية."
+                                if (ar) "النص الذي كتبته موجود في حقول ${name(otherLang)}، ولذلك تظهر الصفحة فارغة."
                                 else "Your text is in the ${name(otherLang)} fields, so the page comes out blank.",
                             )
                             Text(
-                                if (ar) "حوّل السيرة لـ${name(otherLang)}" else "Switch this CV to ${name(otherLang)}",
+                                if (ar) "حوّل السيرة إلى ${name(otherLang)}" else "Switch this CV to ${name(otherLang)}",
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.minTouch().clickable { vm.edit(cvId) { Edit.setCvLocale(it, cvId, otherLang) } },
                             )
