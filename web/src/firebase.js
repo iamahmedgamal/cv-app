@@ -115,7 +115,8 @@ export async function saveRemote(uid, document) {
   const { writes, keep, dropped, deletedHere } = planSave(document, previouslySeen, Date.now());
   for (const w of writes) {
     if (w.kind === 'profile') await setDoc(profileRef(uid), w.fields);
-    else await setDoc(cvRef(uid, w.id), w.fields);
+    // merge: a CV document also carries its tombstone, and a plain set would wipe one written by another device.
+    else await setDoc(cvRef(uid, w.id), w.fields, { merge: true });
   }
   // A CV the account deleted while this browser still held it is taken off the screen here: leaving it visible would
   // invite the person to keep editing something that will never sync again.

@@ -8,7 +8,9 @@ export function profileFields(profile, changedAtMillis) {
 }
 
 export function cvFields(cv, updatedAtMillis) {
-  return { json: JSON.stringify(cv), updatedAtMillis: cv.updatedAtMillis ?? updatedAtMillis };
+  // deletedAtMillis is written explicitly as null: the write is merged, and a merge that leaves an older tombstone in
+  // place would keep a CV the person is working on deleted on every other device.
+  return { json: JSON.stringify(cv), updatedAtMillis: cv.updatedAtMillis ?? updatedAtMillis, deletedAtMillis: null };
 }
 
 export function tombstoneFields(deletedAtMillis) {
@@ -44,7 +46,10 @@ export function readAccount(profileFieldsIn, cvDocs) {
   }
   if (!profile && cvs.length === 0) return { document: null, seen };
   const profileUpdatedAtMillis = (profileFieldsIn && profileFieldsIn.changedAtMillis) || 0;
-  return { document: { profile, cvs, profileUpdatedAtMillis }, seen };
+  // The deletions travel with the document: without them a device that still holds a copy cannot tell "the account
+  // deleted this" from "the account has not sent it yet".
+  const deletedCvIds = [...seen.entries()].filter(([, at]) => at != null).map(([id, at]) => ({ id, at }));
+  return { document: { profile, cvs, profileUpdatedAtMillis, deletedCvIds }, seen };
 }
 
 // The name the downloaded file gets. A name with no ASCII left in it (an Arabic CV name, say) makes Chrome fall back to a
@@ -103,7 +108,12 @@ export function mergeOnSignIn(local, remote) {
     const held = byId.get(id);
     if (held && (held.updatedAtMillis || 0) <= at) byId.delete(id);
   }
+  // A CV the account deleted must not come back through this device's copy. It survives only when this device edited it
+  // after that deletion - someone still working on it, not a stale copy.
+  const remoteDeleted = new Map(((remote && remote.deletedCvIds) || []).map(d => [d.id, d.at || 0]));
   for (const cv of (local && local.cvs) || []) {
+    const goneAt = remoteDeleted.get(cv.id);
+    if (goneAt != null && (cv.updatedAtMillis || 0) <= goneAt) continue;
     const held = byId.get(cv.id);
     if (!held) { byId.set(cv.id, cv); continue; }
     if (JSON.stringify(cv) === JSON.stringify(held)) continue;
@@ -191,6 +201,10 @@ export function shouldAdoptRemote(local, remote) {
   // The profile stamp alone missed everything that happens to a CV: a version made on the phone, or one edited there,
   // arrived in a snapshot that this check threw away, and the work never reached this screen.
   const mine = new Map(((local && local.cvs) || []).map(c => [c.id, c]));
+  for (const d of remote.deletedCvIds || []) {
+    const held = mine.get(d.id);
+    if (held && (d.at || 0) >= (held.updatedAtMillis || 0)) return true;
+  }
   for (const cv of remote.cvs) {
     const held = mine.get(cv.id);
     if (!held) return true;

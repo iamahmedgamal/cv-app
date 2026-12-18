@@ -24,12 +24,28 @@ measures it.
 
 The web editor edits the key and the order of a custom section, not its content.
 
-## 4. No live sync listener
+## 4. Live sync: proven between two windows, not between two devices
 
-Saving and loading are explicit calls; there is no `onSnapshot` subscription, so a change made on another
-device appears on the next sign-in or reload, not while the page is open.
+A live `onSnapshot` listener runs now (`watchRemote`), and two windows signed into the same account proved it both
+ways on 18 Dec 2026: a headline typed in one appeared in the other with no reload, and the edit came back the other
+way. What is not proven is two *devices* — the second window is the same browser, so the same clock and the same
+network path.
+
+What closes it: a second machine or a phone signed into the same account, changing one CV while the first window is
+open.
 
 ## 5. Android has no build from this tree and no run on a real device
 
 No SDK and no emulator on the machine this work runs on, and building elsewhere was ruled out by the owner.
 The Kotlin tests that run without a device pass; nothing has been installed on a phone.
+
+## 6. The phone's side of the sync is proven by its document shape, not by the phone
+
+What is proven: a CV document written in exactly the shape `FirestoreShape.kt` writes — `{json: <CvView>,
+updatedAtMillis: <long>}` — was written to the real account, and the running web app showed it as a version without
+a reload. It was then tombstoned and the app dropped it, and the account was read back to confirm the deletion.
+
+What is not proven: the phone itself writing it. No Android build from this tree and no device (item 5), so the
+Kotlin client has never been the author of a document in the real account.
+
+What closes it: an installed build on a phone, signed into the same account.

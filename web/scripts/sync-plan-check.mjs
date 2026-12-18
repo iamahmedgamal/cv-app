@@ -1,6 +1,6 @@
 // Two devices, one account. The rules that keep one device from eating the other's work, checked without a network.
 //   node scripts/sync-plan-check.mjs
-import { planSave, shouldAdoptRemote, noticeStillApplies } from '../src/shape.js';
+import { planSave, shouldAdoptRemote, noticeStillApplies, readAccount, cvFields, mergeOnSignIn } from '../src/shape.js';
 
 const cv = (id, at) => ({ id, name: id, updatedAtMillis: at, sections: [], style: {} });
 const doc = (cvs, extra = {}) => ({ profile: { personal: { fullName: { en: 'S' } } }, profileUpdatedAtMillis: 100, cvs, ...extra });
@@ -50,6 +50,27 @@ check('the conflict notice stays while nothing has changed since the merge',
   noticeStillApplies(notice, { profileUpdatedAtMillis: 900 }) === true);
 // 11. No conflict, no notice.
 check('no notice without a conflict', noticeStillApplies(null, { profileUpdatedAtMillis: 5000 }) === false);
+
+// 12. A CV deleted on the account has to leave this screen: the watch only looked at the CVs the account still has,
+//     so a deletion made elsewhere never reached the device that still held a copy.
+const acct = readAccount({ json: JSON.stringify({ personal: {} }), changedAtMillis: 100 },
+  [['a', { json: JSON.stringify(cv('a', 100)), updatedAtMillis: 100 }], ['b', { deletedAtMillis: 900 }]]);
+check('the account read reports the CVs it deleted', Array.isArray(acct.document.deletedCvIds) && acct.document.deletedCvIds.some(d => d.id === 'b'),
+  JSON.stringify(acct.document.deletedCvIds));
+check('a CV deleted on the account is adopted away from this device',
+  shouldAdoptRemote(doc([cv('a', 100), cv('b', 120)]), acct.document) === true);
+// 13. Writing a live CV must state that it is alive, so a merge write cannot leave an old tombstone on the document.
+check('a live CV write carries deletedAtMillis: null', cvFields(cv('a', 100), 200).deletedAtMillis === null,
+  JSON.stringify(cvFields(cv('a', 100), 200)));
+
+// 14. The merge itself has to drop a CV the account deleted, or the device keeps showing it forever.
+const mergedDeleted = mergeOnSignIn(doc([cv('a', 100), cv('b', 120)]), acct.document);
+check('a CV deleted on the account does not survive the merge',
+  !mergedDeleted.cvs.some(c => c.id === 'b'), JSON.stringify(mergedDeleted.cvs.map(c => c.id)));
+// 15. ...unless this device edited it after that deletion, which is someone still working on it.
+const mergedEdited = mergeOnSignIn(doc([cv('a', 100), cv('b', 1000)]), acct.document);
+check('a CV edited here after the account deleted it survives the merge',
+  mergedEdited.cvs.some(c => c.id === 'b'), JSON.stringify(mergedEdited.cvs.map(c => c.id)));
 
 if (fails.length) { console.error(`FAIL ${fails.length} rule(s):`); for (const f of fails) console.error('  - ' + f); process.exit(1); }
 console.log('PASS: 8 sync rules — a device never tombstones work it has not received, deletions still reach the account, and the watch adopts new and newer CVs');
