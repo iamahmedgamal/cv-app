@@ -527,7 +527,7 @@ function templatePicker() {
 
 // A native prompt()/confirm() is not a dialog this app controls: some browsers suppress it, and the button then does
 // nothing at all and says nothing, which reads as a broken button. This draws the question in the page instead.
-function askInPage({ className = 'ask-overlay', title, label, value = '', okText, onOk }) {
+function askInPage({ className = 'ask-overlay', title, message, label, value = '', okText, onOk }) {
   const ar = uiLang === 'ar';
   const wrap = h('div', { class: className });
   const input = label ? h('input', { class: 'field-input', value }) : null;
@@ -540,6 +540,7 @@ function askInPage({ className = 'ask-overlay', title, label, value = '', okText
   document.addEventListener('keydown', onKey);
   wrap.append(h('div', { class: 'ask-card' },
     h('strong', {}, title),
+    message ? h('p', { class: 'ask-message' }, message) : null,
     input ? h('label', { class: 'field' }, h('span', { class: 'field-label' }, label), input) : null,
     h('div', { class: 'ask-actions' }, ok, cancel)));
   document.body.append(wrap);
@@ -578,7 +579,7 @@ function versionsCard() {
         askInPage({
           className: 'ask-overlay version-ask',
           title: ar ? `حذف نسخة «${cv().name}»؟` : `Delete version "${cv().name}"?`,
-          label: ar ? 'البيانات الأساسية تفضل.' : 'The shared profile stays.',
+          message: ar ? 'البيانات الأساسية تفضل.' : 'The shared profile stays.',
           okText: ar ? 'حذف' : 'Delete',
           onOk: () => {
             dropLocalArchive(cvId); deleteCv(doc, cvId); cvId = ensureActiveProfile(doc) || doc.activeCvId; doc.activeCvId = cvId; touch(false); rerender(); schedulePreview();
@@ -629,14 +630,20 @@ function accountCard() {
         h('summary', {}, ar ? 'إجراءات الحذف' : 'Deletion actions'),
         h('div', { class: 'danger-zone-body' },
       user ? h('button', { class: 'ghost danger danger-quiet', onclick: deleteAccountClick }, ar ? 'حذف الحساب وكل البيانات' : 'Delete account and all data') : null,
-      h('button', { class: 'ghost danger danger-quiet', onclick: async () => {
-        if (!confirm(ar ? 'مسح كل البيانات من هذا الجهاز؟' : 'Erase everything on this device?')) return;
-        // Device-only means device-only: sign out first and never queue the blank document for sync,
-        // or "erase this device" would wipe the account copy on every other device too.
-        clearTimeout(remoteTimer);
-        if (user) { try { await signOutNow(); } catch { /* still erase locally */ } user = null; syncState = 'local'; }
-        clearLocalDoc(); Object.assign(doc, blankDoc()); cvId = doc.cvs[0].id; syncConflict = null;
-        saveDoc(doc); rerender(); schedulePreview(); paintSync();
+      h('button', { class: 'ghost danger danger-quiet', onclick: () => {
+        askInPage({
+          className: 'ask-overlay danger-ask',
+          title: ar ? 'مسح كل البيانات من هذا الجهاز؟' : 'Erase everything on this device?',
+          okText: ar ? 'امسح' : 'Erase',
+          onOk: async () => {
+            // Device-only means device-only: sign out first and never queue the blank document for sync,
+            // or "erase this device" would wipe the account copy on every other device too.
+            clearTimeout(remoteTimer);
+            if (user) { try { await signOutNow(); } catch { /* still erase locally */ } user = null; syncState = 'local'; }
+            clearLocalDoc(); Object.assign(doc, blankDoc()); cvId = doc.cvs[0].id; syncConflict = null;
+            saveDoc(doc); rerender(); schedulePreview(); paintSync();
+          },
+        });
       } }, ar ? 'مسح بيانات هذا الجهاز' : 'Erase this device')))));
 }
 
@@ -648,9 +655,19 @@ async function deleteAccountClick() {
     return;
   }
   const names = doc.cvs.map(c => c.name).filter(Boolean).join('، ');
-  if (!confirm(ar
-    ? `حذف حسابك وكل سيرك من السحابة نهائيًا؟ الذي سيُحذف: ${doc.cvs.length} نسخة (${names}) وبياناتك الشخصية. لا يمكن التراجع.`
-    : `Permanently delete your account and every synced CV? This removes ${doc.cvs.length} version(s) (${names}) and your profile. This cannot be undone.`)) return;
+  askInPage({
+    className: 'ask-overlay danger-ask',
+    title: ar ? 'حذف الحساب نهائيًا' : 'Delete the account for good',
+    message: ar
+      ? `الذي سيُحذف: ${doc.cvs.length} نسخة (${names}) وبياناتك الشخصية. لا يمكن التراجع.`
+      : `This removes ${doc.cvs.length} version(s) (${names}) and your profile. This cannot be undone.`,
+    okText: ar ? 'احذف' : 'Delete',
+    onOk: () => deleteAccountNow(),
+  });
+}
+
+async function deleteAccountNow() {
+  const ar = uiLang === 'ar';
   clearTimeout(remoteTimer);
   try {
     await deleteAccountData(user);
@@ -1369,15 +1386,30 @@ function resetClick() {
       : 'The sync is still running — wait a moment, then start over.', 'warn');
     return;
   }
-  if (!confirm(t('confirmReset'))) return;
-  if (user && !confirm(uiLang === 'ar'
-    ? 'أنت مسجّل الدخول: البدء من جديد يمحو سيرتك من السحابة أيضًا، وستجد كل أجهزتك فارغة. هل تريد محو النسخة السحابية؟'
-    : 'You are signed in: starting over also erases your CV from the cloud, and every device will find it empty. Erase the cloud copy too?')) return;
-  const fresh = blankDoc();
-  Object.assign(doc, fresh);
-  cvId = doc.cvs[0].id;
-  syncConflict = null;
-  touch(); rerender(); schedulePreview();
+  const startOver = () => {
+    const fresh = blankDoc();
+    Object.assign(doc, fresh);
+    cvId = doc.cvs[0].id;
+    syncConflict = null;
+    touch(); rerender(); schedulePreview();
+  };
+  askInPage({
+    className: 'ask-overlay danger-ask',
+    title: t('confirmReset'),
+    okText: uiLang === 'ar' ? 'ابدأ من جديد' : 'Start over',
+    onOk: () => {
+      if (!user) { startOver(); return; }
+      askInPage({
+        className: 'ask-overlay danger-ask',
+        title: uiLang === 'ar' ? 'النسخة السحابية كمان؟' : 'The cloud copy too?',
+        message: uiLang === 'ar'
+          ? 'أنت مسجّل الدخول: البدء من جديد يمحو سيرتك من السحابة أيضًا، وستجد كل أجهزتك فارغة.'
+          : 'You are signed in: starting over also erases your CV from the cloud, and every device will find it empty.',
+        okText: uiLang === 'ar' ? 'امسح الكل' : 'Erase both',
+        onOk: startOver,
+      });
+    },
+  });
 }
 
 // ---------------------------------------------------------------- shell
