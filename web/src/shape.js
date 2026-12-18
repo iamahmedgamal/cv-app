@@ -166,9 +166,36 @@ export function planSave(document, previouslySeen, now) {
     keep.add(cv.id);
     writes.push({ kind: 'cv', id: cv.id, fields: cvFields(cv, now) });
   }
-  for (const [id, deletedAt] of seen) {
-    if (keep.has(id) || deletedAt != null) continue;
-    writes.push({ kind: 'cv', id, fields: tombstoneFields(now) });
+  // A deletion is what THIS device recorded in deletedCvIds, with the time it happened. The old rule - "the account
+  // holds an id this document does not" - also matched a CV the account created on another device and this one had not
+  // received yet, so a single save here wrote a tombstone over that person's work and it disappeared everywhere.
+  const deletedHere = [];
+  for (const d of document.deletedCvIds || []) {
+    const id = d && d.id;
+    if (!id || keep.has(id)) continue;
+    if (seen.get(id) != null) continue; // the account already holds the tombstone
+    const at = (d && d.at) || now;
+    deletedHere.push(id);
+    writes.push({ kind: 'cv', id, fields: tombstoneFields(at) });
   }
-  return { writes, keep, dropped };
+  return { writes, keep, dropped, deletedHere };
+}
+
+// Whether a snapshot from the account should replace what is on this screen. Written out here so the rule is tested
+// without a browser; the caller passes the two documents and nothing else.
+export function shouldAdoptRemote(local, remote) {
+  if (!remote || !Array.isArray(remote.cvs)) return false;
+  const remoteStamp = remote.profileUpdatedAtMillis || 0;
+  const localStamp = (local && local.profileUpdatedAtMillis) || 0;
+  if (remoteStamp > localStamp) return true;
+  // The profile stamp alone missed everything that happens to a CV: a version made on the phone, or one edited there,
+  // arrived in a snapshot that this check threw away, and the work never reached this screen.
+  const mine = new Map(((local && local.cvs) || []).map(c => [c.id, c]));
+  for (const cv of remote.cvs) {
+    const held = mine.get(cv.id);
+    if (!held) return true;
+    if ((cv.updatedAtMillis || 0) > (held.updatedAtMillis || 0)) return true;
+    if (JSON.stringify(cv) !== JSON.stringify(held)) return true;
+  }
+  return false;
 }

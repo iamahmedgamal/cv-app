@@ -112,7 +112,7 @@ export function watchRemote(uid, onChange) {
 }
 
 export async function saveRemote(uid, document) {
-  const { writes, keep, dropped } = planSave(document, previouslySeen, Date.now());
+  const { writes, keep, dropped, deletedHere } = planSave(document, previouslySeen, Date.now());
   for (const w of writes) {
     if (w.kind === 'profile') await setDoc(profileRef(uid), w.fields);
     else await setDoc(cvRef(uid, w.id), w.fields);
@@ -123,6 +123,10 @@ export async function saveRemote(uid, document) {
     document.cvs = document.cvs.filter(cv => !dropped.includes(cv.id));
   }
   previouslySeen = new Map([...keep].map(id => [id, null]));
+  // A tombstone that reached the account is not written again on the next save.
+  if (deletedHere && deletedHere.length && Array.isArray(document.deletedCvIds)) {
+    document.deletedCvIds = document.deletedCvIds.filter(d => !deletedHere.includes(d && d.id));
+  }
   return { dropped };
 }
 

@@ -7,7 +7,7 @@ import { SIX_TEMPLATES, templateMeta, atsCheck, keywordMatch, duplicateCv, langu
 import { resolve } from './resolve.generated.js';
 import { preview, pdf, warmUp } from './engine.js';
 import { watchAuth, signIn, signOutNow, loadRemote, saveRemote, watchRemote, finishRedirect, deleteAccountData } from './firebase.js';
-import { mergeOnSignIn, signInPlan, pdfFileName } from './shape.js';
+import { mergeOnSignIn, signInPlan, pdfFileName, shouldAdoptRemote } from './shape.js';
 import { parseCv } from './import/parse.js';
 import { docxLines } from './import/docxtext.js';
 import { mountTracker } from './tracker.js';
@@ -184,9 +184,8 @@ function startWatch(uid) {
   stopWatch = watchRemote(uid, (remote) => {
     if (!user || adopting || !remote || remote.deleted) return;
     // Our own write echoes back through the snapshot; only an account copy that is actually newer is adopted.
-    const remoteStamp = remote.profileUpdatedAtMillis || 0;
-    const localStamp = doc.profileUpdatedAtMillis || 0;
-    if (remoteStamp <= localStamp) return;
+    // The rule lives in shape.js because the profile stamp alone ignored every change made to a CV elsewhere.
+    if (!shouldAdoptRemote(doc, remote)) return;
     const merged = mergeOnSignIn(doc, remote);
     syncConflict = (merged.conflict || (merged.cvConflicts && merged.cvConflicts.length))
       ? { profile: merged.conflict || null, cvs: merged.cvConflicts || [] } : null;
