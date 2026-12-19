@@ -213,6 +213,16 @@ function startWatch(uid) {
 function mergeByStamps(local, remote, stamps) {
   const bases = currentBases();
   const remoteById = new Map(((remote && remote.cvs) || []).map(c => [c.id, c]));
+  // A CV this device deleted must not come back through a snapshot that still holds it: the account's copy is older
+  // than the deletion, and dropping it here is what keeps the version off the list — and out of the saved document.
+  for (const d of (local && local.deletedCvIds) || []) {
+    const held = remoteById.get(d.id);
+    if (held && (held.updatedAtMillis || 0) <= (d.at || 0)) remoteById.delete(d.id);
+  }
+  for (const d of (remote && remote.deletedCvIds) || []) {
+    const held = remoteById.get(d.id);
+    if (held && (held.updatedAtMillis || 0) <= (d.at || 0)) remoteById.delete(d.id);
+  }
   const localById = new Map(((local && local.cvs) || []).map(c => [c.id, c]));
   const cvs = [];
   const cvConflicts = [];
@@ -225,7 +235,8 @@ function mergeByStamps(local, remote, stamps) {
     if (res.conflicts.length) cvConflicts.push({ id, name: res.value.name || r.name || id, fields: res.conflicts, localCv: l, remoteCv: r });
     if (JSON.stringify(res.value) !== JSON.stringify(r)) needsPush = true;
   }
-  for (const [id, l] of localById) if (!remoteById.has(id)) cvs.push(l);
+  const deletedHere = new Set(((local && local.deletedCvIds) || []).map(d => d && d.id));
+  for (const [id, l] of localById) if (!remoteById.has(id) && !deletedHere.has(id)) cvs.push(l);
   // The profile: same rule, section by section.
   const localProfile = (local && local.profile) || null;
   const remoteProfile = (remote && remote.profile) || null;
