@@ -6,8 +6,8 @@ import { loadDoc, saveDoc, blankDoc, currentCv, SECTION_KINDS, uid, watchSaveSta
 import { SIX_TEMPLATES, templateMeta, atsCheck, keywordMatch, duplicateCv, languageTwin, deleteCv, importStartsTicked, arrangeImportedSection, mergeImportedSection, jsonBackup, parseBackup, docxBytes, snapshotProfile, switchCvProfile, archiveLiveVersions, ensureActiveProfile } from './studio.js';
 import { resolve } from './resolve.generated.js';
 import { preview, pdf, warmUp } from './engine.js';
-import { watchAuth, signIn, signOutNow, loadRemote, saveRemote, watchRemote, finishRedirect, deleteAccountData } from './firebase.js';
-import { mergeOnSignIn, signInPlan, pdfFileName, shouldAdoptRemote, noticeStillApplies } from './shape.js';
+import { watchAuth, signIn, signOutNow, loadRemote, saveRemote, watchRemote, finishRedirect, deleteAccountData, currentStamps } from './firebase.js';
+import { mergeOnSignIn, signInPlan, pdfFileName, shouldAdoptRemote, noticeStillApplies, mergeCvByStamps } from './shape.js';
 import { parseCv } from './import/parse.js';
 import { docxLines } from './import/docxtext.js';
 import { mountTracker } from './tracker.js';
@@ -58,6 +58,10 @@ let syncConflict = null;
 // 'device' means the account is signed in but this CV stays here until they say otherwise.
 let uploadChoice = null;
 let stopWatch = null;
+// The stamp of every field this device holds, per document. A snapshot is resolved field by field against these, so a
+// field another device changed and this one never touched is taken as it is, and a field this device changed is not
+// overwritten by a copy that never saw it.
+let stampState = new Map();
 let jobPosting = '';
 const t = (k) => (UI[uiLang] && UI[uiLang][k]) || UI.en[k] || k;
 
@@ -112,7 +116,8 @@ function queueRemote() {
   paintSync();
   remoteTimer = setTimeout(async () => {
     try {
-      await saveRemote(uid, doc);
+      const saved = await saveRemote(uid, doc);
+      if (saved && saved.stamps) for (const [id, st] of saved.stamps) stampState.set(id, st);
       syncState = 'synced';
     } catch (err) {
       syncState = 'error';
@@ -181,12 +186,9 @@ function paintChoice() {
 
 function startWatch(uid) {
   if (stopWatch) { stopWatch(); stopWatch = null; }
-  stopWatch = watchRemote(uid, (remote) => {
+  stopWatch = watchRemote(uid, (remote, stamps) => {
     if (!user || adopting || !remote || remote.deleted) return;
-    // Our own write echoes back through the snapshot; only an account copy that is actually newer is adopted.
-    // The rule lives in shape.js because the profile stamp alone ignored every change made to a CV elsewhere.
-    if (!shouldAdoptRemote(doc, remote)) return;
-    const merged = mergeOnSignIn(doc, remote);
+    const merged = mergeByStamps(doc, remote, stamps);
     // The echo of our own save comes back looking like a conflict whenever the two copies differ in the field that was
     // just written. If adopting would change nothing on this screen, there is no conflict to report - reporting one
     // left a banner saying "we kept the other copy" over a page that already showed ours, and it never left.
@@ -195,10 +197,54 @@ function startWatch(uid) {
     syncConflict = (merged.conflict || (merged.cvConflicts && merged.cvConflicts.length))
       ? { profile: merged.conflict || null, cvs: merged.cvConflicts || [], at: Date.now() } : null;
     adoptRemote(merged);
+    stampState = new Map(stamps || []);
     saveDoc(doc);
     syncState = 'synced';
+    // A field this device won still has to reach the account, or the other device never sees it. queueRemote is the
+    // existing debounced save; it writes only the fields that differ from what this device last wrote.
+    if (merged.needsPush) queueRemote();
     paintSync();
   });
+}
+
+// Two copies of the account document, resolved field by field with the stamps the account carries. A field this device
+// changed is kept; a field the other device changed is taken; a field both changed takes the later stamp. The losing
+// copies are still reported for the ones that genuinely collided, so the person can flip them.
+function mergeByStamps(local, remote, stamps) {
+  const remoteById = new Map(((remote && remote.cvs) || []).map(c => [c.id, c]));
+  const localById = new Map(((local && local.cvs) || []).map(c => [c.id, c]));
+  const cvs = [];
+  const cvConflicts = [];
+  let needsPush = false;
+  for (const [id, r] of remoteById) {
+    const l = localById.get(id);
+    if (!l) { cvs.push(r); continue; }
+    const res = mergeCvByStamps(l, stampState.get(id) || {}, r, (stamps && stamps.get(id)) || {});
+    cvs.push({ ...r, ...res.value });
+    if (res.conflicts.length) cvConflicts.push({ id, name: res.value.name || r.name || id, fields: res.conflicts, localCv: l, remoteCv: r });
+    if (JSON.stringify(res.value) !== JSON.stringify(r)) needsPush = true;
+  }
+  for (const [id, l] of localById) if (!remoteById.has(id)) cvs.push(l);
+  // The profile: same rule, section by section.
+  const localProfile = (local && local.profile) || null;
+  const remoteProfile = (remote && remote.profile) || null;
+  let profile = remoteProfile || localProfile;
+  let profileSections = [];
+  if (localProfile && remoteProfile) {
+    const res = mergeCvByStamps(localProfile, stampState.get('__profile__') || {}, remoteProfile, (stamps && stamps.get('__profile__')) || {});
+    profile = res.value;
+    profileSections = res.conflicts;
+    if (JSON.stringify(res.value) !== JSON.stringify(remoteProfile)) needsPush = true;
+  }
+  return {
+    profile,
+    profileUpdatedAtMillis: Math.max((local && local.profileUpdatedAtMillis) || 0, (remote && remote.profileUpdatedAtMillis) || 0),
+    cvs,
+    deletedCvIds: (remote && remote.deletedCvIds) || (local && local.deletedCvIds) || [],
+    conflict: profileSections.length ? { kept: 'remote', localProfile, remoteProfile, sections: profileSections.map(key => ({ key, local: localProfile[key] ?? null, remote: remoteProfile[key] ?? null })) } : null,
+    cvConflicts,
+    needsPush,
+  };
 }
 
 function paintConflict() {
@@ -337,6 +383,7 @@ async function initAuth() {
         // Signing in merges rather than replaces: a CV written here while signed out must not vanish because the account
         // already held one, and an older copy on the account must not overwrite a newer edit made on this device.
         const merged = mergeOnSignIn(doc, remote);
+        stampState = currentStamps();
         syncConflict = (merged.conflict || (merged.cvConflicts && merged.cvConflicts.length))
           ? { profile: merged.conflict || null, cvs: merged.cvConflicts || [] } : null;
         adoptRemote(merged);

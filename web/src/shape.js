@@ -2,9 +2,107 @@
 // profile and one document per CV at users/{uid}/cvs/{cvId}, each carrying the object as a JSON string. This module turns
 // a document into those fields and back, and decides which CV paths need a tombstone.
 
-export function profileFields(profile, changedAtMillis) {
+// ---------------------------------------------------------------- per-field sync (19 Dec 2026)
+// A CV used to be written to the account as one JSON string, so a device that saved from a stale copy erased the
+// other device's field before any merge could see it — a merge cannot recover what the write already dropped. Now
+// every field is written on its own path, `fields.<key>`, with the time it was written in `stamps.<key>`, and the
+// write is merged into the document instead of replacing it. The account then holds the union of both devices, and
+// resolving a snapshot is a comparison of two stamps per field, not a choice between two whole copies.
+export const CV_FIELDS = ['name', 'locale', 'templateId', 'preset', 'sections', 'fields', 'style'];
+
+/**
+ * The part of a save that goes field by field: only the fields this device actually changed, plus their stamps.
+ * Nested maps rather than dotted keys, because Firestore's `setDoc(..., { merge: true })` merges nested maps
+ * recursively and a key containing a dot is stored literally.
+ */
+export function cvFieldWrites(cv, stamps, changedKeys, now) {
+  const fields = {};
+  const stampMap = {};
+  for (const key of changedKeys) {
+    if (!CV_FIELDS.includes(key)) continue;
+    fields[key] = cv[key] === undefined ? null : cv[key];
+    stampMap[key] = (stamps && stamps[key]) || now;
+  }
+  return { fields, stamps: stampMap };
+}
+
+/** A CV read back out of its document: the per-field values win over the legacy JSON string, key by key. */
+export function cvFromDoc(id, doc) {
+  if (!doc || doc.deletedAtMillis != null) return null;
+  let base = null;
+  if (typeof doc.json === 'string') {
+    try { base = JSON.parse(doc.json); } catch { base = null; }
+  }
+  const fields = doc.fields && typeof doc.fields === 'object' && !Array.isArray(doc.fields) ? doc.fields : null;
+  if (!fields && !base) return null;
+  // A whole-document writer (the phone, until it moves to this shape) stamps updatedAtMillis and leaves the per-field
+  // stamps behind. When that stamp is the later one, its JSON is the truth and the per-field map is the stale side.
+  const newestFieldStamp = Math.max(0, ...Object.values(stampsFromDoc(doc)).map(v => Number(v) || 0));
+  const wholeDocIsNewer = typeof doc.json === 'string' && (Number(doc.updatedAtMillis) || 0) > newestFieldStamp;
+  const cv = { ...(base || {}), ...((wholeDocIsNewer ? null : fields) || {}) };
+  if (!cv.id) cv.id = id;
+  return cv.id === id ? cv : null;
+}
+
+/** The stamps a document carries, key by key; empty for a document written before this shape. */
+export function stampsFromDoc(doc) {
+  const stamps = doc && doc.stamps;
+  return stamps && typeof stamps === 'object' && !Array.isArray(stamps) ? stamps : {};
+}
+
+/**
+ * Two copies of one CV, resolved field by field: the later stamp wins the field it stamped, and a field the other
+ * side never touched is carried over as it is. A field both sides changed at the same millisecond keeps the local
+ * value, so two devices cannot trade it back and forth.
+ */
+export function mergeCvByStamps(localCv, localStamps, remoteCv, remoteStamps) {
+  const value = {};
+  const stamps = {};
+  const conflicts = [];
+  const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  const keys = new Set([...Object.keys(localCv || {}), ...Object.keys(remoteCv || {})]);
+  for (const key of keys) {
+    const l = localCv ? localCv[key] : undefined;
+    const r = remoteCv ? remoteCv[key] : undefined;
+    const ls = (localStamps && localStamps[key]) || 0;
+    const rs = (remoteStamps && remoteStamps[key]) || 0;
+    if (key === 'id') { value.id = l ?? r; continue; }
+    if (same(l, r)) { if (l !== undefined) value[key] = l; stamps[key] = Math.max(ls, rs); continue; }
+    if (l !== undefined && r !== undefined && ls > 0 && rs > 0 && ls !== rs) conflicts.push(key);
+    const remoteWins = rs > ls;
+    const pick = remoteWins ? r : l;
+    if (pick !== undefined) value[key] = pick;
+    stamps[key] = Math.max(ls, rs);
+  }
+  return { value, stamps, conflicts };
+}
+
+export const PROFILE_FIELDS = ['personal', 'summary', 'experience', 'education', 'skills', 'languages', 'courses'];
+
+/** The profile document: the whole copy the phone reads, plus each section on its own path so two devices keep both. */
+export function profileFields(profile, changedAtMillis, stamps = null, changedKeys = PROFILE_FIELDS) {
   if (!profile) return null;
-  return { json: JSON.stringify(profile), changedAtMillis };
+  const out = { json: JSON.stringify(profile), changedAtMillis, fields: {}, stamps: {} };
+  for (const key of changedKeys) {
+    if (!PROFILE_FIELDS.includes(key)) continue;
+    out.fields[key] = profile[key] === undefined ? null : profile[key];
+    out.stamps[key] = (stamps && stamps[key]) || changedAtMillis;
+  }
+  return out;
+}
+
+/** The profile read back out of its document: per-section values win over the legacy JSON string. */
+export function profileFromDoc(doc) {
+  if (!doc) return null;
+  let base = null;
+  if (typeof doc.json === 'string') {
+    try { base = JSON.parse(doc.json); } catch { base = null; }
+  }
+  const fields = doc.fields && typeof doc.fields === 'object' && !Array.isArray(doc.fields) ? doc.fields : null;
+  if (!fields && !base) return null;
+  const newestFieldStamp = Math.max(0, ...Object.values(stampsFromDoc(doc)).map(v => Number(v) || 0));
+  const wholeDocIsNewer = typeof doc.json === 'string' && (Number(doc.changedAtMillis) || 0) > newestFieldStamp;
+  return { ...(base || {}), ...((wholeDocIsNewer ? null : fields) || {}) };
 }
 
 export function cvFields(cv, updatedAtMillis) {
@@ -26,13 +124,8 @@ export function readAccount(profileFieldsIn, cvDocs) {
   for (const [id, fields] of cvDocs) {
     seen.set(id, fields && fields.deletedAtMillis != null ? fields.deletedAtMillis : null);
     if (!fields || fields.deletedAtMillis != null) continue;
-    if (typeof fields.json !== 'string') continue;
-    try {
-      const cv = JSON.parse(fields.json);
-      if (cv && cv.id === id) cvs.push(cv);
-    } catch {
-      /* skipped on purpose */
-    }
+    const cv = cvFromDoc(id, fields);
+    if (cv) cvs.push(cv);
   }
   // The deletion marker: profile reduced to {deletedAtMillis}. It must surface as `deleted`, never as
   // "empty account" — treating it as empty made the next sign-in upload the local document over a
@@ -40,10 +133,7 @@ export function readAccount(profileFieldsIn, cvDocs) {
   if (profileFieldsIn && profileFieldsIn.deletedAtMillis != null) {
     return { document: null, seen, deletedAtMillis: profileFieldsIn.deletedAtMillis };
   }
-  let profile = null;
-  if (profileFieldsIn && typeof profileFieldsIn.json === 'string') {
-    try { profile = JSON.parse(profileFieldsIn.json); } catch { profile = null; }
-  }
+  const profile = profileFromDoc(profileFieldsIn);
   if (!profile && cvs.length === 0) return { document: null, seen };
   const profileUpdatedAtMillis = (profileFieldsIn && profileFieldsIn.changedAtMillis) || 0;
   // The deletions travel with the document: without them a device that still holds a copy cannot tell "the account
@@ -160,21 +250,39 @@ export function mergeOnSignIn(local, remote) {
 
 // What to write: the profile document, one document per CV, and a tombstone for every CV the account had and this
 // document no longer has (a deletion made here). Returns the writes so the caller only performs them.
-export function planSave(document, previouslySeen, now) {
+export function planSave(document, previouslySeen, now, previous) {
   const writes = [];
   const keep = new Set();
   const dropped = [];
   const seen = previouslySeen instanceof Map ? previouslySeen : new Map([...(previouslySeen || [])].map(id => [id, null]));
   // The profile keeps its own edit stamp, not the save time: restamping on every sync (a template change
   // syncs too) would make a stale profile win the sign-in merge over a newer edit from another device.
-  if (document.profile) writes.push({ kind: 'profile', fields: profileFields(document.profile, document.profileUpdatedAtMillis || now) });
+  if (document.profile) {
+    const prevProfile = previous && previous.get ? previous.get('__profile__') : null;
+    const prevValue = (prevProfile && prevProfile.cv) || null;
+    const pStamps = { ...((prevProfile && prevProfile.stamps) || {}) };
+    const pChanged = prevValue
+      ? PROFILE_FIELDS.filter(k => JSON.stringify(prevValue[k] ?? null) !== JSON.stringify(document.profile[k] ?? null))
+      : PROFILE_FIELDS.slice();
+    for (const k of pChanged) pStamps[k] = now;
+    writes.push({ kind: 'profile', changed: pChanged, stamps: pStamps, fields: profileFields(document.profile, document.profileUpdatedAtMillis || now, pStamps, pChanged) });
+  }
   for (const cv of document.cvs || []) {
     // A deleted CV must never come back. If the account holds a tombstone for this id, the local copy only survives when
     // it was edited after the deletion - otherwise uploading it would resurrect what somebody deliberately deleted.
     const deletedAt = seen.get(cv.id);
     if (deletedAt != null && (cv.updatedAtMillis ?? 0) <= deletedAt) { dropped.push(cv.id); continue; }
     keep.add(cv.id);
-    writes.push({ kind: 'cv', id: cv.id, fields: cvFields(cv, now) });
+    // Only the fields that differ from the copy this device last wrote or adopted are written, each on its own path:
+    // a field another device changed and this one never touched is left exactly as the account holds it.
+    const prev = previous && previous.get ? previous.get(cv.id) : null;
+    const prevCv = (prev && prev.cv) || null;
+    const stamps = { ...((prev && prev.stamps) || {}) };
+    const changed = prevCv
+      ? CV_FIELDS.filter(k => JSON.stringify(prevCv[k] ?? null) !== JSON.stringify(cv[k] ?? null))
+      : CV_FIELDS.slice();
+    for (const k of changed) stamps[k] = now;
+    writes.push({ kind: 'cv', id: cv.id, changed, stamps, fields: { ...cvFields(cv, now), ...cvFieldWrites(cv, stamps, changed, now) } });
   }
   // A deletion is what THIS device recorded in deletedCvIds, with the time it happened. The old rule - "the account
   // holds an id this document does not" - also matched a CV the account created on another device and this one had not

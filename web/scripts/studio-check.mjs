@@ -1,7 +1,7 @@
 // Pure-logic proof for the six-template studio. Run: node scripts/studio-check.mjs
 import assert from 'node:assert/strict';
 import { SIX_TEMPLATES, migrateTemplateId, atsCheck, keywordMatch, duplicateCv, languageTwin, deleteCv, importStartsTicked, arrangeImportedSection, mergeImportedSection, jsonBackup, parseBackup, docxBytes, crc32, archiveLiveVersions, ensureActiveProfile, switchCvProfile } from '../src/studio.js';
-import { mergeOnSignIn, pdfFileName, planSave, readAccount, signInPlan } from '../src/shape.js';
+import { mergeOnSignIn, pdfFileName, planSave, readAccount, signInPlan, mergeCvByStamps, cvFromDoc } from '../src/shape.js';
 import { normalizeDoc, profileHasText } from '../src/doc.js';
 import { rateCv } from '../src/rate.js';
 import { readJobUrl } from '../src/tracker.js';
@@ -400,4 +400,56 @@ ok('an import with no name says so instead of quietly arriving nameless', () => 
   assert.equal(parsed.noName, true, 'the import did not flag that the file carries no name');
   const named = parseCv(['Samira Hassan', 'Accountant', 'EXPERIENCE', 'Senior Accountant', 'Delta Audit', 'January 2019 - Present'].map(text => ({ text })));
   assert.equal(named.noName, false, 'a file with a name was flagged as nameless');
+});
+
+// Per-field sync. A CV is written to the account field by field now, so a device saving from a stale copy cannot
+// erase a field it never touched. These pin the write shape and the per-field resolution.
+const fieldCv = (over = {}) => ({ id: 'cv1', name: 'A', locale: 'en', templateId: 'clean-1', preset: 'international', sections: [], fields: {}, style: {}, updatedAtMillis: 100, ...over });
+
+ok('a save writes only the field this device changed, as a merge path', () => {
+  const before = fieldCv();
+  const after = fieldCv({ locale: 'tr', updatedAtMillis: 200 });
+  const previous = new Map([['cv1', { cv: before, stamps: { name: 100, locale: 100, templateId: 100, preset: 100, sections: 100, fields: 100, style: 100 } }]]);
+  const { writes } = planSave({ profile: null, cvs: [after] }, new Map(), 300, previous);
+  const cv = writes.find(w => w.kind === 'cv');
+  assert.equal(cv.fields.fields.locale, 'tr', 'the changed field was not written on its own path');
+  assert.equal(cv.fields.fields.name, undefined, 'an untouched field was rewritten, which is how one device erases the other');
+  assert.equal(cv.fields.stamps.locale, 300, 'the field was written without a stamp, so it cannot be ordered against another device');
+  assert.ok(typeof cv.fields.json === 'string', 'the whole-document copy the phone reads was dropped');
+});
+
+ok('two devices changing different fields keep both, resolved by stamp', () => {
+  const base = { id: 'cv1', name: 'A', locale: 'en' };
+  const local = { ...base, locale: 'tr' };
+  const remote = { ...base, name: 'B' };
+  const merged = mergeCvByStamps(local, { name: 100, locale: 200 }, remote, { name: 150, locale: 100 });
+  assert.equal(merged.value.name, 'B', 'the other device\'s name was dropped');
+  assert.equal(merged.value.locale, 'tr', 'this device\'s locale was dropped');
+});
+
+ok('the same field changed on both devices takes the later stamp', () => {
+  const local = { id: 'cv1', name: 'from here' };
+  const remote = { id: 'cv1', name: 'from the phone' };
+  const merged = mergeCvByStamps(local, { name: 200 }, remote, { name: 150 });
+  assert.equal(merged.value.name, 'from here', 'the later stamp did not win');
+  assert.deepEqual(merged.conflicts, ['name'], `the field both sides changed was not named: ${JSON.stringify(merged.conflicts)}`);
+  const other = mergeCvByStamps(local, { name: 100 }, remote, { name: 150 });
+  assert.equal(other.value.name, 'from the phone', 'the later remote stamp did not win');
+});
+
+ok('a CV written field by field reads back, and an older whole-document copy still reads', () => {
+  const perField = cvFromDoc('cv1', { fields: { name: 'A', locale: 'tr' }, stamps: { name: 5, locale: 9 }, deletedAtMillis: null });
+  assert.equal(perField.locale, 'tr', 'the per-field document did not read back');
+  const legacy = cvFromDoc('cv2', { json: JSON.stringify({ id: 'cv2', name: 'old shape' }), updatedAtMillis: 1 });
+  assert.equal(legacy.name, 'old shape', 'a document written before the per-field shape stopped reading');
+  const tomb = cvFromDoc('cv3', { deletedAtMillis: 42 });
+  assert.equal(tomb, null, 'a deleted CV came back as a live one');
+});
+
+ok('a document the phone wrote as one whole copy still wins over a stale per-field map', () => {
+  const doc = { json: JSON.stringify({ id: 'cv1', name: 'from the phone', locale: 'en' }), updatedAtMillis: 900, fields: { name: 'stale', locale: 'en' }, stamps: { name: 100, locale: 100 } };
+  const cv = cvFromDoc('cv1', doc);
+  assert.equal(cv.name, 'from the phone', 'the phone\'s whole-document write was ignored in favour of an older per-field value');
+  const ours = { json: JSON.stringify({ id: 'cv1', name: 'old', locale: 'en' }), updatedAtMillis: 100, fields: { name: 'newer here', locale: 'en' }, stamps: { name: 900, locale: 900 } };
+  assert.equal(cvFromDoc('cv1', ours).name, 'newer here', 'a per-field write newer than the whole copy was ignored');
 });

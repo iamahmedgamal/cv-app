@@ -4,7 +4,7 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, signInWithPopup, getRedirectResult, signOut, onAuthStateChanged, deleteUser, reauthenticateWithPopup } from 'firebase/auth';
 import { getFirestore, doc, getDoc, setDoc, collection, getDocs, deleteDoc, onSnapshot } from 'firebase/firestore';
-import { readAccount, planSave } from './shape.js';
+import { readAccount, planSave, cvFromDoc, stampsFromDoc, profileFromDoc, mergeCvByStamps, PROFILE_FIELDS } from './shape.js';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyB9O4iA5EFr39TQSl4tnsj46U-V6CGmaCo',
@@ -70,6 +70,18 @@ export function signOutNow() {
 
 // The mapping itself lives in shape.js, where it is tested without a network; this file only moves the bytes.
 let previouslySeen = new Set();
+// What this device last wrote or adopted, per document, with the stamp of every field. A save diffs against it so it
+// writes only the fields that actually changed: a field the other device owns is never rewritten from here.
+let writtenCvs = new Map();      // cvId -> { cv, stamps }
+let writtenProfile = null;       // { cv, stamps }
+const snapshotState = () => new Map([['__profile__', writtenProfile], ...writtenCvs]);
+
+/** The stamps of what this device last wrote or adopted, so the caller can resolve a snapshot field by field. */
+export function currentStamps() {
+  const out = new Map();
+  for (const [id, entry] of snapshotState()) if (entry && entry.stamps) out.set(id, entry.stamps);
+  return out;
+}
 
 export async function loadRemote(uid) {
   const profileSnap = await getDoc(profileRef(uid));
@@ -79,6 +91,12 @@ export async function loadRemote(uid) {
     docs.docs.map(d => [d.id, d.data() || {}]),
   );
   previouslySeen = seen;
+  writtenCvs = new Map();
+  for (const d of docs.docs) {
+    const cv = cvFromDoc(d.id, d.data() || {});
+    if (cv) writtenCvs.set(d.id, { cv, stamps: stampsFromDoc(d.data() || {}) });
+  }
+  writtenProfile = profileSnap.exists() ? { cv: profileFromDoc(profileSnap.data()), stamps: stampsFromDoc(profileSnap.data()) } : null;
   // A half-finished deletion reads as {deleted:true}, not as an empty account: the caller resumes
   // the wipe instead of uploading the local document over the marker.
   if (deletedAtMillis != null) return { deleted: true, deletedAtMillis, cvs: [] };
@@ -99,7 +117,11 @@ export function watchRemote(uid, onChange) {
     const { document, seen, deletedAtMillis } = readAccount(profileData, [...cvs]);
     previouslySeen = seen;
     if (deletedAtMillis != null) { onChange({ deleted: true, deletedAtMillis, cvs: [] }); return; }
-    onChange(document);
+    // What the account holds now, with its stamps: the caller resolves each field against this, not the whole copy.
+    const stamps = new Map();
+    for (const [id, doc] of cvs) stamps.set(id, stampsFromDoc(doc));
+    if (profileData) stamps.set('__profile__', stampsFromDoc(profileData));
+    onChange(document, stamps);
   };
   const schedule = () => { clearTimeout(timer); timer = setTimeout(emit, 120); };
   const stopProfile = onSnapshot(profileRef(uid), snap => { profileData = snap.exists() ? snap.data() : null; schedule(); },
@@ -112,11 +134,20 @@ export function watchRemote(uid, onChange) {
 }
 
 export async function saveRemote(uid, document) {
-  const { writes, keep, dropped, deletedHere } = planSave(document, previouslySeen, Date.now());
+  const { writes, keep, dropped, deletedHere } = planSave(document, previouslySeen, Date.now(), snapshotState());
   for (const w of writes) {
-    if (w.kind === 'profile') await setDoc(profileRef(uid), w.fields);
-    // merge: a CV document also carries its tombstone, and a plain set would wipe one written by another device.
-    else await setDoc(cvRef(uid, w.id), w.fields, { merge: true });
+    // Every write is a merge: the document holds one path per field, and a plain set would replace the paths another
+    // device wrote. This is what makes two devices editing different fields keep both.
+    if (w.kind === 'profile') {
+      await setDoc(profileRef(uid), w.fields, { merge: true });
+      writtenProfile = { cv: document.profile, stamps: w.stamps || {} };
+    } else {
+      await setDoc(cvRef(uid, w.id), w.fields, { merge: true });
+      if (w.changed) {
+        const cv = (document.cvs || []).find(c => c.id === w.id);
+        if (cv) writtenCvs.set(w.id, { cv, stamps: w.stamps || {} });
+      }
+    }
   }
   // A CV the account deleted while this browser still held it is taken off the screen here: leaving it visible would
   // invite the person to keep editing something that will never sync again.
@@ -124,11 +155,14 @@ export async function saveRemote(uid, document) {
     document.cvs = document.cvs.filter(cv => !dropped.includes(cv.id));
   }
   previouslySeen = new Map([...keep].map(id => [id, null]));
+  const writtenStamps = new Map();
+  for (const w of writes) if (w.kind === 'cv' && w.stamps) writtenStamps.set(w.id, w.stamps);
+  if (writtenProfile && writtenProfile.stamps) writtenStamps.set('__profile__', writtenProfile.stamps);
   // A tombstone that reached the account is not written again on the next save.
   if (deletedHere && deletedHere.length && Array.isArray(document.deletedCvIds)) {
     document.deletedCvIds = document.deletedCvIds.filter(d => !deletedHere.includes(d && d.id));
   }
-  return { dropped };
+  return { dropped, stamps: writtenStamps };
 }
 
 // Delete the account and everything under it, in the order docs/DELETE-ACCOUNT.md fixes: marker first (so no
