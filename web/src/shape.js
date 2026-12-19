@@ -89,6 +89,9 @@ export function mergeCvByStamps(localCv, localStamps, remoteCv, remoteStamps, ba
     const src = layoutWinner === 'remote' ? remoteCv : localCv;
     for (const key of CV_LAYOUT) if (src && src[key] !== undefined) value[key] = src[key];
     stamps[LAYOUT_STAMP] = Math.max(lsLayout, rsLayout);
+    // The losing side is told. A preset that changes back under someone's hands is not a detail: the page they were
+    // looking at is no longer the page they have, and the change they made is gone. Silence here is the bug.
+    if (layoutWinner === 'remote' && baseLayout !== null && localLayout !== baseLayout) conflicts.push('preset');
   }
   for (const key of keys) {
     if (CV_LAYOUT.includes(key)) continue;

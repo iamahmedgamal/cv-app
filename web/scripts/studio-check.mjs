@@ -485,3 +485,12 @@ ok('one device changing the preset and another the language leaves neither half 
   assert.deepEqual(merged.value.sections, [{ id: 'b', order: 0 }], 'the sections did not follow their preset');
   assert.equal(merged.value.locale, 'de', 'the other device\'s language was dropped');
 });
+
+ok('the device whose preset was taken away is told, not left to notice', () => {
+  const base = { id: 'cv1', preset: 'international', sections: [], fields: {} };
+  const local = { ...base, preset: 'service-worker', sections: [{ id: 'b', order: 0 }] };
+  const remote = { ...base, preset: 'experienced', sections: [{ id: 'a', order: 0 }] };
+  const merged = mergeCvByStamps(local, { __layout: 200 }, remote, { __layout: 300 }, base);
+  assert.equal(merged.value.preset, 'experienced', 'the later preset did not win the document');
+  assert.ok(merged.conflicts.includes('preset'), `the device that lost its preset was not told: ${JSON.stringify(merged.conflicts)}`);
+});
