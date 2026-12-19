@@ -31,8 +31,17 @@ ways on 18 Dec 2026: a headline typed in one appeared in the other with no reloa
 way. What is not proven is two *devices* — the second window is the same browser, so the same clock and the same
 network path.
 
-What closes it: a second machine or a phone signed into the same account, changing one CV while the first window is
-open.
+19 Dec 2026: a field-level three-way merge was written, passed 35/35 checks, then failed a real two-tab run and was
+reverted (branch `sync/field-merge` keeps it). The merge function is not what fails; the write path is. Every save
+writes the whole CV as one JSON string (`cvFields`), so a device saving from a stale base erases the other device's
+field in the account before any merge can see it — a merge cannot recover a field the write already dropped.
+
+What closes it: per-field writes (`setDoc` with `merge: true` over the CV's own keys) plus a per-field stamp, so the
+account itself holds the union and a late write cannot erase a field it never touched. The phone writes the same
+document (`DocumentRemoteStore`), so the shape changes on both sides in one step.
+
+What closes the test: a second machine or a phone signed into the same account, changing one field on each side of one
+CV while the first window is open, and seeing both fields survive.
 
 ## 5. Android has no build from this tree and no run on a real device
 
