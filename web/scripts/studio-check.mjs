@@ -462,3 +462,26 @@ ok('an edit typed here and not yet saved survives the snapshot that arrives firs
   assert.equal(merged.value.locale, 'es', 'an edit typed here was dropped by a snapshot that arrived before its save');
   assert.equal(merged.value.preset, 'service-worker', 'the other device\'s field was not taken');
 });
+
+ok('a preset change travels as one unit with its sections and visibility', () => {
+  const before = { id: 'cv1', preset: 'international', sections: [{ id: 'a', order: 0 }], fields: { a: { visible: true } }, locale: 'en' };
+  const after = { ...before, preset: 'service-worker', sections: [{ id: 'a', order: 0 }, { id: 'b', order: 1 }], fields: { a: { visible: false } } };
+  const previous = new Map([['cv1', { cv: before, stamps: {} }]]);
+  const { writes } = planSave({ profile: null, cvs: [after] }, new Map(), 500, previous);
+  const cv = writes.find(w => w.kind === 'cv');
+  assert.equal(cv.fields.fields.preset, 'service-worker', 'the preset was not written');
+  assert.ok(cv.fields.fields.sections.length === 2, 'the sections were not written with the preset');
+  assert.equal(cv.fields.stamps.__layout, 500, 'the layout was written without one shared stamp');
+  assert.equal(cv.fields.stamps.preset, undefined, 'the preset was stamped on its own, so it can be split from its sections');
+  assert.equal(cv.fields.fields.locale, undefined, 'an untouched field was rewritten');
+});
+
+ok('one device changing the preset and another the language leaves neither half a version', () => {
+  const base = { id: 'cv1', preset: 'international', sections: [{ id: 'a', order: 0 }], fields: { a: { visible: true } }, locale: 'en' };
+  const local = { ...base, preset: 'service-worker', sections: [{ id: 'b', order: 0 }], fields: { b: { visible: true } } };
+  const remote = { ...base, locale: 'de' };
+  const merged = mergeCvByStamps(local, { __layout: 300 }, remote, { locale: 200 }, base);
+  assert.equal(merged.value.preset, 'service-worker', 'the layout that changed here was dropped');
+  assert.deepEqual(merged.value.sections, [{ id: 'b', order: 0 }], 'the sections did not follow their preset');
+  assert.equal(merged.value.locale, 'de', 'the other device\'s language was dropped');
+});

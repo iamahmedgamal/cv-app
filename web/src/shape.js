@@ -9,6 +9,11 @@
 // write is merged into the document instead of replacing it. The account then holds the union of both devices, and
 // resolving a snapshot is a comparison of two stamps per field, not a choice between two whole copies.
 export const CV_FIELDS = ['name', 'locale', 'templateId', 'preset', 'sections', 'fields', 'style'];
+// The structure of a version travels as one unit: a preset change rewrites the section list and the per-section
+// visibility in the same breath, so writing them as three independent fields lets two devices leave a version that is
+// half one preset and half another. One stamp for the three, taken whole from whichever side stamped it last.
+export const CV_LAYOUT = ['preset', 'sections', 'fields'];
+const LAYOUT_STAMP = '__layout';
 
 /**
  * The part of a save that goes field by field: only the fields this device actually changed, plus their stamps.
@@ -18,10 +23,16 @@ export const CV_FIELDS = ['name', 'locale', 'templateId', 'preset', 'sections', 
 export function cvFieldWrites(cv, stamps, changedKeys, now) {
   const fields = {};
   const stampMap = {};
+  const layoutChanged = changedKeys.some(k => CV_LAYOUT.includes(k));
   for (const key of changedKeys) {
     if (!CV_FIELDS.includes(key)) continue;
     fields[key] = cv[key] === undefined ? null : cv[key];
+    if (CV_LAYOUT.includes(key)) continue;
     stampMap[key] = (stamps && stamps[key]) || now;
+  }
+  if (layoutChanged) {
+    for (const key of CV_LAYOUT) fields[key] = cv[key] === undefined ? null : cv[key];
+    stampMap[LAYOUT_STAMP] = (stamps && stamps[LAYOUT_STAMP]) || now;
   }
   return { fields, stamps: stampMap };
 }
@@ -61,7 +72,26 @@ export function mergeCvByStamps(localCv, localStamps, remoteCv, remoteStamps, ba
   const conflicts = [];
   const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
   const keys = new Set([...Object.keys(localCv || {}), ...Object.keys(remoteCv || {})]);
+  // The layout travels whole: decide the three keys once, by their shared stamp, and copy the winner's three.
+  const lsLayout = (localStamps && localStamps[LAYOUT_STAMP]) || 0;
+  const rsLayout = (remoteStamps && remoteStamps[LAYOUT_STAMP]) || 0;
+  const baseLayout = baseCv ? CV_LAYOUT.map(k => JSON.stringify(baseCv[k] ?? null)).join('|') : null;
+  const localLayout = localCv ? CV_LAYOUT.map(k => JSON.stringify(localCv[k] ?? null)).join('|') : null;
+  const remoteLayout = remoteCv ? CV_LAYOUT.map(k => JSON.stringify(remoteCv[k] ?? null)).join('|') : null;
+  let layoutWinner = null;
+  if (localLayout !== null || remoteLayout !== null) {
+    if (localLayout === remoteLayout) layoutWinner = 'local';
+    else if (baseLayout !== null) {
+      const localMoved = localLayout !== baseLayout;
+      const remoteMoved = remoteLayout !== baseLayout;
+      layoutWinner = localMoved && !remoteMoved ? 'local' : remoteMoved && !localMoved ? 'remote' : (rsLayout > lsLayout ? 'remote' : 'local');
+    } else layoutWinner = rsLayout > lsLayout ? 'remote' : 'local';
+    const src = layoutWinner === 'remote' ? remoteCv : localCv;
+    for (const key of CV_LAYOUT) if (src && src[key] !== undefined) value[key] = src[key];
+    stamps[LAYOUT_STAMP] = Math.max(lsLayout, rsLayout);
+  }
   for (const key of keys) {
+    if (CV_LAYOUT.includes(key)) continue;
     const l = localCv ? localCv[key] : undefined;
     const r = remoteCv ? remoteCv[key] : undefined;
     const ls = (localStamps && localStamps[key]) || 0;
