@@ -401,3 +401,65 @@ ok('an import with no name says so instead of quietly arriving nameless', () => 
   const named = parseCv(['Samira Hassan', 'Accountant', 'EXPERIENCE', 'Senior Accountant', 'Delta Audit', 'January 2019 - Present'].map(text => ({ text })));
   assert.equal(named.noName, false, 'a file with a name was flagged as nameless');
 });
+
+// Two devices, one CV, one account. The merge used to keep whichever whole copy was newer, so the other device's
+// work in a field the newer copy never touched was gone from the screen (it survived only as a conflict copy the
+// person had to find). These three pin the field-level rule.
+const mergeBase = (extra = {}) => ({
+  profile: null, profileUpdatedAtMillis: 0,
+  cvs: [{ id: 'cv1', name: 'Mine', templateId: 'clean-1', style: { fontSizeScale: 1 }, sections: [], fields: {}, updatedAtMillis: 100 }],
+  ...extra,
+});
+
+ok('two devices editing different fields of one CV keep both', () => {
+  const base = mergeBase();
+  const local = { profile: null, profileUpdatedAtMillis: 0, cvs: [{ ...base.cvs[0], name: 'Mine, renamed here', updatedAtMillis: 200 }] };
+  const remote = { profile: null, profileUpdatedAtMillis: 0, cvs: [{ ...base.cvs[0], style: { fontSizeScale: 1.2 }, updatedAtMillis: 150 }] };
+  const merged = mergeOnSignIn(local, remote, base);
+  const cv = merged.cvs.find(c => c.id === 'cv1');
+  assert.equal(cv.name, 'Mine, renamed here', 'the field this device changed was lost to the account copy');
+  assert.equal(cv.style.fontSizeScale, 1.2, 'the field the other device changed was lost to this device copy');
+  assert.equal((merged.cvConflicts || []).length, 0, `nothing was in conflict, but ${JSON.stringify((merged.cvConflicts || []).map(c => c.id))} was reported`);
+});
+
+ok('the same field changed on both devices takes the newer copy, and only that field is named', () => {
+  const base = mergeBase();
+  const local = { profile: null, profileUpdatedAtMillis: 0, cvs: [{ ...base.cvs[0], name: 'from this device', updatedAtMillis: 200 }] };
+  const remote = { profile: null, profileUpdatedAtMillis: 0, cvs: [{ ...base.cvs[0], name: 'from the phone', style: { fontSizeScale: 1.3 }, updatedAtMillis: 150 }] };
+  const merged = mergeOnSignIn(local, remote, base);
+  const cv = merged.cvs.find(c => c.id === 'cv1');
+  assert.equal(cv.name, 'from this device', 'the newer copy did not win the field both sides changed');
+  assert.equal(cv.style.fontSizeScale, 1.3, 'the field only the other device changed was dropped');
+  const conflict = (merged.cvConflicts || []).find(c => c.id === 'cv1');
+  assert.ok(conflict, 'a field both sides changed was merged without saying so');
+  assert.deepEqual(conflict.fields, ['name'], `the notice named ${JSON.stringify(conflict.fields)} instead of just the field in conflict`);
+});
+
+ok('with no base the merge still keeps a whole copy, so an older caller cannot lose the account copy', () => {
+  const local = { profile: null, profileUpdatedAtMillis: 0, cvs: [{ id: 'cv1', name: 'here', updatedAtMillis: 200 }] };
+  const remote = { profile: null, profileUpdatedAtMillis: 0, cvs: [{ id: 'cv1', name: 'there', style: { fontSizeScale: 2 }, updatedAtMillis: 100 }] };
+  const merged = mergeOnSignIn(local, remote);
+  assert.equal(merged.cvs.find(c => c.id === 'cv1').name, 'here', 'the newer copy did not win');
+  assert.equal(merged.cvs.find(c => c.id === 'cv1').style, undefined, 'the merge invented fields it had no base for');
+});
+
+ok('two devices editing different profile sections keep both, with no notice to read', () => {
+  const base = { profile: { summary: { ar: '', en: 'first' }, skills: [{ id: 's1', name: { und: 'SQL' } }] }, profileUpdatedAtMillis: 100, cvs: [] };
+  const local = { profile: { summary: { ar: '', en: 'edited here' }, skills: [{ id: 's1', name: { und: 'SQL' } }] }, profileUpdatedAtMillis: 200, cvs: [] };
+  const remote = { profile: { summary: { ar: '', en: 'first' }, skills: [{ id: 's1', name: { und: 'SQL' } }, { id: 's2', name: { und: 'Go' } }] }, profileUpdatedAtMillis: 150, cvs: [] };
+  const merged = mergeOnSignIn(local, remote, base);
+  assert.equal(merged.profile.summary.en, 'edited here', 'this device\'s summary was replaced by the account copy');
+  assert.equal(merged.profile.skills.length, 2, 'the other device\'s new skill was dropped');
+  assert.equal(merged.conflict, null, 'both edits merged cleanly, but a conflict notice was raised');
+});
+
+ok('the same profile section changed on both devices keeps the newer copy and names that section', () => {
+  const base = { profile: { summary: { ar: '', en: 'first' }, skills: [] }, profileUpdatedAtMillis: 100, cvs: [] };
+  const local = { profile: { summary: { ar: '', en: 'here' }, skills: [] }, profileUpdatedAtMillis: 200, cvs: [] };
+  const remote = { profile: { summary: { ar: '', en: 'there' }, skills: [{ id: 's2', name: { und: 'Go' } }] }, profileUpdatedAtMillis: 150, cvs: [] };
+  const merged = mergeOnSignIn(local, remote, base);
+  assert.equal(merged.profile.summary.en, 'here', 'the newer copy did not win the section both sides changed');
+  assert.equal(merged.profile.skills.length, 1, 'the section only the other device changed was dropped');
+  assert.ok(merged.conflict, 'a section both sides changed was resolved without saying so');
+  assert.deepEqual(merged.conflict.sections.map(x => x.key), ['summary'], `the notice named ${JSON.stringify(merged.conflict.sections.map(x => x.key))}`);
+});

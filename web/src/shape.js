@@ -92,9 +92,40 @@ const docIsEmpty = (d) => {
   return !named && !jobs;
 };
 
-export function mergeOnSignIn(local, remote) {
+// Three-way merge of one object's top-level fields. `base` is the account copy this screen last agreed with, so a
+// field only one side changed follows that side and only a field both sides changed has to be decided: there the
+// newer copy takes it and the key is named. Without a base (a first sign-in, or a caller that never watched) the
+// caller keeps its old whole-copy rule; this returns null so it can.
+export function mergeFieldsThreeWay(base, local, remote, preferLocal) {
+  if (!base || !local || !remote) return null;
+  const value = {};
+  const conflicts = [];
+  // The id and the edit stamp are bookkeeping, not content: both sides always change them, and naming them as a
+  // conflict would put a notice over every sync. The stamp is recomputed by the caller as the later of the two.
+  const bookkeeping = new Set(['id', 'updatedAtMillis']);
+  const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  const keys = new Set([...Object.keys(local), ...Object.keys(remote)]);
+  for (const key of keys) {
+    if (bookkeeping.has(key)) { if (local[key] !== undefined) value[key] = local[key]; continue; }
+    const l = local[key];
+    const r = remote[key];
+    const b = base[key];
+    if (same(l, r)) { if (l !== undefined) value[key] = l; continue; }
+    const localChanged = !same(l, b);
+    const remoteChanged = !same(r, b);
+    if (localChanged && !remoteChanged) { if (l !== undefined) value[key] = l; continue; }
+    if (remoteChanged && !localChanged) { if (r !== undefined) value[key] = r; continue; }
+    conflicts.push(key);
+    const pick = preferLocal ? l : r;
+    if (pick !== undefined) value[key] = pick;
+  }
+  return { value, conflicts };
+}
+
+export function mergeOnSignIn(local, remote, base = null) {
   const byId = new Map();
   for (const cv of (remote && remote.cvs) || []) byId.set(cv.id, cv);
+  const baseById = new Map(((base && base.cvs) || []).map(c => [c.id, c]));
   // Same CV edited on two devices: the newer copy is kept, but no longer silently — each such CV is
   // reported with both copies so the person can flip that one CV without touching the rest.
   const cvConflicts = [];
@@ -118,6 +149,20 @@ export function mergeOnSignIn(local, remote) {
     if (!held) { byId.set(cv.id, cv); continue; }
     if (JSON.stringify(cv) === JSON.stringify(held)) continue;
     const localNewer = (cv.updatedAtMillis ?? 0) > (held.updatedAtMillis ?? 0);
+    // Field-level: a field one device changed and the other never touched follows the device that changed it, so the
+    // newer copy winning the CV no longer throws the other device's work away. Only a field both sides changed
+    // differently is decided by the stamp, and it is named in the notice.
+    const three = mergeFieldsThreeWay(baseById.get(cv.id), cv, held, localNewer);
+    if (three) {
+      const mergedCv = { ...(localNewer ? cv : held), ...three.value };
+      mergedCv.updatedAtMillis = Math.max(cv.updatedAtMillis ?? 0, held.updatedAtMillis ?? 0);
+      byId.set(cv.id, mergedCv);
+      if (three.conflicts.length) {
+        const owned = (copy, profile) => (copy && !copy.profile && profile ? { ...copy, profile } : copy);
+        cvConflicts.push({ id: cv.id, name: cv.name || held.name || cv.id, kept: localNewer ? 'local' : 'remote', fields: three.conflicts, localCv: twoPeople ? owned(cv, localProfileNow) : cv, remoteCv: twoPeople ? owned(held, remoteProfileNow) : held });
+      }
+      continue;
+    }
     if (localNewer) byId.set(cv.id, cv);
     // In a document that holds two people, a version without a profile of its own belongs to the person whose profile
     // was live on its side. The copy set aside keeps its owner, so it cannot be opened and printed as the other person.
@@ -141,7 +186,14 @@ export function mergeOnSignIn(local, remote) {
   // nothing flip, every top-level section that differs is named with both copies and can be flipped
   // on its own (keep the account's experience, take this device's skills, and so on).
   const sections = [];
-  if (differ) {
+  const profileThree = mergeFieldsThreeWay(base && base.profile, localProfile, remoteProfile, localWins);
+  if (profileThree) {
+    // Only the sections both devices changed differently are named; the rest were merged field by field, so there is
+    // nothing for the person to decide about them.
+    for (const key of profileThree.conflicts) {
+      sections.push({ key, local: localProfile[key] ?? null, remote: remoteProfile[key] ?? null });
+    }
+  } else if (differ) {
     const keys = new Set([...Object.keys(localProfile), ...Object.keys(remoteProfile)]);
     for (const key of keys) {
       if (JSON.stringify(localProfile[key] ?? null) !== JSON.stringify(remoteProfile[key] ?? null)) {
@@ -150,10 +202,13 @@ export function mergeOnSignIn(local, remote) {
     }
   }
   return {
-    profile: localWins ? localProfile : (remoteProfile || localProfile),
+    profile: profileThree ? profileThree.value : (localWins ? localProfile : (remoteProfile || localProfile)),
     profileUpdatedAtMillis: Math.max(localAt, remoteAt),
     cvs: [...byId.values()],
-    conflict: differ ? { kept: localWins ? 'local' : 'remote', localProfile, remoteProfile, localAt, remoteAt, sections } : null,
+    // A field-level merge that resolved everything by itself leaves nothing to decide, so it raises no notice:
+    // a banner over a page that already shows both devices' work is noise the person cannot act on.
+    conflict: (profileThree ? profileThree.conflicts.length > 0 : differ)
+      ? { kept: localWins ? 'local' : 'remote', localProfile, remoteProfile, localAt, remoteAt, sections } : null,
     cvConflicts,
   };
 }
