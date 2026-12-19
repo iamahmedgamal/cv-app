@@ -58,9 +58,6 @@ let syncConflict = null;
 // 'device' means the account is signed in but this CV stays here until they say otherwise.
 let uploadChoice = null;
 let stopWatch = null;
-// The account copy this screen last agreed with. mergeOnSignIn needs it to tell a field one device changed from a
-// field both changed; without it the merge falls back to keeping a whole copy, as it did before.
-let syncBase = null;
 let jobPosting = '';
 const t = (k) => (UI[uiLang] && UI[uiLang][k]) || UI.en[k] || k;
 
@@ -188,22 +185,18 @@ function startWatch(uid) {
     if (!user || adopting || !remote || remote.deleted) return;
     // Our own write echoes back through the snapshot; only an account copy that is actually newer is adopted.
     // The rule lives in shape.js because the profile stamp alone ignored every change made to a CV elsewhere.
-    if (!shouldAdoptRemote(doc, remote)) { syncBase = remote; return; }
-    const merged = mergeOnSignIn(doc, remote, syncBase);
+    if (!shouldAdoptRemote(doc, remote)) return;
+    const merged = mergeOnSignIn(doc, remote);
     // The echo of our own save comes back looking like a conflict whenever the two copies differ in the field that was
     // just written. If adopting would change nothing on this screen, there is no conflict to report - reporting one
     // left a banner saying "we kept the other copy" over a page that already showed ours, and it never left.
     const same = JSON.stringify([merged.profile, merged.cvs]) === JSON.stringify([doc.profile, doc.cvs]);
-    if (same) { syncConflict = null; syncBase = remote; paintSync(); return; }
+    if (same) { syncConflict = null; paintSync(); return; }
     syncConflict = (merged.conflict || (merged.cvConflicts && merged.cvConflicts.length))
       ? { profile: merged.conflict || null, cvs: merged.cvConflicts || [], at: Date.now() } : null;
     adoptRemote(merged);
-    syncBase = remote;
     saveDoc(doc);
     syncState = 'synced';
-    // The merge holds this device's field and the other device's field. The account still holds only the other
-    // device's copy, so it is written back once (debounced by queueRemote) or the work stays on this screen.
-    queueRemote();
     paintSync();
   });
 }
@@ -343,8 +336,7 @@ async function initAuth() {
       if (remote && remote.cvs && remote.cvs.length) {
         // Signing in merges rather than replaces: a CV written here while signed out must not vanish because the account
         // already held one, and an older copy on the account must not overwrite a newer edit made on this device.
-        const merged = mergeOnSignIn(doc, remote, syncBase);
-        syncBase = remote;
+        const merged = mergeOnSignIn(doc, remote);
         syncConflict = (merged.conflict || (merged.cvConflicts && merged.cvConflicts.length))
           ? { profile: merged.conflict || null, cvs: merged.cvConflicts || [] } : null;
         adoptRemote(merged);
