@@ -31,8 +31,13 @@ ways on 18 Dec 2026: a headline typed in one appeared in the other with no reloa
 way. What is not proven is two *devices* — the second window is the same browser, so the same clock and the same
 network path.
 
-What closes it: a second machine or a phone signed into the same account, changing one CV while the first window is
-open.
+The merge itself is three-way now (`mergeFieldsThreeWay` in `shape.js`): the account copy this screen last agreed with
+is the base, a field only one device changed follows that device, and only a field both devices changed is decided by
+the newer stamp and named in the notice. Checks 31-35 in `studio-check` pin that, including the case where nothing is
+in conflict and no notice should appear. What those checks cannot see is the listener and the write-back.
+
+What closes it: a second machine or a phone signed into the same account, changing one field on each side of one CV
+while the first window is open, and seeing both fields survive.
 
 ## 5. Android has no build from this tree and no run on a real device
 
