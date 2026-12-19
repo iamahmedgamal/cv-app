@@ -453,3 +453,12 @@ ok('a document the phone wrote as one whole copy still wins over a stale per-fie
   const ours = { json: JSON.stringify({ id: 'cv1', name: 'old', locale: 'en' }), updatedAtMillis: 100, fields: { name: 'newer here', locale: 'en' }, stamps: { name: 900, locale: 900 } };
   assert.equal(cvFromDoc('cv1', ours).name, 'newer here', 'a per-field write newer than the whole copy was ignored');
 });
+
+ok('an edit typed here and not yet saved survives the snapshot that arrives first', () => {
+  const base = { id: 'cv1', locale: 'en', preset: 'international' };
+  const local = { ...base, locale: 'es' };                       // typed here, its own save has not gone out yet
+  const remote = { ...base, preset: 'service-worker' };          // the other device's save, already in the account
+  const merged = mergeCvByStamps(local, {}, remote, { locale: 400, preset: 500 }, base);
+  assert.equal(merged.value.locale, 'es', 'an edit typed here was dropped by a snapshot that arrived before its save');
+  assert.equal(merged.value.preset, 'service-worker', 'the other device\'s field was not taken');
+});

@@ -6,7 +6,7 @@ import { loadDoc, saveDoc, blankDoc, currentCv, SECTION_KINDS, uid, watchSaveSta
 import { SIX_TEMPLATES, templateMeta, atsCheck, keywordMatch, duplicateCv, languageTwin, deleteCv, importStartsTicked, arrangeImportedSection, mergeImportedSection, jsonBackup, parseBackup, docxBytes, snapshotProfile, switchCvProfile, archiveLiveVersions, ensureActiveProfile } from './studio.js';
 import { resolve } from './resolve.generated.js';
 import { preview, pdf, warmUp } from './engine.js';
-import { watchAuth, signIn, signOutNow, loadRemote, saveRemote, watchRemote, finishRedirect, deleteAccountData, currentStamps } from './firebase.js';
+import { watchAuth, signIn, signOutNow, loadRemote, saveRemote, watchRemote, finishRedirect, deleteAccountData, currentStamps, currentBases } from './firebase.js';
 import { mergeOnSignIn, signInPlan, pdfFileName, shouldAdoptRemote, noticeStillApplies, mergeCvByStamps } from './shape.js';
 import { parseCv } from './import/parse.js';
 import { docxLines } from './import/docxtext.js';
@@ -211,6 +211,7 @@ function startWatch(uid) {
 // changed is kept; a field the other device changed is taken; a field both changed takes the later stamp. The losing
 // copies are still reported for the ones that genuinely collided, so the person can flip them.
 function mergeByStamps(local, remote, stamps) {
+  const bases = currentBases();
   const remoteById = new Map(((remote && remote.cvs) || []).map(c => [c.id, c]));
   const localById = new Map(((local && local.cvs) || []).map(c => [c.id, c]));
   const cvs = [];
@@ -219,7 +220,7 @@ function mergeByStamps(local, remote, stamps) {
   for (const [id, r] of remoteById) {
     const l = localById.get(id);
     if (!l) { cvs.push(r); continue; }
-    const res = mergeCvByStamps(l, stampState.get(id) || {}, r, (stamps && stamps.get(id)) || {});
+    const res = mergeCvByStamps(l, stampState.get(id) || {}, r, (stamps && stamps.get(id)) || {}, bases.get(id) || null);
     cvs.push({ ...r, ...res.value });
     if (res.conflicts.length) cvConflicts.push({ id, name: res.value.name || r.name || id, fields: res.conflicts, localCv: l, remoteCv: r });
     if (JSON.stringify(res.value) !== JSON.stringify(r)) needsPush = true;
@@ -231,7 +232,7 @@ function mergeByStamps(local, remote, stamps) {
   let profile = remoteProfile || localProfile;
   let profileSections = [];
   if (localProfile && remoteProfile) {
-    const res = mergeCvByStamps(localProfile, stampState.get('__profile__') || {}, remoteProfile, (stamps && stamps.get('__profile__')) || {});
+    const res = mergeCvByStamps(localProfile, stampState.get('__profile__') || {}, remoteProfile, (stamps && stamps.get('__profile__')) || {}, bases.get('__profile__') || null);
     profile = res.value;
     profileSections = res.conflicts;
     if (JSON.stringify(res.value) !== JSON.stringify(remoteProfile)) needsPush = true;

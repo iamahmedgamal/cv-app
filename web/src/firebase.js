@@ -76,6 +76,13 @@ let writtenCvs = new Map();      // cvId -> { cv, stamps }
 let writtenProfile = null;       // { cv, stamps }
 const snapshotState = () => new Map([['__profile__', writtenProfile], ...writtenCvs]);
 
+/** What this device last wrote or adopted per document: the base that tells a local edit from an untouched field. */
+export function currentBases() {
+  const out = new Map();
+  for (const [id, entry] of snapshotState()) if (entry && entry.cv) out.set(id, entry.cv);
+  return out;
+}
+
 /** The stamps of what this device last wrote or adopted, so the caller can resolve a snapshot field by field. */
 export function currentStamps() {
   const out = new Map();

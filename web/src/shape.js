@@ -55,7 +55,7 @@ export function stampsFromDoc(doc) {
  * side never touched is carried over as it is. A field both sides changed at the same millisecond keeps the local
  * value, so two devices cannot trade it back and forth.
  */
-export function mergeCvByStamps(localCv, localStamps, remoteCv, remoteStamps) {
+export function mergeCvByStamps(localCv, localStamps, remoteCv, remoteStamps, baseCv = null) {
   const value = {};
   const stamps = {};
   const conflicts = [];
@@ -68,6 +68,24 @@ export function mergeCvByStamps(localCv, localStamps, remoteCv, remoteStamps) {
     const rs = (remoteStamps && remoteStamps[key]) || 0;
     if (key === 'id') { value.id = l ?? r; continue; }
     if (same(l, r)) { if (l !== undefined) value[key] = l; stamps[key] = Math.max(ls, rs); continue; }
+    // With the copy this device last wrote in hand, "who changed this field" is a fact rather than a guess: an edit
+    // typed here and not yet saved is a change even though it carries no stamp yet, and it must not be dropped by a
+    // snapshot that arrives in the second before its own save goes out.
+    if (baseCv) {
+      const b = baseCv[key];
+      const localChanged = !same(l, b);
+      const remoteChanged = !same(r, b);
+      if (localChanged && !remoteChanged) { if (l !== undefined) value[key] = l; stamps[key] = ls || rs; continue; }
+      if (remoteChanged && !localChanged) { if (r !== undefined) value[key] = r; stamps[key] = rs || ls; continue; }
+      if (localChanged && remoteChanged) {
+        if (l !== undefined && r !== undefined) conflicts.push(key);
+        const remoteWins = rs > ls;
+        const pick = remoteWins ? r : l;
+        if (pick !== undefined) value[key] = pick;
+        stamps[key] = Math.max(ls, rs);
+        continue;
+      }
+    }
     if (l !== undefined && r !== undefined && ls > 0 && rs > 0 && ls !== rs) conflicts.push(key);
     const remoteWins = rs > ls;
     const pick = remoteWins ? r : l;
