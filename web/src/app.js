@@ -7,6 +7,7 @@ import { SIX_TEMPLATES, templateMeta, atsCheck, keywordMatch, duplicateCv, langu
 import { resolve, PRESETS as PRESET_DEFAULTS } from './resolve.generated.js';
 import { preview, pdf, warmUp } from './engine.js';
 import { watchAuth, signIn, signOutNow, loadRemote, saveRemote, watchRemote, finishRedirect, deleteAccountData } from './firebase.js';
+import { persistableDocument, replaceDocument, remoteDocument, survivingCvs, canClearAccountLocal } from './document-state.js';
 import { mergeOnSignIn, pdfFileName, hasNewRemoteChanges } from './shape.js';
 import { parseCv } from './import/parse.js';
 import { applyCvImport, SECTION_PATHS } from './import/apply.js';
@@ -66,6 +67,7 @@ let uploadChoice = null;
 let pendingRemote = null;
 const linkedAccount = () => { try { return localStorage.getItem('cv-studio.linked-account'); } catch { return null; } };
 const rememberAccount = uid => { try { localStorage.setItem('cv-studio.linked-account', uid); } catch { /* local only */ } };
+const forgetAccount = () => {try{localStorage.removeItem('cv-studio.linked-account');}catch{ /* save status handles inaccessible storage */ }};
 let stopWatch = null;
 let jobPosting = '';
 const t = (k) => (UI[uiLang] && UI[uiLang][k]) || UI.en[k] || k;
@@ -97,6 +99,7 @@ function typedStrings(value, key) {
   return [];
 }
 const cvIsEmpty = () => typedStrings(doc.profile).length === 0;
+const hasLocalWork = () => !cvIsEmpty() || !!doc.applications?.length || !!typedStrings(doc.cover||{}).length || doc.cvs.length>1 || doc.cvs.some(c=>c.updatedAtMillis>0);
 
 // Only a profile edit moves the profile stamp: a template or section change on this device must not make
 // its (possibly stale) profile look newer than a real profile edit made on another device at sign-in merge.
@@ -110,6 +113,29 @@ function touch(profileChanged = true) {
 }
 
 // ---------------------------------------------------------------- sync
+async function saveCurrentToAccount(uid,epoch) {
+  const sent={uid,epoch};
+  const snapshot=structuredClone(persistableDocument(doc));
+  const result=await saveRemote(uid,snapshot);
+  const outcome=survivingCvs(doc,snapshot,result?.dropped,sent,{uid:user?.uid,epoch:authEpoch});
+  if(!outcome.current)return false;
+  if(outcome.changed){
+    doc.cvs=outcome.cvs;
+    if(!doc.cvs.length){const blank=blankDoc(uiLang).cvs[0];blank.id=uidForNewCv();doc.cvs=[blank];}
+    if(!doc.cvs.some(c=>c.id===cvId))cvId=doc.cvs[0].id;
+    doc.activeCvId=cvId;saveDoc(doc);rerender();showView(view);schedulePreview();
+  }
+  return true;
+}
+function uidForNewCv(){return uid('cv');}
+function clearDeletedLocal(accountUid){
+  if(!canClearAccountLocal(accountUid,linkedAccount(),user))return true;
+  if(!clearLocalDoc())return false;
+  forgetAccount();replaceDocument(doc,blankDoc(uiLang));cvId=doc.cvs[0].id;
+  syncConflict=null;pendingRemote=null;uploadChoice=null;rerender();showView(view);schedulePreview();
+  return true;
+}
+
 function queueRemote() {
   clearTimeout(remoteTimer);
   if (!user) return;
@@ -125,8 +151,7 @@ function queueRemote() {
     remoteSaveTail = remoteSaveTail.catch(() => {}).then(async () => {
       if (epoch !== authEpoch || user?.uid !== uid || uploadChoice !== 'uploaded') return;
       try {
-        await saveRemote(uid, doc);
-        if (epoch === authEpoch && user?.uid === uid) syncState = 'synced';
+        if (await saveCurrentToAccount(uid,epoch)) syncState = 'synced';
       } catch (err) {
         if (epoch === authEpoch && user?.uid === uid) syncState = 'error';
         console.warn('sync failed', err.message);
@@ -180,12 +205,11 @@ function paintChoice() {
         adoptRemote(merged);
         pendingRemote = null;
       }
-      await saveRemote(uid, doc);
-      if (epoch !== authEpoch || user?.uid !== uid) return;
+      if(!await saveCurrentToAccount(uid,epoch))return;
       rememberAccount(uid);
       syncState = 'synced'; startWatch(uid);
     }
-    catch (err) { syncState = 'error'; console.warn('upload failed', err.message); }
+    catch (err) { if(epoch===authEpoch&&user?.uid===uid) syncState='error'; console.warn('upload failed', err.message); }
     paintSync(); paintChoice();
   } }, pendingRemote ? (ar ? 'ادمج بياناتي مع الحساب' : 'Merge with my account') : (ar ? 'ارفع سيرتي لحسابي' : 'Upload my CV to my account'));
   const keep = h('button', { class: 'ghost', type: 'button', onclick: () => { uploadChoice = 'device'; paintSync(); paintChoice(); } },
@@ -273,9 +297,8 @@ function paintConflict() {
 
 function adoptRemote(remote) {
   adopting = true;
-  const normalized = normalizeDoc({ schemaVersion: 1, applications: doc.applications || [], activeCvId: cvId, ...remote, cvs: remote.cvs || [] });
-  for (const k of Object.keys(doc)) delete doc[k];
-  Object.assign(doc, normalized);
+  const normalized = normalizeDoc(remoteDocument(doc,{...remote,cvs:remote.cvs||[]},cvId));
+  replaceDocument(doc,normalized);
   if (!doc.cvs.some(c => c.id === cvId)) cvId = doc.cvs[0].id;
   doc.activeCvId = cvId;
   saveDoc(doc);
@@ -291,6 +314,7 @@ async function initAuth() {
     if (stopWatch) { stopWatch(); stopWatch = null; }
     uploadChoice = null;
     pendingRemote = null;
+    syncConflict = null;
     remoteSaveTail = Promise.resolve();
     user = u;
     if (!u) {
@@ -306,14 +330,13 @@ async function initAuth() {
         // A deletion that was cut short: resume the idempotent wipe and land signed out with nothing
         // left, instead of uploading this device's copy over the marker.
         await deleteAccountData(u);
-        user = null; syncState = 'local';
-        clearLocalDoc(); Object.assign(doc, blankDoc()); cvId = doc.cvs[0].id; syncConflict = null;
-        uploadChoice = null;
-        saveDoc(doc); rerender(); schedulePreview();
-        setStatus(uiLang === 'ar' ? 'اكتمل حذف الحساب والبيانات' : 'Account and data deletion completed', 'ok');
+        if(user&&user.uid!==u.uid)return;
+        const localCleared=clearDeletedLocal(u.uid);
+        user=null;syncState='local';uploadChoice=null;
+        setStatus(localCleared?(uiLang==='ar'?'اكتمل حذف الحساب والبيانات':'Account and data deletion completed'):(uiLang==='ar'?'تم حذف الحساب، لكن تعذّر مسح النسخة المحلية.':'Account deleted, but local storage could not be erased.'),localCleared?'ok':'error');
         paintSync(); return;
       }
-      if (remote && (remote.profile || remote.cvs?.length) && !cvIsEmpty() && linkedAccount() !== u.uid) {
+      if (remote && (remote.profile || remote.cvs?.length) && hasLocalWork() && linkedAccount() !== u.uid) {
         pendingRemote = remote;
         uploadChoice = 'pending';
         syncState = 'local'; paintSync(); return;
@@ -326,21 +349,19 @@ async function initAuth() {
           ? { profile: merged.conflict || null, cvs: merged.cvConflicts || [] } : null;
         adoptRemote(merged);
         uploadChoice = 'uploaded';
-        await saveRemote(u.uid, doc);
-        if (epoch !== authEpoch || user?.uid !== u.uid) return;
+        if(!await saveCurrentToAccount(u.uid,epoch))return;
         saveDoc(doc);
         rememberAccount(u.uid);
         syncState = 'synced';
         startWatch(u.uid);
-      } else if (!cvIsEmpty()) {
+      } else if (hasLocalWork()) {
         // The account is empty and this device already holds a CV. Uploading it here is how a demo document ends up
         // in someone's real account, so the person chooses first and nothing is written until they do.
         uploadChoice = 'pending';
         syncState = 'synced';
       } else {
         uploadChoice = 'uploaded';
-        await saveRemote(u.uid, doc);
-        if (epoch !== authEpoch || user?.uid !== u.uid) return;
+        if(!await saveCurrentToAccount(u.uid,epoch))return;
         rememberAccount(u.uid);
         syncState = 'synced';
         startWatch(u.uid);
@@ -356,7 +377,7 @@ async function initAuth() {
 
 async function accountClick() {
   try {
-    if (user) { await signOutNow(); return; }
+    if (user) { await signOutNow(); setStatus(uiLang==='ar'?'تم تسجيل الخروج؛ نسختك المحلية على هذا الجهاز. لمسحها استخدم «مسح بيانات هذا الجهاز».':'Signed out; your local copy remains on this device. Use “Erase this device” to remove it.','ok'); return; }
     await signIn();
   } catch (err) {
     if (err && err.code === 'popup-blocked') {
@@ -555,7 +576,7 @@ function accountCard() {
   return h('section', { class: 'card' },
     h('h2', {}, ar ? 'الحساب والمزامنة' : 'Account and sync'),
     h('p', { class: 'import-hint' }, user
-      ? (ar ? `مسجّل بـ${user.email || ''}. السيرة تتزامن، ولو مسحت التطبيق ورجعت تلاقيها.` : `Signed in as ${user.email || ''}. Your CV syncs, so reinstalling finds it again.`)
+      ? (uploadChoice==='uploaded'&&syncState==='synced' ? (ar ? `مسجّل بـ${user.email || ''}. النسخة متزامنة.` : `Signed in as ${user.email || ''}. Your CV is synced.`) : (ar ? 'مسجّل الدخول، لكن المزامنة لم تكتمل أو لم تُفعّل بعد.' : 'Signed in, but sync is not complete or enabled yet.'))
       : (ar ? 'يمكنك الكتابة والتنزيل بصيغة PDF وWord دون حساب. الحساب للمزامنة فقط: إذا غيّرت جهازك أو حذفت التطبيق وجدت سيرتك.' : 'Write and download PDF and Word with no account. An account is only for sync: change phones or reinstall and your CV is there.')),
     h('div', { class: 'version-actions' },
       h('button', { class: 'ghost', onclick: accountClick }, user ? (ar ? 'تسجيل الخروج' : 'Sign out') : (ar ? 'دخول بـGoogle للمزامنة' : 'Sign in with Google to sync')),
@@ -565,9 +586,16 @@ function accountCard() {
         // Device-only means device-only: sign out first and never queue the blank document for sync,
         // or "erase this device" would wipe the account copy on every other device too.
         clearTimeout(remoteTimer);
-        if (user) { try { await signOutNow(); } catch { /* still erase locally */ } user = null; syncState = 'local'; }
-        clearLocalDoc(); Object.assign(doc, blankDoc()); cvId = doc.cvs[0].id; syncConflict = null;
-        saveDoc(doc); rerender(); schedulePreview(); paintSync();
+        if(user){
+          const accountUid=user.uid;
+          try{await signOutNow();}catch(err){setStatus(ar?'تعذّر تسجيل الخروج. لم تُمسح بيانات الجهاز.':'Could not sign out. Device data was not erased.','error');return;}
+          if(user&&user.uid!==accountUid)return;
+        }
+        user=null;syncState='local';uploadChoice=null;syncConflict=null;pendingRemote=null;
+        if(!clearLocalDoc()){setStatus(ar?'تعذّر مسح تخزين الجهاز. بياناتك لم تُمسح.':'Could not erase browser storage. Device data was not erased.','error');paintSync();return;}
+        forgetAccount();
+        replaceDocument(doc,blankDoc(uiLang));cvId=doc.cvs[0].id;
+        rerender();showView(view);schedulePreview();paintSync();
       } }, ar ? 'مسح بيانات هذا الجهاز' : 'Erase this device')));
 }
 
@@ -583,23 +611,28 @@ async function deleteAccountClick() {
     ? `حذف حسابك وكل سيرك من السحابة نهائيًا؟ الذي سيُحذف: ${doc.cvs.length} نسخة (${names}) وبياناتك الشخصية. لا يمكن التراجع.`
     : `Permanently delete your account and every synced CV? This removes ${doc.cvs.length} version(s) (${names}) and your profile. This cannot be undone.`)) return;
   clearTimeout(remoteTimer);
+  const deletingUser=user;
   try {
-    await deleteAccountData(user);
-    user = null; syncState = 'local';
-    clearLocalDoc(); Object.assign(doc, blankDoc()); cvId = doc.cvs[0].id;
-    setStatus(ar ? 'اتحذف الحساب والبيانات' : 'Account and data deleted', 'ok');
-    rerender(); schedulePreview(); paintSync();
+    await deleteAccountData(deletingUser);
+    if(user&&user.uid!==deletingUser.uid)return;
+    const localCleared=clearDeletedLocal(deletingUser.uid);
+    user=null;syncState='local';uploadChoice=null;
+    setStatus(localCleared?(ar?'اتحذف الحساب والبيانات':'Account and data deleted'):(ar?'تم حذف الحساب، لكن تعذّر مسح النسخة المحلية.':'Account deleted, but local storage could not be erased.'),localCleared?'ok':'error');
+    paintSync();
   } catch (err) {
     if (err.dataWiped) {
       // Data is gone, the auth account is not: say exactly that, clear this device so nothing syncs
       // back, and signing in again resumes and finishes the deletion.
-      try { await signOutNow(); } catch { /* already gone or unreachable */ }
-      user = null; syncState = 'local';
-      clearLocalDoc(); Object.assign(doc, blankDoc()); cvId = doc.cvs[0].id;
+      if(user&&user.uid!==deletingUser.uid)return;
+      try { if(user)await signOutNow(); } catch { /* already gone or unreachable */ }
+      if(user&&user.uid!==deletingUser.uid)return;
+      const localCleared=clearDeletedLocal(deletingUser.uid);
+      user=null;syncState='local';uploadChoice=null;
       setStatus(ar
         ? 'بياناتك اتمسحت من السحابة، لكن حساب الدخول نفسه ما اتمسحش لسه. سجّل دخول تاني وهيكمل الحذف لوحده.'
         : 'Your data is erased from the cloud, but the sign-in account itself is not deleted yet. Sign in again and the deletion finishes itself.', 'error');
-      rerender(); schedulePreview(); paintSync();
+      if(!localCleared)setStatus(ar?'تم حذف بيانات السحابة، لكن تعذّر مسح النسخة المحلية.':'Cloud data erased, but local storage could not be erased.','error');
+      paintSync();
       return;
     }
     setStatus((ar ? 'الحذف ما كملش: ' : 'Deletion did not finish: ') + String(err.message || err), 'error');
@@ -1021,15 +1054,17 @@ function openBackup() {
   input.addEventListener('change', async () => {
     const file = input.files && input.files[0];
     if (!file) return;
+    const epoch=authEpoch;
     try {
       const restored = normalizeDoc(parseBackup(await file.text()));
-      if (!cvIsEmpty() && !confirm(uiLang === 'ar'
+      if(epoch!==authEpoch){setStatus(uiLang==='ar'?'تغيّر الحساب أثناء استعادة الملف. حاول مجددًا.':'Account changed during restore. Try again.','error');return;}
+      if (hasLocalWork() && !confirm(uiLang === 'ar'
         ? 'ستحل النسخة الاحتياطية محل ملفك الحالي وكل نسخه، وقد تُزامن التغييرات مع حسابك. هل تريد المتابعة؟'
         : 'Restoring replaces your current profile and versions and may sync those changes to your account. Continue?')) return;
-      for (const k of Object.keys(doc)) delete doc[k];
-      Object.assign(doc, restored);
+      replaceDocument(doc,restored);
+      syncConflict=null;
       cvId = doc.activeCvId || doc.cvs[0].id;
-      touch(); rerender(); schedulePreview();
+      touch(); rerender(); showView(view); schedulePreview();
       setStatus(uiLang === 'ar' ? 'استرجعت النسخة الاحتياطية' : 'Backup restored', 'ok');
     } catch (err) { setStatus(String(err.message || err), 'error'); }
   });
@@ -1206,14 +1241,15 @@ function openImport() {
 // cancelling it leaves everything untouched, and only the explicit yes lets the blank sync.
 function resetClick() {
   if (!confirm(t('confirmReset'))) return;
-  if (user && !confirm(uiLang === 'ar'
+  if (user && uploadChoice==='uploaded' && !confirm(uiLang === 'ar'
     ? 'أنت مسجّل الدخول: البدء من جديد يمحو سيرتك من السحابة أيضًا، وستجد كل أجهزتك فارغة. هل تريد محو النسخة السحابية؟'
     : 'You are signed in: starting over also erases your CV from the cloud, and every device will find it empty. Erase the cloud copy too?')) return;
-  const fresh = blankDoc();
-  Object.assign(doc, fresh);
+  const fresh = blankDoc(uiLang);
+  if(uploadChoice!=='uploaded')forgetAccount();
+  replaceDocument(doc,fresh);
   cvId = doc.cvs[0].id;
   syncConflict = null;
-  touch(); rerender(); schedulePreview();
+  touch(); rerender(); showView(view); schedulePreview();
 }
 
 // ---------------------------------------------------------------- shell

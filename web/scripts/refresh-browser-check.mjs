@@ -116,5 +116,29 @@ try{
  await mobile.click('#edit-tab');await noOverflow(mobile,'mobile EN editor'); await shot(mobile,'editor-en-320');
  n++;console.log('ok',n,'320px LTR editor');
  await mobile.browserContext().close();
+ const privacy=await page(1280,900,'en');
+ const old=demo('en');
+ old.conflict={previous:'INTERNAL_DIAGNOSTIC_SENTINEL'};old.cvConflicts=[{old:'INTERNAL_DIAGNOSTIC_SENTINEL'}];
+ old.cover={body:'OLD_COVER_SENTINEL'};old.applications=[{id:'a',company:'OLD_TRACKER_SENTINEL'}];
+ await privacy.evaluateOnNewDocument(d=>localStorage.setItem('cv-studio.document.v1',JSON.stringify(d)),old);
+ privacy.on('dialog',d=>d.accept());
+ await privacy.goto(base+'/app.html?lang=en',{waitUntil:'domcontentloaded'});
+ await privacy.waitForSelector('#section-personal');
+ const stored=()=>privacy.evaluate(()=>localStorage.getItem('cv-studio.document.v1'));
+ assert.ok(!(await stored()).includes('INTERNAL_DIAGNOSTIC_SENTINEL'));
+ assert.ok((await stored()).includes('OLD_COVER_SENTINEL'));
+ await privacy.click('#more-label');
+ const backup=await captureDownload(privacy,'personal-backup.json','#download-json','application/json');
+ const backupText=fs.readFileSync(backup,'utf8');assert.ok(!backupText.includes('INTERNAL_DIAGNOSTIC_SENTINEL'));assert.ok(backupText.includes('OLD_COVER_SENTINEL'));
+ await privacy.click('#reset');
+ await privacy.waitForFunction(()=>!(/OLD_COVER_SENTINEL|OLD_TRACKER_SENTINEL|PRIVATE_EMAIL_SENTINEL/.test(localStorage.getItem('cv-studio.document.v1')||'')));
+ const reset=JSON.parse(await stored());assert.equal(reset.cover,undefined);assert.deepEqual(reset.applications,[]);
+ n++;console.log('ok',n,'actual local backup and reset remove legacy diagnostic/cover copies');
+ // Device erase deletes the persisted document, not merely selected form fields.
+ const erase=await privacy.waitForFunction(()=>[...document.querySelectorAll('button')].find(b=>b.textContent==='Erase this device'));
+ await erase.asElement().click();
+ await privacy.waitForFunction(()=>localStorage.getItem('cv-studio.document.v1')===null);
+ n++;console.log('ok',n,'actual erase this device removes persistent document');
+ await privacy.browserContext().close();
  assert.deepEqual(errors,[]);console.log('BROWSER CHECK OK:',n,'cases, no uncaught page errors');
 }finally{await browser.close();await new Promise(r=>server.close(r));}

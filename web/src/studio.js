@@ -1,3 +1,4 @@
+import { persistableDocument } from './document-state.js';
 // Pure product logic for the six-template studio: which looks ship, what an ATS can and cannot read, how a CV is
 // copied for another job or the other language, which imported fields start ticked, and the DOCX / JSON exports.
 // No DOM and no network, so scripts/studio-check.mjs can prove every rule in Node.
@@ -265,7 +266,7 @@ export function mergeImportedSection(kind, existing, imported) {
 
 // ---------------------------------------------------------------- exports
 export function jsonBackup(doc) {
-  return JSON.stringify({ app: 'cv-studio', kind: 'backup', version: 1, exportedAt: new Date().toISOString(), document: doc }, null, 2);
+  return JSON.stringify({ app: 'cv-studio', kind: 'backup', version: 1, exportedAt: new Date().toISOString(), document: persistableDocument(doc) }, null, 2);
 }
 export function parseBackup(text) {
   const data = JSON.parse(text);
@@ -275,7 +276,7 @@ export function parseBackup(text) {
     || doc.cvs.some(c => !c || typeof c !== 'object' || typeof c.id !== 'string' || !c.id)) {
     throw new Error('not a CVLineo-compatible backup');
   }
-  return doc;
+  return persistableDocument(doc);
 }
 
 // A real .docx with no library: a stored (uncompressed) zip holding the three parts Word needs. The text is the

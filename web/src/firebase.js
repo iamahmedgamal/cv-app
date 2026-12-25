@@ -122,11 +122,9 @@ export async function saveRemote(uid, document) {
     if (w.kind === 'profile') await setDoc(profileRef(uid), w.fields);
     else await setDoc(cvRef(uid, w.id), w.fields);
   }
-  // A CV the account deleted while this browser still held it is taken off the screen here: leaving it visible would
-  // invite the person to keep editing something that will never sync again.
-  if (dropped.length && Array.isArray(document.cvs)) {
-    document.cvs = document.cvs.filter(cv => !dropped.includes(cv.id));
-  }
+  // The caller owns UI state. Its session or document may have changed while Firestore was awaiting the network.
+  // Return ids only, never mutate the live editor object here.
+  if (auth.currentUser?.uid !== uid) throw new Error('account changed');
   const after = new Map(prior);
   for (const w of writes) if (w.kind === 'cv') after.set(w.id, w.fields.deletedAtMillis ?? null);
   for (const id of keep) after.set(id, null);

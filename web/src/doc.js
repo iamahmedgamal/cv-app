@@ -1,6 +1,7 @@
 // The document the editor holds: the same shape contracts/cv.schema.json describes, so the resolver and the template
 // take it unchanged. Stored in the browser until sign-in exists, then mirrored to Firestore.
 import { migrateTemplateId } from './studio.js';
+import { persistableDocument, replaceDocument } from './document-state.js';
 
 export const SECTION_KINDS = ['summary', 'experience', 'education', 'skills', 'languages', 'courses'];
 
@@ -60,6 +61,7 @@ const KEY = 'cv-studio.document.v1';
 // CV gets the objects the editor and the resolver read, so a missing style block is a default, not a crash.
 export function normalizeDoc(doc) {
   if (!doc || !Array.isArray(doc.cvs) || !doc.cvs.length || !doc.profile || typeof doc.profile !== 'object' || Array.isArray(doc.profile)) throw new Error('invalid CV document');
+  replaceDocument(doc,doc); // discard transient sync diagnostics / unknown root keys, retaining supported local drafts
   const profile = doc.profile;
   if (!profile.personal || typeof profile.personal !== 'object' || Array.isArray(profile.personal)) profile.personal = {};
   if (!Array.isArray(profile.personal.links) || !profile.personal.links.length) profile.personal.links = [{ id: uid('l'), url: '' }];
@@ -99,7 +101,13 @@ export function loadDoc(lang) {
     if (!raw) return blankDoc(lang);
     const doc = JSON.parse(raw);
     if (!doc || doc.schemaVersion !== 1 || !doc.cvs || !doc.cvs.length) return blankDoc(lang);
-    return normalizeDoc(doc);
+    const oldKeys=Object.keys(doc);
+    const cleaned=normalizeDoc(doc);
+    if(oldKeys.some(k=>!Object.prototype.hasOwnProperty.call(cleaned,k))){
+      try{localStorage.setItem(KEY,JSON.stringify(persistableDocument(cleaned)));}
+      catch(err){loadRepairError=String(err?.message||err);}
+    }
+    return cleaned;
   } catch {
     return blankDoc(lang);
   }
@@ -110,14 +118,18 @@ export function loadDoc(lang) {
 let saveTimer = 0;
 let pendingDoc = null;
 let onSaveState = null;
-export function watchSaveState(cb) { onSaveState = cb; }
+let loadRepairError = null;
+export function watchSaveState(cb) {
+  onSaveState=cb;
+  if(loadRepairError&&cb){cb({state:'error',message:loadRepairError});loadRepairError=null;}
+}
 // Flush the latest pending document synchronously at pagehide/visibilitychange. localStorage is
 // synchronous, so the last keystroke survives navigation before the debounce expires.
 export function flushPendingDoc() {
   clearTimeout(saveTimer);
   if (pendingDoc === null) return true;
   try {
-    localStorage.setItem(KEY, JSON.stringify(pendingDoc));
+    localStorage.setItem(KEY, JSON.stringify(persistableDocument(pendingDoc)));
     pendingDoc = null;
     if (onSaveState) onSaveState({ state: 'saved', at: Date.now() });
     return true;
@@ -135,7 +147,8 @@ export function saveDoc(doc) {
 export function clearLocalDoc() {
   clearTimeout(saveTimer);
   pendingDoc = null;
-  try { localStorage.removeItem(KEY); } catch { /* nothing to clear */ }
+  try { localStorage.removeItem(KEY); return true; }
+  catch(err){ if(onSaveState)onSaveState({state:'error',message:String(err?.message||err)});return false; }
 }
 if (typeof window !== 'undefined') {
   window.addEventListener('pagehide', flushPendingDoc);

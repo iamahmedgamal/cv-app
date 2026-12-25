@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
-import { blankDoc, normalizeDoc, saveDoc, watchSaveState, flushPendingDoc, clearLocalDoc } from '../src/doc.js';
+import { blankDoc, loadDoc, normalizeDoc, saveDoc, watchSaveState, flushPendingDoc, clearLocalDoc } from '../src/doc.js';
 import { applyCvImport } from '../src/import/apply.js';
 import { hasNewRemoteChanges } from '../src/shape.js';
 import { serialQueue } from '../src/serial.js';
+import {persistableDocument,replaceDocument,remoteDocument,survivingCvs,canClearAccountLocal} from '../src/document-state.js';
+import {jsonBackup,parseBackup} from '../src/studio.js';
 
 const key = 'cv-studio.document.v1';
 let n = 0;
@@ -72,6 +74,47 @@ ok('live sync notices a newer CV without falsely restamping the profile', () => 
   assert.equal(hasNewRemoteChanges(local,structuredClone(local)),false);
   const newCv=structuredClone(local); newCv.cvs.push({...newCv.cvs[0],id:'new',updatedAtMillis:5});
   assert.equal(hasNewRemoteChanges(local,newCv),true);
+});
+const diagnostic = 'INTERNAL_DIAGNOSTIC_SENTINEL';
+ok('legacy conflict copies and unknown private metadata are removed from disk, memory and backup',()=>{
+  const d=blankDoc();d.cover={body:'supported cover'};d.applications=[{id:'a',company:'supported tracker'}];
+  d.conflict={old:diagnostic};d.cvConflicts=[{loser:diagnostic}];d.unknownPrivate=diagnostic;
+  // Normalization may add keys simultaneously; the removed keys must be detected individually.
+  delete d.applications;
+  state.set(key,JSON.stringify(d));
+  assert.ok(!JSON.stringify(loadDoc()).includes(diagnostic));assert.ok(!state.get(key).includes(diagnostic));
+  assert.equal(loadDoc().cover.body,'supported cover');
+  assert.ok(!jsonBackup(d).includes(diagnostic));
+  assert.ok(!JSON.stringify(parseBackup(JSON.stringify({document:d}))).includes(diagnostic));
+});
+ok('remote adoption retains local cover and tracker, never competing profile snapshots',()=>{
+  const d=blankDoc();d.cover={body:'cover'};d.applications=[{id:'a',company:'tracker'}];
+  const remote=blankDoc();remote.conflict={old:diagnostic};remote.cvConflicts=[{old:diagnostic}];
+  const result=remoteDocument(d,remote,d.activeCvId);
+  assert.deepEqual(result.cover,d.cover);assert.deepEqual(result.applications,d.applications);
+  assert.ok(!JSON.stringify(result).includes(diagnostic));
+  const identity=d;d.unknownPrivate=diagnostic;
+  replaceDocument(d,blankDoc('ar'));assert.equal(d,identity);assert.equal(d.cover,undefined);assert.deepEqual(d.applications,[]);
+  assert.ok(!JSON.stringify(d).includes(diagnostic));assert.equal(d.cvs[0].name,'سيرتي');
+});
+ok('failed local erase is reported, and cancelled pending saves cannot resurrect data',()=>{
+  const d=blankDoc();d.cover={body:'do not silently claim erased'};
+  saveDoc(d);flushPendingDoc();const before=state.get(key);
+  saveDoc(blankDoc());const remove=localStorage.removeItem;localStorage.removeItem=()=>{throw Error('blocked')};
+  assert.equal(clearLocalDoc(),false);assert.equal(statuses.at(-1),'error');assert.equal(flushPendingDoc(),true);assert.equal(state.get(key),before);
+  localStorage.removeItem=remove;assert.equal(clearLocalDoc(),true);assert.equal(state.has(key),false);
+});
+ok('late cloud deletion cannot drop the new account or a new edit to the same ID',()=>{
+  const sent=blankDoc(),newDoc=structuredClone(sent),session={uid:'A',epoch:1};
+  assert.equal(survivingCvs(newDoc,sent,['cv1'],session,{uid:'B',epoch:2}).current,false);
+  assert.equal(survivingCvs(newDoc,sent,['cv1'],session,{uid:'A',epoch:2}).changed,false);
+  newDoc.cvs[0].name='Edited while saving';
+  assert.equal(survivingCvs(newDoc,sent,['cv1'],session,session).changed,false);
+  assert.equal(survivingCvs(sent,sent,['cv1'],session,session).cvs.length,0);
+  assert.equal(canClearAccountLocal('A','A',{uid:'B'}),false);
+  assert.equal(canClearAccountLocal('A',null,null),false);
+  assert.equal(canClearAccountLocal('A','B',null),false);
+  assert.equal(canClearAccountLocal('A','A',null),true);
 });
 const queue = serialQueue(), trace = [];
 let release;
