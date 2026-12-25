@@ -15,6 +15,19 @@ class LocalOwnershipStore(private val directory: File) {
         val claimed = read().claim(uid, explicitConsent)
         atomicWrite(file, SyncOwnershipCodec.encode(claimed))
     }
+    /**
+     * A verified session has its own isolated directory. Only explicit consent may repair a corrupted record in it.
+     * Preserve the unreadable bytes for recovery; a valid record belonging to another UID is never overwritten.
+     */
+    @Synchronized fun claimVerifiedCollection(uid: String, explicitConsent: Boolean) {
+        check(explicitConsent) { "local CV ownership requires explicit consent" }
+        val existing = try { read() } catch (_: Exception) {
+            val backup = File(directory, "ownership.corrupt.${java.util.UUID.randomUUID()}.json")
+            check(file.renameTo(backup)) { "could not preserve damaged ownership metadata" }
+            SyncOwnership()
+        }
+        atomicWrite(file, SyncOwnershipCodec.encode(existing.claim(uid, explicitConsent)))
+    }
     fun requireUploadOwner(uid: String?) {
         check(read().permitsUpload(uid)) { "local collection ownership does not match the authenticated account" }
     }

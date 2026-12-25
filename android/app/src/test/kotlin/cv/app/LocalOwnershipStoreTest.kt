@@ -25,4 +25,14 @@ class LocalOwnershipStoreTest {
         assertFalse(File(dir, "ownership.json").exists())
         assertNull(LocalOwnershipStore(dir).read().ownerUid)
     }
+
+    @Test fun explicitRepairDoesNotRelabelValidOtherOwner() {
+        val dir = directory()
+        val owner = LocalOwnershipStore(dir)
+        owner.claim("A", true)
+        val before = File(dir,"ownership.json").readText()
+        assertFails { owner.claimVerifiedCollection("B",true) }
+        assertEquals(before, File(dir,"ownership.json").readText())
+        assertFalse(dir.listFiles().orEmpty().any { it.name.startsWith("ownership.corrupt.") })
+    }
 }

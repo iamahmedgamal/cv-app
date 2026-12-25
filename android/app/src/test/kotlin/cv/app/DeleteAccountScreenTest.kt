@@ -113,4 +113,17 @@ class DeleteAccountScreenTest {
         rule.onNodeWithText("other@example.com").assertIsDisplayed()
         rule.onNodeWithText(vm.t("ui.account.deleteConfirm")).assertDoesNotExist()
     }
+
+    @Test fun invalidOwnerMetadataCannotCrashEnableAndShowsARecoverableFailure() {
+        val (vm, _) = seeded()
+        val app = RuntimeEnvironment.getApplication()
+        val collection = LocalCollectionRouter(app.filesDir).account("u1")
+        LocalOwnershipStore(collection).claim("wrong-owner", true)
+        vm.onSession("u1")
+        show(vm)
+        rule.onNodeWithText(vm.t("ui.account.syncEnable")).performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText(vm.t("ui.account.syncEnableFailed")).assertIsDisplayed()
+        rule.onNodeWithText(vm.t("ui.account.syncEnable")).assertIsDisplayed()
+    }
 }

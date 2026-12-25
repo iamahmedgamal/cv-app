@@ -37,6 +37,8 @@ fun AccountScreen(vm: AppViewModel, controller: AccountController, back: () -> U
     var deleteError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val currentUid = (state as? AccountState.SignedIn)?.account?.id
+    var syncClaimedNow by remember(currentUid) { mutableStateOf(false) }
+    var syncEnableFailed by remember(currentUid) { mutableStateOf(false) }
     LaunchedEffect(currentUid, deletionUid) {
         if (deletionUid != null && currentUid != deletionUid) confirmDelete = false
     }
@@ -70,13 +72,17 @@ fun AccountScreen(vm: AppViewModel, controller: AccountController, back: () -> U
                     }
                     // A claimed collection may be uploaded; until the person says yes here, nothing leaves the phone.
                     val uid = s.account.id
-                    val claimed = vm.maySync(uid)
+                    val claimed = syncClaimedNow || vm.maySync(uid)
                     item { Muted(env.t(if (claimed) "ui.account.syncOn" else "ui.account.syncNote")) }
                     if (!claimed) {
                         item {
-                            PrimaryButton(env.t("ui.account.syncEnable"), { vm.enableSync(uid) }, Modifier.fillMaxWidth())
+                            PrimaryButton(env.t("ui.account.syncEnable"), {
+                                syncClaimedNow = vm.enableSync(uid)
+                                syncEnableFailed = !syncClaimedNow
+                            }, Modifier.fillMaxWidth())
                         }
                     }
+                    if (syncEnableFailed) item { Muted(env.t("ui.account.syncEnableFailed")) }
                     item {
                         SecondaryButton(env.t("ui.account.signOut"), { controller.signOut(); state = controller.state() }, Modifier.fillMaxWidth())
                     }

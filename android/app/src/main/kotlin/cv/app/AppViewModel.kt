@@ -445,26 +445,40 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * guest collection is never relabelled by a session change. When it does not permit the upload this returns false
      * and touches nothing, not the remote and not the screen.
      */
-    /** This device's collection ownership. Metadata only until the person says yes; the sync tick asks it first. */
-    private val ownership = LocalOwnershipStore(app.filesDir)
+    // Consent follows the verified, isolated account collection, never the old device-global ownership record.
+    // Upgraded users give explicit consent again; their legacy metadata and all guest/account files remain untouched.
+    private fun currentOwnership(uid: String?): LocalOwnershipStore? =
+        uid?.takeIf { it == collections.uid }?.let { LocalOwnershipStore(root) }
 
     /** The app shell sets this to build the signed-in account's remote store. Null means this build has no transport. */
     var remoteFor: ((String) -> RemoteStore)? = null
 
-    /** True when this device's CVs belong to [uid] and may be uploaded to it. */
-    fun maySync(uid: String?): Boolean = ownership.read().permitsUpload(uid)
-
-    /** The person's yes: from here on this device's collection belongs to [uid] and may be uploaded to it. */
-    fun enableSync(uid: String) {
-        ownership.claim(uid, explicitConsent = true)
-        syncInBackground(uid)
+    /** True only for the currently verified account's own, explicitly claimed collection. Corruption fails closed. */
+    fun maySync(uid: String?): Boolean = synchronized(persistenceLock) {
+        runCatching { currentOwnership(uid)?.read()?.permitsUpload(uid) == true }.getOrDefault(false)
     }
 
-    /** One sync tick against the account, on a worker thread. Returns false when there is nothing to sync with or no consent. */
+    /** Explicit consent repairs unreadable metadata in this account's directory, but never adopts guest/another UID. */
+    fun enableSync(uid: String): Boolean {
+        val claimed = synchronized(persistenceLock) {
+            val owner = currentOwnership(uid) ?: return false
+            runCatching { owner.claimVerifiedCollection(uid, explicitConsent = true) }.isSuccess
+        }
+        if (claimed) syncInBackground(uid)
+        return claimed
+    }
+
+    /** One tick bound to the consent and epoch captured together; a queued tick cannot fall back to guest. */
     suspend fun syncNow(uid: String?): Boolean {
         val factory = remoteFor ?: return false
         if (uid == null) return false
-        return syncOnce(factory(uid), uid, ownership.read())
+        val (epoch, consent) = synchronized(persistenceLock) {
+            val owner = currentOwnership(uid) ?: return false
+            val value = runCatching { owner.read() }.getOrNull() ?: return false
+            if (!value.permitsUpload(uid)) return false
+            sessionEpoch to value
+        }
+        return syncLock.withLock { syncOnceLocked(factory(uid), uid, consent, expectedEpoch = epoch) }
     }
 
     private var syncScope: kotlinx.coroutines.CoroutineScope? = null
@@ -528,9 +542,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun syncOnce(remote: RemoteStore, authenticatedUid: String?, ownership: SyncOwnership): Boolean =
         syncLock.withLock { syncOnceLocked(remote, authenticatedUid, ownership) }
 
-    private suspend fun syncOnceLocked(remote: RemoteStore, authenticatedUid: String?, ownership: SyncOwnership): Boolean {
+    private suspend fun syncOnceLocked(remote: RemoteStore, authenticatedUid: String?, ownership: SyncOwnership, expectedEpoch: Long? = null): Boolean {
         if (!ownership.permitsUpload(authenticatedUid)) return false
-        val epoch = sessionEpoch; val target = store; val revision = draftRevision
+        val epoch = sessionEpoch
+        if (expectedEpoch != null && (epoch != expectedEpoch || collections.uid != authenticatedUid)) return false
+        val target = store; val revision = draftRevision
         val profile = _doc.value.profile
         if (collections.uid != null && collections.uid != authenticatedUid) return false
         // What the person typed lives in memory until the autosave debounce fires. A merge that read the store first
