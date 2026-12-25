@@ -1,5 +1,5 @@
 import fs from 'node:fs'; import path from 'node:path'; import url from 'node:url'; import { createRequire } from 'node:module';
-const require = createRequire('/usr/lib/node_modules/'); const Ajv2020 = require('ajv/dist/2020'); 
+const require = createRequire(import.meta.url); const Ajv2020 = require('ajv/dist/2020');
 const root = path.join(path.dirname(url.fileURLToPath(import.meta.url)), '..');
 const ajv = new Ajv2020({ allErrors: true, strict: false });
 const rd = f => JSON.parse(fs.readFileSync(path.join(root, f), 'utf8'));

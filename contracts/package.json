@@ -11,5 +11,8 @@
     "tokens": "node check-tokens.mjs",
     "data": "python3 ../data/validate.py",
     "findings-schema": "node -e \"JSON.parse(require('fs').readFileSync('findings.schema.json','utf8'));console.log('findings schema parses')\""
+  },
+  "devDependencies": {
+    "ajv": "8.17.1"
   }
 }

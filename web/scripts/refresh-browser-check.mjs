@@ -44,6 +44,13 @@ function demo(lang){
 async function seed(p,lang){await p.evaluateOnNewDocument(d=>localStorage.setItem('cv-studio.document.v1',JSON.stringify(d)),demo(lang));}
 function shot(p,name){return p.screenshot({path:path.join(out,name+'.png'),fullPage:false});}
 async function noOverflow(p,label){const widths=await p.evaluate(()=>({viewport:innerWidth,doc:document.documentElement.scrollWidth,body:document.body.scrollWidth}));assert.ok(widths.doc<=widths.viewport+1&&widths.body<=widths.viewport+1,label+JSON.stringify(widths));}
+async function capturePdf(p,name){
+ await p.evaluate(()=>{window.__pdfs=[];const orig=URL.createObjectURL.bind(URL);URL.createObjectURL=b=>{if(b?.type==='application/pdf')window.__pdfs.push(b);return orig(b)};});
+ await p.click('#download');
+ await p.waitForFunction(()=>window.__pdfs.length===1,{timeout:120000});
+ const encoded=await p.evaluate(async()=>{const b=new Uint8Array(await window.__pdfs[0].arrayBuffer());let s='';for(const v of b)s+=String.fromCharCode(v);return btoa(s)});
+ const file=path.join(out,name);fs.writeFileSync(file,Buffer.from(encoded,'base64'));return file;
+}
 let n=0;
 try{
  for(const lang of ['ar','en']){
@@ -66,11 +73,7 @@ try{
 
  await desktop.waitForFunction(()=>!document.querySelector('#download').disabled&&document.querySelectorAll('#pages canvas').length>0,{timeout:120000});
  await shot(desktop,'editor-en-1280');
- await desktop.evaluate(()=>{window.__pdfs=[];const orig=URL.createObjectURL.bind(URL);URL.createObjectURL=b=>{if(b?.type==='application/pdf')window.__pdfs.push(b);return orig(b)};});
- await desktop.click('#download');
- await desktop.waitForFunction(()=>window.__pdfs.length===1,{timeout:120000});
- const encoded=await desktop.evaluate(async()=>{const b=new Uint8Array(await window.__pdfs[0].arrayBuffer());let s='';for(const v of b)s+=String.fromCharCode(v);return btoa(s)});
- const pdfFile=path.join(out,'demo.pdf');fs.writeFileSync(pdfFile,Buffer.from(encoded,'base64'));
+ const pdfFile=await capturePdf(desktop,'demo.pdf');
  const text=execFileSync('pdftotext',[pdfFile,'-'],{encoding:'utf8'});assert.ok(text.includes('Sara Amin')&&text.includes('Business analyst')&&text.includes('Excel')&&text.includes('Example Works'),text);
  const canvases=await desktop.$$eval('#pages canvas',el=>el.length);
  const pages=Number(execFileSync('pdfinfo',[pdfFile],{encoding:'utf8'}).match(/^Pages:\s+(\d+)/m)[1]);assert.equal(canvases,pages);
@@ -89,6 +92,12 @@ try{
  await mobile.waitForFunction(()=>document.querySelectorAll('#pages canvas').length>0&&!document.querySelector('#download').disabled,{timeout:120000});
  await noOverflow(mobile,'mobile RTL preview');
  await shot(mobile,'preview-ar-320');n++;console.log('ok',n,'320px RTL editor and real preview');
+ const arPdf=await capturePdf(mobile,'demo-ar.pdf');
+ const arText=execFileSync('pdftotext',[arPdf,'-'],{encoding:'utf8'});
+ assert.ok((arText.match(/[\u0600-\u06ff]/g)||[]).length>100&&arText.includes('Excel')&&arText.includes('SQL'),arText);
+ const arPages=Number(execFileSync('pdfinfo',[arPdf],{encoding:'utf8'}).match(/^Pages:\s+(\d+)/m)[1]);
+ assert.equal(await mobile.$$eval('#pages canvas',el=>el.length),arPages);n++;console.log('ok',n,'Arabic actual PDF extractable text, Latin skills, and matching',arPages,'page(s)');
+
  await mobile.click('#lang-toggle');await noOverflow(mobile,'mobile EN preview');assert.equal(await mobile.$eval('html',el=>el.dir),'ltr');
  await mobile.click('#edit-tab');await noOverflow(mobile,'mobile EN editor'); await shot(mobile,'editor-en-320');
  n++;console.log('ok',n,'320px LTR editor');
