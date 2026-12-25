@@ -1,87 +1,51 @@
-// The site's front door. It carries no engine and no document: it says what the product does, and the only two actions
-// on it open the editor. Every string is in the two tables below, and the product name comes from brand.js, so a real
-// name is one line.
 import { APP_NAME, APP_VERSION } from './brand.js';
-
 const TEXT = {
-  ar: {
-    title: `${APP_NAME} — سيرة ذاتية عربي وإنجليزي`,
-    h1: 'سيرة ذاتية تخرج صحيحة — بالعربية والإنجليزية',
-    lede: 'استورد سيرتك من PDF أو Word، وعدّل كل حقل، وشاهد الصفحة تتغير أمامك. ستة قوالب ممتازة — منها قالب ATS بعمود واحد — وتصدير PDF وWord ونسخة JSON احتياطية.',
-    open: 'افتح المحرر',
-    hero: 'ابدأ دون حساب',
-    quiet: 'يعمل على جهازك. الحساب للمزامنة فقط، وليس شرطًا للبدء أو التنزيل.',
-    lang: 'English',
-    bandTitle: 'بياناتك تبقى معك',
-    bandText: 'تُحفظ السيرة على جهازك، ويُقرأ الاستيراد داخل المتصفح. لا حساب إلزامي، ولا رفع إلى مكان آخر إلا إذا فعّلت المزامنة بنفسك.',
-    privacy: 'الخصوصية',
-    note: `v${APP_VERSION}`,
-    features: [
-      ['استيراد من PDF وWord', 'اقرأ سيرتك الموجودة، راجع كل حقل قبل ما يتضاف، وصحّح ما قُرئ خطأً.'],
-      ['٦ قوالب ممتازة', 'ATS بعمود واحد، كلاسيكي، حديث، تنفيذي، إبداعي مع تحذير فرز، ومنظّم عربي/إنجليزي.'],
-      ['نسخ لكل وظيفة', 'بيانات أساسية واحدة ونسخة لكل وظيفة، ونسخة عربية وإنجليزية مترابطة.'],
-      ['معاينة لحظية', 'تُرسم الصفحة بالمحرك نفسه الذي يُخرج ملف PDF، فما تراه هو ما يُرسل.'],
-      ['عربي وإنجليزي', 'كل حقل بلغتين، وتُخرج السيرة باللغة التي تختارها، بأرقام عربية أو لاتينية.'],
-      ['متتبع الوظائف', 'الصق رابط الوظيفة، وسجّل من قدّم وإلى أين وصل الأمر.'],
-      ['خطاب تقديم وتقييم', 'خطاب مبني على ما في سيرتك فعلًا، وتقييم يقول لك بدقة ما ينقص.'],
-    ],
+  ar:{
+    title:APP_NAME+' — سيرة ذاتية بالعربية والإنجليزية', eyebrow:'سيرة مهنية · بالعربية والإنجليزية',
+    h1:'قدّم خبرتك في سيرة ذاتية تستحق القراءة.', lede:'أنشئ سيرتك الذاتية من الصفر أو استورد ملفك السابق. تحكّم في الحقول والقالب واللغة، وعاين الملف قبل تنزيله.',
+    open:'افتح المحرر',hero:'ابدأ دون حساب',quiet:'مجاني · لا حساب إلزامي · الاستيراد على جهازك',lang:'English',navHow:'كيف يعمل؟',seeHow:'تعرّف على الخطوات',
+    stageTitle:'معاينة توضيحية',stageFormat:'A4 · PDF',stageWidget:'قالب بعمود واحد',stageReady:'نص قابل للقراءة',
+    sampleKicker:'السيرة المهنية',sampleName:'سارة أمين',sampleRole:'محللة أعمال',sampleContact:'القاهرة · مصر',
+    sampleSummary:'نبذة مهنية',sampleDescription:'خبرة في تحليل البيانات وإعداد التقارير ودعم اتخاذ القرار.',sampleExperience:'الخبرة المهنية',sampleJob:'محللة أعمال',sampleSkills:'المهارات',
+    howEyebrow:'خطوة بخطوة',howTitle:'من خبرتك إلى ملف جاهز للإرسال.',
+    steps:[['ابدأ ببياناتك','اكتب بياناتك أو استورد ملف PDF أو Word. راجع كل حقل قبل إضافته.'],['اختر طريقة العرض','ستة قوالب مختلفة، منها عمود واحد ملائم لأنظمة فرز السير. اختر ما تُظهره لكل وظيفة.'],['عاين ونزّل','اطّلع على الصفحة قبل التصدير. نزّل PDF أو Word، أو احفظ نسخة JSON احتياطية.']],
+    featureEyebrow:'أدوات عملية',featureTitle:'سيرتك لكل فرصة، دون البدء من جديد.',
+    features:[['العربية والإنجليزية','احتفظ بالنص باللغتين واختر لغة كل نسخة. لا ترجمة آلية تخترع صياغتك.'],['نسخة لكل وظيفة','ملف شخصي مشترك وقالب وترتيب أقسام مستقلان لكل نسخة.'],['راجع قبل الإرسال','فحص وضوح السيرة، وعدد الصفحات، والكلمات المفتاحية الملائمة لوصف الوظيفة.'],['خطاب تقديم وتتبع الوظائف','أنشئ خطابًا من معلوماتك الفعلية، وسجّل حالة كل طلب توظيف.']],
+    privacyEyebrow:'الخصوصية أولًا',bandTitle:'بياناتك تبقى معك.',bandText:'تُحفظ السيرة على جهازك ويُقرأ الملف داخل المتصفح. المزامنة اختيارية، ولا تُرفع سيرتك إلى حساب آخر من دون اختيارك.',privacy:'الخصوصية',note:'v'+APP_VERSION,
   },
-  en: {
-    title: `${APP_NAME} — a CV in Arabic and English`,
-    h1: 'A CV that comes out right — in Arabic and English',
-    lede: 'Import your CV from PDF or Word, edit any field, and watch the page change as you type. Six excellent templates — including a one-column ATS look — with PDF, Word and JSON backup export.',
-    open: 'Open the editor',
-    hero: 'Start without an account',
-    quiet: 'Runs on your device. An account is only for sync — never required to start or download.',
-    lang: 'العربية',
-    bandTitle: 'Your data stays with you',
-    bandText: 'The CV is stored on your device and the import is read in the browser. No account is required, and nothing leaves the machine unless you turn on sync yourself.',
-    privacy: 'Privacy',
-    note: `v${APP_VERSION}`,
-    features: [
-      ['Import from PDF and Word', 'Read the CV you already have, review every field before it lands, and fix what was read wrong.'],
-      ['Six excellent templates', 'One-column ATS, classic, modern, executive, creative with a screening warning, and an organised Arabic/English look.'],
-      ['A version per job', 'One shared profile, a version for each job, and linked Arabic and English twins.'],
-      ['Live preview', 'The page is drawn by the same engine that makes the PDF, so what you see is what you send.'],
-      ['Arabic and English', 'Every field in both languages, printed in the one you choose, with either digit set.'],
-      ['Applications tracker', 'Paste a job link, and record what you applied to and what came back.'],
-      ['Cover letter and rating', 'A letter built from what your CV actually says, and a rating that names what is missing.'],
-    ],
+  en:{
+    title:APP_NAME+' — Build a CV in Arabic and English',eyebrow:'Your professional story · Arabic and English',
+    h1:'Put your experience on a page worth reading.',lede:'Start fresh or import an existing CV. Decide what to show, choose a layout and language, and preview the file before you download.',
+    open:'Open editor',hero:'Start without an account',quiet:'Free · no account required · files imported on device',lang:'العربية',navHow:'How it works',seeHow:'See the three steps',
+    stageTitle:'Illustrative preview',stageFormat:'A4 · PDF',stageWidget:'Clean single-column layout',stageReady:'Readable text',
+    sampleKicker:'Curriculum vitae',sampleName:'Sara Amin',sampleRole:'Business analyst',sampleContact:'Cairo · Egypt',
+    sampleSummary:'Profile',sampleDescription:'Experienced in data analysis, reporting and decision support.',sampleExperience:'Experience',sampleJob:'Business analyst',sampleSkills:'Skills',
+    howEyebrow:'Step by step',howTitle:'Your experience, ready to send.',
+    steps:[['Start with your details','Type your information or import PDF and Word. Review every field before adding it.'],['Choose what to show','Six distinct layouts, including one-column for screening systems. Tailor which content appears for each role.'],['Preview and download','Check the page before export. Download a PDF or Word file, or save a JSON backup.']],
+    featureEyebrow:'Practical tools',featureTitle:'A CV for each opportunity, without starting over.',
+    features:[['Arabic and English','Keep your own text in both languages. Pick a language per version without an invented machine translation.'],['A version for each job','One shared profile with independent layouts and section choices for each version.'],['Check before you send','Review clarity, page count and the keywords that match a job description.'],['Cover letter and applications','Build a letter from your actual experience and keep track of application status.']],
+    privacyEyebrow:'Privacy first',bandTitle:'Your data stays with you.',bandText:'Your CV is saved on your device and imports are read in the browser. Sync is optional, and your CV is never uploaded to another account without your choice.',privacy:'Privacy',note:'v'+APP_VERSION,
   },
 };
-
-let lang = localStorage.getItem('cv-studio.landing') || ((navigator.language || '').toLowerCase().startsWith('ar') ? 'ar' : 'en');
-if (lang !== 'ar' && lang !== 'en') lang = 'en';
-const t = () => TEXT[lang];
-
-function paint() {
-  const x = t();
-  document.documentElement.lang = lang;
-  document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
-  document.title = x.title;
-  document.getElementById('brand-name').textContent = APP_NAME;
-  document.getElementById('foot-brand').textContent = APP_NAME;
-  for (const [id, key] of [['h1', 'h1'], ['lede', 'lede'], ['open-top', 'open'], ['open-hero', 'hero'], ['quiet', 'quiet'],
-    ['band-title', 'bandTitle'], ['band-text', 'bandText'], ['open-band', 'open'], ['foot-privacy', 'privacy'], ['foot-note', 'note']]) {
-    const el = document.getElementById(id);
-    if (el) el.textContent = x[key];
-  }
-  document.getElementById('lang').textContent = x.lang;
-  document.getElementById('features').replaceChildren(...x.features.map(([title, body]) =>
-    Object.assign(document.createElement('article'), {
-      className: 'card',
-      innerHTML: `<h3></h3><p></p>`,
-    })));
-  // fill after creating, so text from the table is never parsed as markup
-  document.querySelectorAll('#features .card').forEach((card, i) => {
-    card.querySelector('h3').textContent = x.features[i][0];
-    card.querySelector('p').textContent = x.features[i][1];
-  });
+const remembered=(()=>{try{return localStorage.getItem('cv-studio.landing')}catch{return null}})();
+let lang=['ar','en'].includes(remembered)?remembered:((navigator.language||'').toLowerCase().startsWith('ar')?'ar':'en');
+const byId=id=>document.getElementById(id);
+function renderList(id, items, numbered){
+  byId(id).replaceChildren(...items.map(([title,body],i)=>{
+    const row=document.createElement('article'); row.className=numbered?'step':'feature';
+    const n=document.createElement('span');n.className='list-index';n.textContent=numbered?String(i+1).padStart(2,'0'):'—';n.setAttribute('aria-hidden','true');
+    const content=document.createElement('div');const h=document.createElement('h3');h.textContent=title;const p=document.createElement('p');p.textContent=body;
+    content.append(h,p);row.append(n,content);return row;
+  }));
 }
-
-document.getElementById('lang').addEventListener('click', () => {
-  lang = lang === 'ar' ? 'en' : 'ar';
-  localStorage.setItem('cv-studio.landing', lang);
-  paint();
-});
+function paint(){
+  const x=TEXT[lang];
+  document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';document.title=x.title;
+  byId('brand-name').textContent=APP_NAME;byId('foot-brand').textContent=APP_NAME;
+  for(const [id,key] of [['eyebrow','eyebrow'],['h1','h1'],['lede','lede'],['open-top','open'],['open-hero','hero'],['open-band','open'],['quiet','quiet'],['lang','lang'],['nav-how','navHow'],['see-how','seeHow'],['stage-title','stageTitle'],['stage-format','stageFormat'],['stage-widget','stageWidget'],['stage-ready','stageReady'],['sample-kicker','sampleKicker'],['sample-name','sampleName'],['sample-role','sampleRole'],['sample-contact','sampleContact'],['sample-summary','sampleSummary'],['sample-description','sampleDescription'],['sample-experience','sampleExperience'],['sample-job','sampleJob'],['sample-skills','sampleSkills'],['how-eyebrow','howEyebrow'],['how-title','howTitle'],['feature-eyebrow','featureEyebrow'],['feature-title','featureTitle'],['privacy-eyebrow','privacyEyebrow'],['band-title','bandTitle'],['band-text','bandText'],['foot-privacy','privacy'],['foot-note','note']]) byId(id).textContent=x[key];
+  for(const id of ['open-top','open-hero','open-band'])byId(id).href='./app.html?lang='+lang;
+  byId('lang').lang=lang==='ar'?'en':'ar';
+  renderList('steps',x.steps,true);renderList('features',x.features,false);
+}
+byId('lang').addEventListener('click',()=>{lang=lang==='ar'?'en':'ar';try{localStorage.setItem('cv-studio.landing',lang)}catch{}paint()});
 paint();

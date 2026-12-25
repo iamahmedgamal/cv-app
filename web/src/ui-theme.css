@@ -1,0 +1,9 @@
+/* Product surfaces only. These values do not enter the CV PDF contract. The original OFL face is
+   already tracked by Android; Vite emits those exact bytes for web, with no external font request. */
+@font-face{font-family:Plex;src:url('../../android/app/src/main/res/font/ibm_plex_sans_arabic_regular.ttf') format('truetype');font-weight:400 500;font-display:swap}
+@font-face{font-family:Plex;src:url('../../android/app/src/main/res/font/ibm_plex_sans_arabic_bold.ttf') format('truetype');font-weight:600 900;font-display:swap}
+:root{--cv-ink:#172c28;--cv-muted:#4f625d;--cv-primary:#174a40;--cv-primary-hover:#103b33;--cv-accent:#a16b29;--cv-paper:#fff;--cv-bg:#f4f3ed;--cv-rule:#d5ddd5;--cv-focus:#1b7767;font-family:Plex,system-ui,-apple-system,sans-serif}
+:where(button,a,input,select,textarea,summary):focus-visible{outline:3px solid var(--cv-focus);outline-offset:3px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+.cv-mark{width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;flex:none;background:var(--cv-primary);border-radius:8px;color:white}
+.cv-mark svg{width:22px;height:22px;display:block}

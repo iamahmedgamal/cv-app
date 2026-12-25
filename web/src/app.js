@@ -4,7 +4,7 @@
 import { APP_NAME, APP_VERSION } from './brand.js';
 import { loadDoc, saveDoc, blankDoc, currentCv, SECTION_KINDS, uid, watchSaveState, clearLocalDoc, normalizeDoc } from './doc.js';
 import { SIX_TEMPLATES, templateMeta, atsCheck, keywordMatch, duplicateCv, languageTwin, deleteCv, importStartsTicked, arrangeImportedSection, mergeImportedSection, jsonBackup, parseBackup, docxBytes } from './studio.js';
-import { resolve } from './resolve.generated.js';
+import { resolve, PRESETS as PRESET_DEFAULTS } from './resolve.generated.js';
 import { preview, pdf, warmUp } from './engine.js';
 import { watchAuth, signIn, signOutNow, loadRemote, saveRemote, watchRemote, finishRedirect, deleteAccountData } from './firebase.js';
 import { mergeOnSignIn, pdfFileName, hasNewRemoteChanges } from './shape.js';
@@ -385,8 +385,9 @@ function autoGrow(el) {
 
 function growField(tag, props) {
   if (tag !== 'textarea') return h(tag, props);
-  const el = h('textarea', { ...props, rows: 1, class: `${props.class} grow` });
-  el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } });
+  const rows = props.rows || 1;
+  const el = h('textarea', { ...props, rows, class: `${props.class} grow${rows > 1 ? ' multiline' : ''}` });
+  if (rows === 1) el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); el.blur(); } });
   requestAnimationFrame(() => autoGrow(el));
   return el;
 }
@@ -411,15 +412,16 @@ function bindLt(input, obj, key, lang) {
 function ltRow(label, obj, key, { multiline = false, showUnd = false } = {}) {
   const make = (lang) => {
     const el = growField('textarea', { class: 'field-input', rows: multiline ? 3 : 1, dir: lang === 'ar' ? 'rtl' : 'ltr', placeholder: lang === 'ar' ? t('arField') : t('enField') });
-    return bindLt(el, obj, key, lang);
+    const languageLabel = lang === 'ar' ? 'العربية' : 'English';
+    el.setAttribute('aria-label', [label || t('summary'), languageLabel].join(' — '));
+    return h('label', { class: 'field-language', lang }, h('span', { class: 'field-language-tag' }, languageLabel), bindLt(el, obj, key, lang));
   };
   // The CV's own language leads: an English CV puts the English box first, so the box under the cursor is the one the
   // page prints. The other language stays beside it, and switching the CV language never loses either text.
   const order = cv().locale === 'ar' ? ['ar', 'en'] : ['en', 'ar'];
-  return h('label', { class: 'field' },
-    h('span', { class: 'field-label' }, label),
-    h('div', { class: 'pair' }, ...order.map(make)),
-    showUnd ? null : null);
+  return h('div', { class: 'field', role: 'group', 'aria-label': label || t('summary') },
+    label ? h('span', { class: 'field-label' }, label) : null,
+    h('div', { class: 'pair localized-pair' }, ...order.map(make)));
 }
 
 function strRow(label, obj, key, { type = 'text', placeholder = '' } = {}) {
@@ -481,8 +483,8 @@ function templatePicker() {
     h('span', { class: 'field-label' }, uiLang === 'ar' ? 'القالب — ٦ قوالب مختارة' : 'Template — six chosen looks'),
     h('div', { class: 'tpl-grid' }, TEMPLATES.map(tpl => {
       const on = c.templateId === tpl.id;
-      return h('button', { class: `tpl${on ? ' on' : ''}`, title: tpl.note[uiLang] || tpl.note.en, onclick: () => { c.templateId = tpl.id; touch(false); rerender(); } },
-        h('span', { class: 'dot', style: `background:${tpl.colour}` }),
+      return h('button', { class: `tpl${on ? ' on' : ''}`, 'aria-pressed': String(on), title: tpl.note[uiLang] || tpl.note.en, onclick: () => { c.templateId = tpl.id; touch(false); rerender(); } },
+        h('span', { class: `mini-cv mini-${tpl.kind}`, style: `--look:${tpl.colour}`, 'aria-hidden':'true' }, h('i',{}),h('i',{}),h('i',{})),
         h('span', { class: 'tpl-name' }, tpl.name[uiLang] || tpl.name.en),
         h('span', { class: `ats-badge ${tpl.ats}` }, tpl.ats === 'safe' ? 'ATS ✓' : tpl.ats === 'caution' ? 'ATS !' : 'ATS ✕'));
     })),
@@ -613,14 +615,14 @@ function selectRow(label, obj, key, options, group, profileChanged = true) {
 }
 
 // ---------------------------------------------------------------- repeatable groups
-function group(title, items, factory, blank) {
-  return h('section', { class: 'card' },
+function group(title, items, factory, blank, kind, extra) {
+  return h('section', { class: 'card', id: kind ? 'section-' + kind : null },
     h('h2', {}, title),
     items.map((item, i) => h('div', { class: 'entry' },
       h('div', { class: 'entry-head' },
         h('span', { class: 'entry-index' }, String(i + 1)),
         h('button', { class: 'ghost', onclick: () => { items.splice(i, 1); touch(); rerender(); } }, t('remove'))),
-      factory(item, i))),
+      factory(item, i), extra ? extra(item, i) : null)),
     h('button', { class: 'add', onclick: () => { items.push(blank()); touch(); rerender(); } }, `+ ${t('add')}`));
 }
 
@@ -629,6 +631,8 @@ function editor() {
   const d = doc;
   const c = cv();
   const P = d.profile;
+  c.page = c.page || 'A4';
+  c.style.margins = c.style.margins || 'normal';
   const personal = P.personal;
   const fieldToggle = (path, label, dflt) => {
     c.fields = c.fields || {};
@@ -641,17 +645,46 @@ function editor() {
     return h('label', { class: 'toggle' }, box, h('span', {}, label));
   };
 
+  const ar = uiLang === 'ar';
+  const visibility = (kind, item, fields) => h('details', { class: 'visibility-options' },
+    h('summary', {}, ar ? 'خيارات الظهور في هذه النسخة' : 'Visibility for this version'),
+    h('div', { class:'toggles' }, fieldToggle(`${kind}.${item.id}`, ar ? 'إظهار هذا العنصر' : 'Show this item', true),
+      ...fields.map(([key, label]) => fieldToggle(`${kind}.${item.id}.${key}`, label, true))));
+  const defaultPersonal = key => PRESET_DEFAULTS[c.preset]?.[key] === true;
   const bulletList = (entry) => h('div', { class: 'bullets' },
     entry.bullets.map((b, bi) => h('div', { class: 'bullet-row' },
-      ltRow('', b, 'text', { multiline: true }),
-      h('button', { class: 'ghost', onclick: () => { entry.bullets.splice(bi, 1); touch(); rerender(); } }, '×'))),
+      h('div', { class:'bullet-content' }, ltRow(t('bullets'), b, 'text', { multiline: true }), fieldToggle(`experience.${entry.id}.bullets.${b.id}`, ar ? 'إظهار هذه النقطة' : 'Show this bullet', true)),
+      h('button', { class: 'ghost', 'aria-label': t('remove'), onclick: () => { entry.bullets.splice(bi, 1); touch(); rerender(); } }, '×'))),
     h('button', { class: 'add small', onclick: () => { entry.bullets.push({ id: uid('b'), text: { ar: '', en: '' } }); touch(); rerender(); } }, `+ ${t('add')}`));
 
+  const optional = {
+    certifications: [ar ? 'الشهادات' : 'Certifications', 'issuer'],
+    projects: [ar ? 'المشروعات' : 'Projects', 'description'],
+    awards: [ar ? 'الجوائز' : 'Awards', 'issuer'],
+  };
+  const optionalGroups = Object.entries(optional).filter(([kind])=>c.sections.some(x=>x.kind===kind)).map(([kind,[label]])=>{
+    P[kind] = P[kind] || [];
+    return group(label, P[kind], item => [
+      ltRow(t('name'),item,'name'),
+      kind !== 'projects' ? ltRow(ar ? 'الجهة المانحة' : 'Issuer',item,'issuer') : null,
+      kind !== 'projects' ? strRow(t('date'),item,'date',{type:'month'}) : null,
+      kind === 'projects' ? ltRow(ar ? 'الوصف' : 'Description',item,'description',{multiline:true}) : kind === 'awards' ? ltRow(ar ? 'التفاصيل' : 'Details',item,'details',{multiline:true}) : null,
+    ],()=>({id:uid(kind[0]),name:{ar:'',en:''}}),kind,item=>visibility(kind,item,[
+      ['name',t('name')],...(kind !== 'projects' ? [['issuer',ar?'الجهة المانحة':'Issuer'],['date',t('date')]] : []),
+      ...(kind==='projects'?[['description',ar?'الوصف':'Description']]:kind==='awards'?[['details',ar?'التفاصيل':'Details']]:[])
+    ]));
+  });
+  const stepHeader = h('div',{ class:'work-intro' },
+    h('p',{class:'work-kicker'},ar?'مساحة عمل سيرتك':'Your CV workspace'),
+    h('h1',{dir:'auto'},c.name),
+    h('p',{class:'work-note'}, ar?'حرّر بياناتك باللغة المناسبة، ثم اختر ما يظهر في هذه النسخة.':'Write in the language you need, then choose what this version displays.'),
+    h('nav',{class:'step-nav','aria-label':ar?'أقسام المحرر':'Editor sections'},
+      ...[['section-personal',ar?'البيانات':'Details'],['section-experience',ar?'الخبرة':'Experience'],['section-design',ar?'التصميم':'Design'],['rating-card',ar?'المراجعة':'Review']].map(([id,label]) =>
+      h('button',{type:'button',onclick:()=>document.getElementById(id)?.scrollIntoView({block:'start'})},label))));
   return [
+    stepHeader,
     versionsCard(),
-    ratingCard(),
-    atsCard(),
-    h('section', { class: 'card personal-card' },
+    h('section', { class: 'card personal-card', id:'section-personal' },
       h('h2', {}, t('personal')),
       ltRow(t('name'), personal, 'fullName'),
       ltRow(t('headline'), personal, 'headline'),
@@ -659,7 +692,11 @@ function editor() {
       strRow(t('phone'), personal, 'phone', { type: 'tel' }),
       ltRow(t('city'), personal, 'city'),
       ltRow(t('country'), personal, 'country'),
-      strRow(t('link'), personal.links[0], 'url', { placeholder: 'linkedin.com/in/…' }),
+      ...(personal.links || []).map((link,i)=>h('div',{class:'link-row'},
+        strRow(t('link')+' '+(i+1), link, 'url', { placeholder:'linkedin.com/in/…' }),
+        fieldToggle(`personal.links.${link.id}`, ar?'إظهار الرابط':'Show link', true),
+        h('button',{class:'ghost',type:'button',onclick:()=>{personal.links.splice(i,1);touch();rerender();}},t('remove')))),
+      h('button',{class:'add small',type:'button',onclick:()=>{personal.links.push({id:uid('l'),url:''});touch();rerender();}},ar?'+ إضافة رابط':'+ Add link'),
       strRow(t('birthDate'), personal, 'birthDate', { type: 'date' }),
       ltRow(t('nationality'), personal, 'nationality'),
       selectRow(t('maritalStatus'), personal, 'maritalStatus', [
@@ -673,15 +710,12 @@ function editor() {
       h('p', { class: 'import-hint warn-text' }, uiLang === 'ar'
         ? 'الصورة اختيارية ومعطّلة افتراضيًا: أنظمة ATS تتجاهلها، وبعض جهات التوظيف تفضّل سيرة دون صورة.'
         : 'The photo is optional and off by default: ATS systems ignore it, and some employers prefer no photo.'),
+      h('details',{class:'visibility-options'}, h('summary',{},ar?'ما الذي يظهر في هذه النسخة؟':'What appears in this version?'),
       h('div', { class: 'toggles' },
-        fieldToggle('personal.photo', t('photo'), false),
-        fieldToggle('personal.birthDate', t('birthDate'), false),
-        fieldToggle('personal.nationality', t('nationality'), false),
-        fieldToggle('personal.maritalStatus', t('maritalStatus'), false),
-        fieldToggle('personal.militaryStatus', t('militaryStatus'), true),
-        fieldToggle('personal.drivingLicense', t('drivingLicense'), false))),
+        ...[['email',t('email')],['phone',t('phone')],['city',t('city')],['country',t('country')]].map(([key,label])=>fieldToggle('personal.'+key,label,true)),
+        ...[['photo',t('photo')],['birthDate',t('birthDate')],['nationality',t('nationality')],['maritalStatus',t('maritalStatus')],['militaryStatus',t('militaryStatus')],['drivingLicense',t('drivingLicense')]].map(([key,label])=>fieldToggle('personal.'+key,label,defaultPersonal(key)))))),
 
-    h('section', { class: 'card' }, h('h2', {}, t('summary')), ltRow('', P, 'summary', { multiline: true }),
+    h('section', { class: 'card', id:'section-summary' }, h('h2', {}, t('summary')), ltRow('', P, 'summary', { multiline: true }),
       h('p', { class: 'import-hint' }, uiLang === 'ar'
         ? 'مثال بصياغة بشرية: «محاسب بخبرة في إقفال الشهر والتقارير الضريبية، أعمل بدقة وألتزم بالمواعيد.» — اكتب ما ينطبق عليك، دون أرقام مخترعة.'
         : 'A human example: "Accountant experienced in month-end closing and tax reporting, accurate and deadline-driven." Write what is true of you, with no invented numbers.')),
@@ -699,7 +733,7 @@ function editor() {
       h('p', { class: 'import-hint' }, uiLang === 'ar'
         ? 'مثال: «تابعت فواتير العملاء وقلّلت التأخير في التحصيل» — فعل ونتيجة حقيقية، والرقم لو عندك رقم صحيح بس.'
         : 'Example: "Followed up client invoices and reduced collection delays" — a verb and a real result; add a number only if it is a true one.'),
-    ], () => ({ id: uid('e'), title: { ar: '', en: '' }, company: { und: '' }, location: { ar: '', en: '' }, start: '', end: '', bullets: [{ id: uid('b'), text: { ar: '', en: '' } }] })),
+    ], () => ({ id: uid('e'), title: { ar: '', en: '' }, company: { und: '' }, location: { ar: '', en: '' }, start: '', end: '', bullets: [{ id: uid('b'), text: { ar: '', en: '' } }] }), 'experience', e=>visibility('experience',e,[['title',t('title')],['company',t('company')],['location',t('location')]])),
 
     group(t('education'), P.education, (e) => [
       ltRow(t('degree'), e, 'degree'),
@@ -709,12 +743,15 @@ function editor() {
         strRow(t('start'), e, 'start', { type: 'month' }),
         strRow(t('end'), e, 'end', { type: 'month' })),
       ltRow(t('grade'), e, 'grade'),
-    ], () => ({ id: uid('d'), degree: { ar: '', en: '' }, field: { ar: '', en: '' }, school: { ar: '', en: '' }, start: '', end: '', grade: { ar: '', en: '' } })),
+      ltRow(t('location'),e,'location'),
+      ltRow(ar?'التفاصيل':'Details',e,'details',{multiline:true}),
+    ], () => ({ id: uid('d'), degree: { ar: '', en: '' }, field: { ar: '', en: '' }, school: { ar: '', en: '' }, start: '', end: '', grade: { ar: '', en: '' } }), 'education',e=>visibility('education',e,[['degree',t('degree')],['field',t('field')],['school',t('school')],['location',t('location')],['grade',t('grade')],['details',ar?'التفاصيل':'Details']])),
 
     group(t('skills'), P.skills, (s) => [
       h('label', { class: 'field' }, h('span', { class: 'field-label' }, t('skillName')),
         bindLt(h('input', { class: 'field-input' }), s, 'name', 'und')),
-    ], () => ({ id: uid('s'), name: { und: '' } })),
+      ltRow(ar?'مجموعة المهارة':'Skill group',s,'group'),
+    ], () => ({ id: uid('s'), name: { und: '' } }), 'skills',s=>visibility('skills',s,[['name',t('skillName')],['group',ar?'مجموعة المهارة':'Skill group']])),
 
     group(t('languages'), P.languages, (l) => [
       ltRow(t('language'), l, 'name'),
@@ -722,27 +759,31 @@ function editor() {
         { value: '', label: '—' }, { value: 'native', label: 'native' }, { value: 'fluent', label: 'fluent' },
         { value: 'advanced', label: 'advanced' }, { value: 'intermediate', label: 'intermediate' },
         { value: 'basic', label: 'basic' }], 'level'),
-    ], () => ({ id: uid('l'), name: { ar: '', en: '' }, level: '' })),
+      selectRow('CEFR',l,'cefr',[{value:'',label:'—'},...['A1','A2','B1','B2','C1','C2'].map(v=>({value:v,label:v}))]),
+      (()=>{const path=`languages.${l.id}.level`;const select=h('select',{class:'field-input'},[['label',ar?'وصف المستوى':'Level label'],['cefr','CEFR'],['hidden',ar?'دون مستوى':'No level']].map(([value,label])=>h('option',{value,selected:(c.fields[path]?.display||'label')===value},label)));select.addEventListener('change',()=>{c.fields[path]={...(c.fields[path]||{}),display:select.value};touch(false);});return h('label',{class:'field'},h('span',{class:'field-label'},ar?'عرض المستوى':'Printed level'),select);})(),
+    ], () => ({ id: uid('l'), name: { ar: '', en: '' }, level: '' }), 'languages',l=>visibility('languages',l,[['name',t('language')],['level',t('level')]])),
 
     group(t('courses'), P.courses, (c2) => [
       ltRow(t('courseName'), c2, 'name'),
       h('label', { class: 'field' }, h('span', { class: 'field-label' }, t('provider')),
         bindLt(h('input', { class: 'field-input' }), c2, 'provider', 'und')),
       strRow(t('date'), c2, 'date', { type: 'month' }),
-    ], () => ({ id: uid('c'), name: { ar: '', en: '' }, provider: { und: '' }, date: '' })),
-
-    h('section', { class: 'card' },
+    ], () => ({ id: uid('c'), name: { ar: '', en: '' }, provider: { und: '' }, date: '' }), 'courses',c2=>visibility('courses',c2,[['name',t('courseName')],['provider',t('provider')],['date',t('date')]])),
+    ...optionalGroups,
+    h('section', { class: 'card', id:'section-sections' },
       h('h2', {}, t('sections')),
+      h('div',{class:'optional-sections'},...Object.entries(optional).filter(([kind])=>!c.sections.some(x=>x.kind===kind)).map(([kind,[label]])=>
+        h('button',{class:'add small',type:'button',onclick:()=>{c.sections.push({id:kind,kind,visible:true,order:c.sections.length});P[kind]=P[kind]||[];touch(false);rerender();}},'+ '+label))),
       h('ul', { class: 'section-list' }, c.sections.slice().sort((a, b) => a.order - b.order).map((s) => {
         const box = h('input', { type: 'checkbox', checked: s.visible !== false });
         box.addEventListener('change', () => { s.visible = box.checked; touch(false); schedulePreview(); });
         return h('li', {},
-          box, h('span', { class: 'section-name' }, word('section', s.kind)),
+          h('label',{class:'section-check'},box,h('span', { class: 'section-name' }, optional[s.kind]?.[0] || word('section', s.kind))),
           h('button', { class: 'ghost', onclick: () => { s.order -= 1.5; normalizeOrders(); touch(false); rerender(); } }, '↑'),
           h('button', { class: 'ghost', onclick: () => { s.order += 1.5; normalizeOrders(); touch(false); rerender(); } }, '↓'));
       }))),
 
-    h('section', { class: 'card' },
+    h('section', { class: 'card', id:'section-design' },
       h('h2', {}, t('settings')),
       templatePicker(),
       h('label', { class: 'field' }, h('span', { class: 'field-label' }, t('cvName')),
@@ -753,6 +794,8 @@ function editor() {
         { value: 'de', label: 'Deutsch' }, { value: 'es', label: 'Español' }, { value: 'tr', label: 'Türkçe' }], undefined, false),
       selectRow(t('digits'), c.style, 'digits', [
         { value: 'latin', label: '0123456789' }, { value: 'arabic-indic', label: '٠١٢٣٤٥٦٧٨٩' }], undefined, false),
+      selectRow(ar?'حجم الورق':'Paper size',c,'page',[{value:'A4',label:'A4'},{value:'Letter',label:'Letter'}],undefined,false),
+      selectRow(ar?'هوامش الصفحة':'Page margins',c.style,'margins',[{value:'compact',label:ar?'مدمجة':'Compact'},{value:'normal',label:ar?'عادية':'Normal'},{value:'relaxed',label:ar?'واسعة':'Relaxed'}],undefined,false),
       fitRow(uiLang === 'ar' ? 'تثبيت عدد الصفحات' : 'Fit to pages'),
       selectRow(t('dateFormat'), c.style, 'dateFormat', [
         { value: 'MMM YYYY', label: 'Jan 2024' }, { value: 'MM/YYYY', label: '01/2024' }, { value: 'YYYY', label: '2024' }], 'dateFormat', false),
@@ -762,6 +805,8 @@ function editor() {
           r.addEventListener('input', () => { c.style.fontSizeScale = Number(r.value); touch(false); });
           return r;
         })())),
+    ratingCard(),
+    atsCard(),
     accountCard(),
   ];
 }
@@ -1178,48 +1223,56 @@ function rerender() {
   document.documentElement.dir = UI[uiLang].dir;
 }
 
+function paintChrome() {
+  const ar = uiLang === 'ar';
+  const labels = { 'nav-editor': ar ? 'السيرة الذاتية' : 'CV editor', 'nav-apps':t('navApps'), 'nav-cover':t('navCover'),
+    import:t('importCv'), download:t('download'), 'download-docx':'Word', 'download-json':ar?'نسخة احتياطية JSON':'JSON backup',
+    'restore-json':ar?'استعادة نسخة':'Restore backup', 'reset':t('reset'), 'lang-toggle':ar?'English':'العربية',
+    'more-label':ar?'المزيد':'More', 'edit-tab':t('edit'), 'preview-tab':t('preview'), 'preview-heading':ar?'معاينة الملف':'Document preview' };
+  for(const [id,label] of Object.entries(labels)){const el=document.getElementById(id);if(el)el.textContent=label;}
+  const empty=document.getElementById('empty-hint');
+  if(empty){empty.querySelector('strong').textContent=t('empty');empty.querySelector('span').textContent=ar?'ابدأ بالبيانات الشخصية، وستتحدث المعاينة تلقائيًا.':'Start with your personal details; preview updates automatically.';}
+  document.getElementById('pages')?.setAttribute('title',t('preview'));
+  document.documentElement.lang=uiLang;document.documentElement.dir=ar?'rtl':'ltr';
+}
 function shell() {
   const app = document.getElementById('app');
   app.replaceChildren(
-    h('header', { class: 'topbar' },
-      h('div', { class: 'brand-line' },
-        h('div', { class: 'brand' }, h('span', { class: 'mark' }, APP_NAME), h('span', { class: 'tag' }, `v${APP_VERSION}`)),
-        h('span', { id: 'sync', class: 'sync' }, '')),
-      h('div', { class: 'actions' },
-        h('button', { id: 'account', class: 'ghost', onclick: accountClick }, uiLang === 'ar' ? 'دخول بـGoogle' : 'Sign in'),
-        h('button', { class: 'ghost', onclick: () => { uiLang = uiLang === 'ar' ? 'en' : 'ar'; localStorage.setItem('cv-studio.ui', uiLang); rerender(); paintSync(); } }, uiLang === 'ar' ? 'English' : 'العربية'),
-        h('button', { id: 'nav-apps', class: 'ghost', onclick: () => showView(view === 'apps' ? 'editor' : 'apps') }, t('navApps')),
-        h('button', { id: 'nav-cover', class: 'ghost', onclick: () => showView(view === 'cover' ? 'editor' : 'cover') }, t('navCover')),
-        h('button', { id: 'import', class: 'ghost', onclick: openImport }, t('importCv')),
-        h('button', { id: 'download', class: 'primary', disabled: true, onclick: download }, t('download')),
-        h('button', { id: 'download-docx', class: 'ghost', onclick: downloadDocx }, 'Word'),
-        h('button', { id: 'download-json', class: 'ghost', onclick: downloadJson }, 'JSON'),
-        h('button', { id: 'restore-json', class: 'ghost', onclick: openBackup }, uiLang === 'ar' ? 'استرجاع' : 'Restore'),
-        h('button', { class: 'ghost', onclick: resetClick }, t('reset')))),
-    h('div', { id: 'sync-conflict', class: 'conflict-banner', hidden: true }),
-    h('div', { id: 'sync-choice', class: 'conflict-banner', hidden: true }),
-    h('main', { class: 'layout' },
-      h('div', { class: 'tabs' },
-        h('button', { class: 'tab active', 'data-panel': 'editor', onclick: (e) => showPanel(e, 'editor') }, t('edit')),
-        h('button', { class: 'tab', 'data-panel': 'preview', onclick: (e) => showPanel(e, 'preview') }, t('preview'))),
-      h('section', { id: 'editor', class: 'panel editor-panel' }),
-      h('aside', { class: 'panel preview-panel' },
-        h('div', { class: 'preview-head' }, h('span', { id: 'status' }, t('rendering'))),
-        h('div', { id: 'empty-hint', class: 'empty-hint', hidden: true },
-          h('strong', {}, t('empty')),
-          h('span', {}, uiLang === 'ar'
-            ? 'لا يوجد شيء مكتوب بعد. ابدأ بالبيانات الشخصية من تبويب «تحرير»، وستتحدث المعاينة تلقائيًا.'
-            : 'Nothing written yet. Start with your personal details in the Edit tab; the preview updates by itself.')),
-        h('div', { id: 'lang-hint', class: 'empty-hint', hidden: true },
-          h('strong', {}, ''),
-          h('span', {}, ''),
-          h('button', { class: 'ghost', type: 'button' }, '')),
-        h('div', { id: 'pages', class: 'pages', title: t('preview') }))),
-    // The tracker and the letter are siblings of the editor layout, not children of it: hiding the layout must not
-    // hide them.
-    h('main', { id: 'tracker', class: 'tracker-view', hidden: true }),
-    h('main', { id: 'cover', class: 'tracker-view', hidden: true }));
-  rerender();
+    h('header',{class:'topbar'},
+      h('div',{class:'brand-line'},
+        h('a',{class:'brand',href:'./index.html'},h('span',{class:'cv-mark mini-mark','aria-hidden':'true'},h('span',{class:'mini-mark-paper'})),h('span',{class:'mark'},APP_NAME),h('span',{class:'tag'},'v'+APP_VERSION)),
+        h('div',{class:'account-tools'},h('button',{id:'lang-toggle',class:'ghost',type:'button',onclick:()=>{uiLang=uiLang==='ar'?'en':'ar';persistUiLang();paintChrome();rerender();showView(view);paintSync();schedulePreview();}}),
+          h('button',{id:'account',class:'ghost',type:'button',onclick:accountClick}))),
+      h('div',{class:'workspace-bar'},
+        h('nav',{class:'workspace-nav','aria-label':'Workspace'},
+          h('button',{id:'nav-editor',class:'ghost on',type:'button',onclick:()=>showView('editor')}),
+          h('button',{id:'nav-apps',class:'ghost',type:'button',onclick:()=>showView('apps')}),
+          h('button',{id:'nav-cover',class:'ghost',type:'button',onclick:()=>showView('cover')})),
+        h('div',{class:'actions'},
+          h('button',{id:'import',class:'secondary',type:'button',onclick:openImport}),
+          h('button',{id:'download',class:'primary',type:'button',disabled:true,onclick:download}),
+          h('details',{class:'action-menu'},h('summary',{id:'more-label'}),
+            h('div',{class:'menu-panel'},
+              h('button',{id:'download-docx',class:'ghost',onclick:downloadDocx}),
+              h('button',{id:'download-json',class:'ghost',onclick:downloadJson}),
+              h('button',{id:'restore-json',class:'ghost',onclick:openBackup}),
+              h('button',{id:'reset',class:'ghost danger',onclick:resetClick}))))),
+      h('span',{id:'sync',class:'sync',role:'status','aria-live':'polite'})),
+    h('div',{id:'sync-conflict',class:'conflict-banner',hidden:true}),
+    h('div',{id:'sync-choice',class:'conflict-banner',hidden:true}),
+    h('main',{class:'layout','data-panel':'editor'},
+      h('div',{class:'tabs'},
+        h('button',{id:'edit-tab',class:'tab active','data-panel':'editor','aria-pressed':'true',onclick:e=>showPanel(e,'editor')}),
+        h('button',{id:'preview-tab',class:'tab','data-panel':'preview','aria-pressed':'false',onclick:e=>showPanel(e,'preview')})),
+      h('section',{id:'editor',class:'panel editor-panel'}),
+      h('aside',{class:'panel preview-panel'},
+        h('div',{class:'preview-head'},h('strong',{id:'preview-heading'}),h('span',{id:'status',role:'status','aria-live':'polite'},t('rendering'))),
+        h('div',{id:'empty-hint',class:'empty-hint',hidden:true},h('strong',{}),h('span',{})),
+        h('div',{id:'lang-hint',class:'empty-hint',hidden:true},h('strong',{}),h('span',{}),h('button',{class:'ghost',type:'button'})),
+        h('div',{id:'pages',class:'pages',title:t('preview')}))),
+    h('main',{id:'tracker',class:'tracker-view',hidden:true}),
+    h('main',{id:'cover',class:'tracker-view',hidden:true}));
+  paintChrome();rerender();
 }
 
 // Two views in one page: the CV, and the list of jobs it went to. The tracker is not a second app, it is the same
@@ -1233,8 +1286,10 @@ function showView(name) {
   layout.hidden = name !== 'editor';
   tracker.hidden = name !== 'apps';
   cover.hidden = name !== 'cover';
-  document.getElementById('nav-apps')?.classList.toggle('on', name === 'apps');
-  document.getElementById('nav-cover')?.classList.toggle('on', name === 'cover');
+  for(const [id,key] of [['nav-editor','editor'],['nav-apps','apps'],['nav-cover','cover']]){
+    const button=document.getElementById(id);button?.classList.toggle('on',name===key);button?.setAttribute('aria-pressed',String(name===key));
+  }
+  if(name==='editor')schedulePreview();
   const persist = () => { saveDoc(doc); if (user && !adopting) queueRemote(); };
   if (name === 'apps') mountTracker(tracker, { doc, t, uiLang, onChange: persist });
   if (name === 'cover') mountCover(cover, { doc, cv: cv(), t, uiLang, onChange: persist });
@@ -1243,7 +1298,8 @@ function showView(name) {
 function showPanel(e, name) {
   const root = document.querySelector('.layout');
   root.dataset.panel = name;
-  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.panel === name));
+  document.querySelectorAll('.tab').forEach(b => {const active=b.dataset.panel===name;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});
+  if(name==='preview')schedulePreview();
 }
 
 watchSaveState((st) => { localSave = st; paintSync(); });
