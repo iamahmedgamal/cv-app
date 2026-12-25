@@ -53,22 +53,24 @@ class MainActivity : ComponentActivity() {
         } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (t: Throwable) {
             app.cv.pdf.UnavailablePdfEngine("engine load failed: " + (t.message ?: t.javaClass.simpleName))
         }
-        // Local storage is isolated per session now (SessionCollections flushes into the collection being left and
-        // only then moves), so the real controller can stand here. It authenticates and nothing else: no document
-        // leaves the device until a transport has a call site, and FirestoreTransport has none.
-        val controller = GoogleAccountController(this) { intent -> accountResult.launch(intent) }
-        accounts = controller
-        // The transport has a call site now: sign-in alone changes nothing, a claimed collection plus a tick is what
-        // moves a CV. The tick asks the ownership store first, so an unclaimed device never uploads.
-        vm.remoteFor = { uid ->
-            cv.core.DocumentRemoteStore(uid, FirestoreTransport(com.google.firebase.firestore.FirebaseFirestore.getInstance()))
+        // Offline lab uses a separate Android application sandbox and cannot initialize cloud auth.
+        val accountController: AccountController = if (BuildConfig.CV_OFFLINE_LAB) {
+            vm.remoteFor = null
+            vm.observeSessions(OfflineLabAccountController)
+            OfflineLabAccountController
+        } else {
+            val controller = GoogleAccountController(this) { intent -> accountResult.launch(intent) }
+            accounts = controller
+            vm.remoteFor = { uid ->
+                cv.core.DocumentRemoteStore(uid, FirestoreTransport(com.google.firebase.firestore.FirebaseFirestore.getInstance()))
+            }
+            vm.observeSessions(controller)
+            controller.observe { state ->
+                val uid = (state as? AccountState.SignedIn)?.account?.id
+                if (uid != null && vm.maySync(uid)) vm.syncInBackground(uid)
+            }
+            controller
         }
-        vm.observeSessions(controller)
-        controller.observe { state ->
-            val uid = (state as? AccountState.SignedIn)?.account?.id
-            if (uid != null && vm.maySync(uid)) vm.syncInBackground(uid)
-        }
-        val accountController: AccountController = controller
         val fonts = AppFonts(this)
         setContent {
             val lang by vm.uiLang.collectAsState()

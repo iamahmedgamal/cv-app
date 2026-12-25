@@ -28,6 +28,12 @@ import cv.core.AccountState
 @Composable
 fun AccountScreen(vm: AppViewModel, controller: AccountController, back: () -> Unit) {
     val env = LocalEnv.current
+    if (controller === OfflineLabAccountController) {
+        Page(env.t("ui.account.title"), back) { pad ->
+            ListPage(pad) { item { Muted(env.t("ui.account.offlineLab")) } }
+        }
+        return
+    }
     // The controller is the source of truth. This only re-reads it after an action, so the screen never invents a state
     // it was not told, and Unknown stays on screen while the app is still asking.
     var state by remember(controller) { mutableStateOf(controller.state()) }

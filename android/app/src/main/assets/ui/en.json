@@ -255,6 +255,7 @@
   "ui.account.signOut": "Sign out",
   "ui.account.failed": "Sign-in did not work. Try again.",
   "ui.account.retry": "Try again",
+  "ui.account.offlineLab": "Offline test build: sign-in and sync are disabled. Files here are separate from the main app.",
   "ui.account.syncEnable": "Save my CVs to my account",
   "ui.account.syncEnableFailed": "Could not enable sync. Your data stays on this device. Try again.",
   "ui.account.syncOn": "Sync is enabled for this account. Changes need an internet connection to upload. Photos are not uploaded.",

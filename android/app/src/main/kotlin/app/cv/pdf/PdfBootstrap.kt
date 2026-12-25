@@ -18,6 +18,7 @@ object JniBackend : TypstBackend {
                 else -> throw FooterStripUnsupported("this build of libcvtypst has no footer argument")
             }
         } catch (e: UnsatisfiedLinkError) {
+            if (cv.app.BuildConfig.CV_OFFLINE_LAB) throw IllegalStateException("Offline lab renderer is missing the required footer-aware JNI entry point", e)
             // The .so predates renderLevelFoot. Render exactly as before instead of failing every export; the engine
             // catches FooterStripUnsupported and stops asking for a reserved strip. docs/OPEN-FOOTER-TWO-PASS.md.
             footArg = false

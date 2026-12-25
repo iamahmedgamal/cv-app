@@ -1,3 +1,5 @@
+import java.security.MessageDigest
+
 plugins {
     id("com.google.gms.google-services")
     id("com.android.application")
@@ -6,11 +8,24 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// A deliberately offline, debug-only engine lab; never substitute the main library or signing identity.
+val offlineLab = providers.gradleProperty("cvOfflineLab").orNull == "true"
+val labNativeDir = if (offlineLab) file(requireNotNull(providers.gradleProperty("cvLabNativeDir").orNull) {
+    "cvOfflineLab requires a separately materialized candidate native directory"
+}) else null
+if (offlineLab) {
+    val candidate = requireNotNull(labNativeDir).resolve("arm64-v8a/libcvtypst.so")
+    check(candidate.isFile) { "Offline lab native candidate is missing" }
+    val hash = MessageDigest.getInstance("SHA-256").digest(candidate.readBytes()).joinToString("") { "%02x".format(it) }
+    check(hash == "147841882fd1071503c1886f641a9bdfa820c130e1bc02bcbd7f92de2ff3a555") { "Offline lab candidate SHA-256 mismatch" }
+}
+
 android {
     namespace = "cv.app"
     compileSdk = 36
     defaultConfig {
-        applicationId = (project.findProperty("cvPackageId") as String?) ?: "app.cvbuilder.local"
+        applicationId = ((project.findProperty("cvPackageId") as String?) ?: "app.cvbuilder.local") + if (offlineLab) ".lab" else ""
+        buildConfigField("boolean", "CV_OFFLINE_LAB", offlineLab.toString())
         minSdk = 24
         targetSdk = 36
         versionCode = 2
@@ -30,7 +45,12 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
     testOptions { unitTests { isIncludeAndroidResources = true } }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
+    if (offlineLab) {
+        sourceSets.getByName("main").jniLibs.setSrcDirs(listOf(requireNotNull(labNativeDir)))
+        sourceSets.getByName("debug").manifest.srcFile("src/offlineLab/AndroidManifest.xml")
+        sourceSets.getByName("debug").res.srcDir("src/offlineLab/res")
+    }
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
         // AGP 8.5.1+ supports 16KiB page-aligned, uncompressed libraries in APKs derived from an AAB.
@@ -38,6 +58,12 @@ android {
     }
     defaultConfig { ndk { abiFilters += "arm64-v8a" } }
     lint { abortOnError = false; checkReleaseBuilds = false }
+}
+
+androidComponents {
+    beforeVariants(selector().withBuildType("release")) { variant ->
+        if (offlineLab) variant.enable = false
+    }
 }
 
 kotlin {
@@ -99,7 +125,8 @@ tasks.withType<Test>().configureEach {
     val needsNativeSoDir = listOf(
         "com.cvapp.pdf.TypstNativeSmokeTest",
         "com.cvapp.pdf.LongTokenRenderTest",
-        "com.cvapp.pdf.AllCasesRenderTest"
+        "com.cvapp.pdf.AllCasesRenderTest",
+        "app.cv.pdf.NativeLabRenderTest"
     )
     val excluded = mutableListOf<String>()
     if (project.findProperty("importFixturesDir") == null) excluded += needsImportFixturesDir
