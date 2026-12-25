@@ -1,4 +1,7 @@
 {
+  "ui.studio.versions": "CV versions",
+  "ui.studio.workspace": "YOUR CV WORKSPACE",
+  "ui.studio.intro": "Make your experience count.",
   "ui.common.back": "Back",
   "ui.common.cancel": "Cancel",
   "ui.common.create": "Create",

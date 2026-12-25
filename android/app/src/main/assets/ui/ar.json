@@ -1,4 +1,7 @@
 {
+  "ui.studio.versions": "نسخ السيرة",
+  "ui.studio.workspace": "مساحة عمل سيرتك",
+  "ui.studio.intro": "قدّم خبرتك في سيرة تستحق القراءة.",
   "ui.common.back": "رجوع",
   "ui.common.cancel": "إلغاء",
   "ui.common.create": "إنشاء",

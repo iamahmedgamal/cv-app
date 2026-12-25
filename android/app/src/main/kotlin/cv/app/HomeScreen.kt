@@ -1,6 +1,11 @@
 package cv.app
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,7 +57,22 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit) {
         AppIconButton(Icons.Default.Settings, env.t("ui.settings.title"), { go(Screen.Settings) })
     }) { pad ->
         ListPage(pad) {
-            // With no CV the profile is the hero, because then it is the next step and there is nothing else to do.
+            item {
+                Column(Modifier.fillMaxWidth().background(env.colors.surfaceRaised, RoundedCornerShape(12.dp)).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(env.t("ui.studio.workspace"), color = env.colors.primary, style = MaterialTheme.typography.labelMedium)
+                    Text(env.t("ui.studio.intro"), style = MaterialTheme.typography.headlineSmall,
+                        color = env.colors.ink, modifier = Modifier.semantics { heading() })
+                    Muted(env.t("ui.home.profileHint"))
+                    PrimaryButton(env.t("ui.home.newCv"), { newName = true }, Modifier.fillMaxWidth())
+                    QuietButton(env.t("ui.home.importShort"), { go(Screen.ImportCv) }, Modifier.fillMaxWidth())
+                }
+            }
+            if (doc.cvs.isNotEmpty()) item {
+                Text(env.t("ui.studio.versions"), style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.semantics { heading() })
+            }
+            // With no CV the profile is the next step.
             if (doc.cvs.isEmpty()) {
                 item {
                     SectionCard {
@@ -105,13 +125,6 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit) {
                         Muted(if (lookName != null) env.t("ui.home.cvMeta", langName, lookName) else langName)
                     }
                     Hairline()
-                }
-            }
-            item {
-                // One action per screen: the new CV is the primary and keeps the width it needs; import sits beside it.
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    PrimaryButton(env.t("ui.home.newCv"), { newName = true }, Modifier.weight(1f))
-                    QuietButton(env.t("ui.home.importShort"), { go(Screen.ImportCv) }, Modifier.weight(1f))
                 }
             }
             // With a CV in the list the CVs own the top of the screen and these three are rows underneath them: the

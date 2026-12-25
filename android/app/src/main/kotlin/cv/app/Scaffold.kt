@@ -41,7 +41,7 @@ fun Page(
         topBar = {
             TopAppBar(
                 title = { FitTitle(title) },
-                navigationIcon = { if (onBack != null) AppIconButton(AppIcons.Back.autoMirror(env.isRtl), env.t("ui.common.back"), onBack) },
+                navigationIcon = { if (onBack != null) AppIconButton(if (env.isRtl) AppIcons.BackRtl else AppIcons.Back, env.t("ui.common.back"), onBack) },
                 actions = actions,
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface, titleContentColor = MaterialTheme.colorScheme.onSurface),
             )
@@ -80,9 +80,6 @@ fun FitTitle(
         },
     )
 }
-
-/** Back arrow points toward the end side in RTL. */
-fun androidx.compose.ui.graphics.vector.ImageVector.autoMirror(rtl: Boolean) = this
 
 @Composable
 fun ListPage(pad: PaddingValues, content: LazyListScope.() -> Unit) {

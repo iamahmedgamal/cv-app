@@ -3,6 +3,7 @@ package cv.app
 import android.content.Context
 import android.content.SharedPreferences
 import android.util.Base64
+import cv.core.AtomicText
 import cv.core.Backup
 import cv.core.PhotoRef
 import cv.core.Codec
@@ -20,12 +21,7 @@ import java.io.File
 import kotlinx.serialization.builtins.ListSerializer
 
 /** Atomic text write: temp file then rename, so a crash never leaves a half-written document. */
-fun atomicWrite(f: File, text: String) {
-    f.parentFile?.mkdirs()
-    val tmp = File(f.parentFile, f.name + ".tmp")
-    tmp.writeText(text, Charsets.UTF_8)
-    if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
-}
+fun atomicWrite(f: File, text: String) = AtomicText.write(f, text)
 
 /** Files in the app's private storage: document.json (profile + CVs) and versions.json (10 per CV). */
 class FileCvStore(private val dir: File, private val clock: () -> Long = { System.currentTimeMillis() }) : CvStore {
@@ -139,7 +135,13 @@ class CoverLetterStore(dir: File) {
 
 /** Photos are copied into private storage and referenced from the profile as an opaque `blob:<name>` id. */
 class PhotoStore(private val dir: File) {
-    fun file(ref: String): File? = if (ref.startsWith("blob:")) File(dir, ref.removePrefix("blob:") + ".jpg").takeIf { it.exists() } else null
+    fun file(ref: String): File? {
+        if (!ref.startsWith("blob:")) return null
+        val name = ref.removePrefix("blob:")
+        if (!name.matches(Regex("p[0-9]+(?:-[0-9a-f-]+)?"))) return null
+        val f = File(dir, "$name.jpg")
+        return f.takeIf { it.isFile && it.canonicalFile.parentFile == dir.canonicalFile }
+    }
 
     /**
      * The photo's bytes, from either shape: a `data:` URL that travels inside the document (the shape the web app writes
@@ -153,7 +155,7 @@ class PhotoStore(private val dir: File) {
     }
     fun put(bytes: ByteArray): String {
         dir.mkdirs()
-        val name = "p" + System.currentTimeMillis()
+        val name = "p" + System.currentTimeMillis() + "-" + java.util.UUID.randomUUID()
         File(dir, "$name.jpg").writeBytes(bytes)
         return "blob:$name"
     }
@@ -161,7 +163,7 @@ class PhotoStore(private val dir: File) {
 
 class Settings(private val p: SharedPreferences) {
     var uiLang: String
-        get() = p.getString("uiLang", null) ?: if (java.util.Locale.getDefault().language == "en") "en" else "ar"
+        get() = p.getString("uiLang", null) ?: if (java.util.Locale.getDefault().language == "ar") "ar" else "en"
         set(v) = p.edit().putString("uiLang", v).apply()
     /** "system" | "light" | "dark" */
     var theme: String

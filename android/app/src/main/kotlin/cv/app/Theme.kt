@@ -71,11 +71,22 @@ class Env(val vm: AppViewModel, val fonts: AppFonts, val lang: String, val token
 }
 val LocalEnv = staticCompositionLocalOf<Env> { error("no env") }
 
+/** Editorial forest/ivory chrome matching the website. Document and PDF tokens remain frozen. */
+fun studioChrome(base: ThemeColors, dark: Boolean): ThemeColors = if (dark) base.copy(
+    ink = hex("#F3F5ED"), muted = hex("#B2C5BA"), rule = hex("#496258"),
+    surface = hex("#1C332B"), surfaceDim = hex("#14271F"), surfaceRaised = hex("#294236"),
+    primary = hex("#A7DCC1"), onPrimary = hex("#153A2B"), danger = hex("#FFABAE"), focusRing = hex("#A7DCC1"),
+) else base.copy(
+    ink = hex("#203A32"), muted = hex("#496159"), rule = hex("#C9D3C8"),
+    surface = hex("#FFFFFF"), surfaceDim = hex("#F3F3EB"), surfaceRaised = hex("#E5EDE4"),
+    primary = hex("#17483E"), onPrimary = hex("#FFFFFF"), danger = hex("#AB282D"), focusRing = hex("#17483E"),
+)
+
 @Composable
 fun AppTheme(vm: AppViewModel, fonts: AppFonts, lang: String, themeMode: String, content: @Composable () -> Unit) {
     val dark = when (themeMode) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() }
     val tk = vm.tokens
-    val c = if (dark) tk.dark else tk.light
+    val c = studioChrome(if (dark) tk.dark else tk.light, dark)
     val scheme: ColorScheme = (if (dark) darkColorScheme() else lightColorScheme()).copy(
         primary = c.primary, onPrimary = c.onPrimary, background = c.surfaceDim, onBackground = c.ink,
         surface = c.surface, onSurface = c.ink, surfaceVariant = c.surfaceDim, onSurfaceVariant = c.muted,

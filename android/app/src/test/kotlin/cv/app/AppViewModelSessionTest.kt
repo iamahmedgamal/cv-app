@@ -70,4 +70,22 @@ class AppViewModelSessionTest {
         controller.emit(AccountState.SignedOut)
         assertEquals("guest CV", vm.doc.value.cvs.single().name)
     }
+    @Test fun historyAndUndoCannotLeakAcrossAccountSwitch() {
+        val app = RuntimeEnvironment.getApplication()
+        val router = LocalCollectionRouter(app.filesDir)
+        FileCvStore(router.guest()).save(Edit.emptyDocument("ar", "guest CV"), null)
+        val vm = AppViewModel(app)
+        val id = vm.doc.value.cvs.single().id
+        vm.takeSnapshot(id, "guest-only")
+        vm.edit(id) { Edit.renameCv(it, id, "edited guest") }
+        vm.onSession("uid-one")
+        assertEquals(emptyList<cv.core.NamedSnapshot>(), vm.snapshots.value)
+        assertEquals(emptyList<cv.core.TrashedCv>(), vm.trash.value)
+        assertEquals(false, vm.canUndo.value)
+        assertEquals(false, vm.canRedo.value)
+        assertNull(vm.store.load())
+        vm.onSession(null)
+        assertEquals("edited guest", vm.doc.value.cvs.single().name)
+        assertEquals("guest-only", vm.snapshots.value.single().name)
+    }
 }
