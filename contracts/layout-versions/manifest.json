@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "status": "candidate-not-release",
+  "versions": {
+    "native-legacy": {"sha256":"b6ae604db388392ae4aad469f8b329d24d69fd47111158310d9b3213115ec3bf","template":"native-legacy.typ","variants":["a"]},
+    "web-legacy": {"sha256":"d09dba13702bb322fd0ee5460d183d8b977d408ca94d75b79ae42a496f8e989d","template":"web-legacy.typ","variants":["a","b"]},
+    "ats-v2": {"sha256":"d3421c1264433fc07cb0398acd00b8a06e7e7dfdb54a346b64bd80c8ab8f114b","template":"ats-v2.typ","variants":["a","b"]}
+  }
+}
