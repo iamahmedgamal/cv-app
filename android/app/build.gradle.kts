@@ -17,7 +17,7 @@ if (offlineLab) {
     val candidate = requireNotNull(labNativeDir).resolve("arm64-v8a/libcvtypst.so")
     check(candidate.isFile) { "Offline lab native candidate is missing" }
     val hash = MessageDigest.getInstance("SHA-256").digest(candidate.readBytes()).joinToString("") { "%02x".format(it) }
-    check(hash == "147841882fd1071503c1886f641a9bdfa820c130e1bc02bcbd7f92de2ff3a555") { "Offline lab candidate SHA-256 mismatch" }
+    check(hash == "e168baa299c6204870a5a0163c7d1a5435d9857eb97f8f03d810428706b67ba6") { "Offline lab candidate SHA-256 mismatch" }
 }
 
 android {
