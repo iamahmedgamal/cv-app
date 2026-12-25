@@ -50,6 +50,7 @@ android {
         sourceSets.getByName("main").jniLibs.setSrcDirs(listOf(requireNotNull(labNativeDir)))
         sourceSets.getByName("debug").manifest.srcFile("src/offlineLab/AndroidManifest.xml")
         sourceSets.getByName("debug").res.srcDir("src/offlineLab/res")
+        sourceSets.getByName("debug").assets.srcDir(file("../../contracts/layout-versions"))
     }
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"

@@ -2,6 +2,7 @@
 // take it unchanged. Stored in the browser until sign-in exists, then mirrored to Firestore.
 import { migrateTemplateId } from './studio.js';
 import { persistableDocument, replaceDocument } from './document-state.js';
+import { layoutRoute, templateIds } from '../../contracts/layout-versions/route.mjs';
 
 export const SECTION_KINDS = ['summary', 'experience', 'education', 'skills', 'languages', 'courses'];
 
@@ -50,7 +51,7 @@ export function blankDoc(lang) {
       preset: 'international',
       sections: SECTION_KINDS.map((kind, i) => ({ id: kind, kind, visible: true, order: i })),
       fields: {},
-      style: { dateFormat: 'MMM YYYY', digits: 'latin', fontSizeScale: 1 },
+      style: { dateFormat: 'MMM YYYY', digits: 'latin', fontSizeScale: 1, layoutVersion: 'web-legacy', variant: 'b' },
     }],
   };
 }
@@ -80,7 +81,7 @@ export function normalizeDoc(doc) {
     cv.fields = cv.fields || {};
     cv.preset = cv.preset || 'international';
     cv.locale = cv.locale || 'en';
-    cv.templateId = migrateTemplateId(cv.templateId || 'clean-1');
+    if(!templateIds.has(cv.templateId)&&cv.render==null&&!cv.style.layoutVersion)cv.templateId=migrateTemplateId(cv.templateId || 'clean-1');
     if (typeof cv.updatedAtMillis !== 'number') cv.updatedAtMillis = 0;
     cv.name = cv.name || 'CV';
     if (!Array.isArray(cv.sections) || !cv.sections.length) {
@@ -103,7 +104,14 @@ export function loadDoc(lang) {
     if (!doc || doc.schemaVersion !== 1 || !doc.cvs || !doc.cvs.length) return blankDoc(lang);
     const oldKeys=Object.keys(doc);
     const cleaned=normalizeDoc(doc);
-    if(oldKeys.some(k=>!Object.prototype.hasOwnProperty.call(cleaned,k))){
+    let tagged=false;
+    // Existing local views retain the last website renderer (or their saved explicit snapshot).
+    // Restores/sync use a separate origin-unknown entry point and never call this path directly.
+    for(const cv of cleaned.cvs) if(cv.style.layoutVersion==null) {
+      const route=layoutRoute(cv,'web-local');
+      if(route.status==='ok'){cv.style.layoutVersion=route.version;cv.style.variant=route.variant;tagged=true;}
+    }
+    if(tagged||oldKeys.some(k=>!Object.prototype.hasOwnProperty.call(cleaned,k))){
       try{localStorage.setItem(KEY,JSON.stringify(persistableDocument(cleaned)));}
       catch(err){loadRepairError=String(err?.message||err);}
     }

@@ -53,7 +53,7 @@ export function atsCheck({ doc, cv, pageCount = 0, pdfText = null }) {
   const personal = P.personal || {};
   const out = [];
   const meta = templateMeta(cv.templateId);
-  out.push({ id: 'template', level: meta.ats === 'safe' ? 'ok' : meta.ats === 'caution' ? 'warn' : 'bad', detail: meta.id });
+  out.push({ id: 'template', level: SIX_TEMPLATES.some(t=>t.id===cv.templateId)?(meta.ats === 'safe' ? 'ok' : meta.ats === 'caution' ? 'warn' : 'bad'):'warn', detail: cv.templateId });
   // Visibility mirrors the resolver: an explicit field toggle wins, otherwise the preset decides (the
   // service-worker preset prints the photo by default), and email/phone print unless explicitly hidden.
   const fieldVisible = (path, dflt) => {

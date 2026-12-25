@@ -7,7 +7,7 @@ import kotlinx.serialization.json.*
 
 class PhotoFitCandidateTest {
     private val fixture = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a8E8AAAAASUVORK5CYII="
-    private fun resolved(visible: Boolean = true, version: String = "ats-v2"): ResolvedCv {
+    private fun resolved(visible: Boolean = true, version: String = "ats-v3"): ResolvedCv {
         val file = File(System.getProperty("contractsDir"), "corpus/expected/05-ar-minimal.resolved.json")
         val cv = Codec.json.decodeFromString(ResolvedCv.serializer(), file.readText())
         return cv.copy(templateId="clean-1", header=cv.header.copy(photo=if (visible) fixture else null),

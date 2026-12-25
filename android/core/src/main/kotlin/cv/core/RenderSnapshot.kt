@@ -131,10 +131,23 @@ object RenderSnapshot {
     fun build(
         templateText: String, lookId: String, marginsKey: String, level: Int, footer: Boolean, dir: String,
         fontSizeScale: Double, accent: String, templateHash: String, page: String, pageMm: Map<String, Pair<Double, Double>>,
+        variant: String = "a",
     ): JsonObject? {
         val t = parse(templateText) ?: return null
         val raw = t.looks[lookId] ?: return null
-        val l = compress(raw, level)
+        val modern = LayoutVersion.hashes.filterKeys { it != "native-legacy" }.values.any { templateHash == it || templateHash == it.take(12) }
+        val b = modern && variant == "b"
+        // The immutable B template applies these overrides AFTER level-3 caps, not before.
+        val compressed = compress(raw, level)
+        val l = if (b) when(lookId) {
+            "minimal-1" -> compressed.copy(name="21pt" to "20pt",track="0.16em",secgap="19pt",entrygap="14pt")
+            "executive-1" -> compressed.copy(name="31pt" to "29pt",sec="10pt" to "12.5pt")
+            "classic-1" -> compressed.copy(name="25pt" to "23pt",track="0.16em")
+            "clean-1" -> compressed.copy(name="22pt" to "21pt")
+            else -> compressed
+        } else compressed
+        val band = lookId in t.bandLooks || (b && lookId == "organised-1")
+        val reversed = if(modern && lookId=="creative-1") !b else lookId in t.reversedLooks
         // body: min(10pt, body) at level 3, otherwise the table's body scaled by the document's fontSizeScale
         val bodyUsed = if (level >= 3) {
             if (num(l.body) > 10.0) "10pt" else l.body
@@ -146,7 +159,7 @@ object RenderSnapshot {
         val mx0 = Math.max(12.0, raw.marginMm + off)
         val mxb = if (level >= 2) Math.min(mx0, 12.0) else mx0
         // the template's own side floor: `tpl == "cards-1"` 15mm, band looks and twotone-1 14.5mm, the colour looks 12.3mm
-        val floor = t.marginFloorsMm[lookId] ?: if (lookId in t.bandLooks || lookId == "twotone-1") t.bandMarginFloorMm else 0.0
+        val floor = t.marginFloorsMm[lookId] ?: if (band || lookId == "twotone-1") t.bandMarginFloorMm else 0.0
         val side = if (floor > 0) Math.max(mxb, floor) else mxb
         val hasRail = lookId in t.railLooks
         val start = side + if (hasRail) t.railWidthMm + t.railGapMm else 0.0
@@ -185,10 +198,10 @@ object RenderSnapshot {
                 put("footer", JsonPrimitive(footer)); put("dir", JsonPrimitive(dir))
                 put("fontSizeScale", JsonPrimitive(fontSizeScale))
             })
-            if (lookId in t.bandLooks) put("band", buildJsonObject {
-                put("reversed", JsonPrimitive(lookId in t.reversedLooks))
+            if (band) put("band", buildJsonObject {
+                put("reversed", JsonPrimitive(reversed))
                 // band-fill: accent for bandcolour-1, #EDEDED for creative-1, #F2F2F2 otherwise
-                put("fill", JsonPrimitive(if (lookId == "bandcolour-1") accent else if (lookId == "creative-1") "#EDEDED" else "#F2F2F2"))
+                put("fill", JsonPrimitive(if (lookId == "bandcolour-1" || (modern && lookId=="creative-1")) accent else if (lookId == "creative-1") "#EDEDED" else if(b && lookId=="organised-1") "#E8EEEE" else "#F2F2F2"))
                 put("padding", JsonPrimitive(bandPad ?: "0pt"))
                 put("outset", JsonPrimitive(if (lookId == "creative-1") (outsets.getOrNull(0) ?: "8pt") else (outsets.getOrNull(1) ?: "6pt")))
                 // the panel insets scale with the fit level's pad: 1.0 at levels 0-2, 0.3 at level 3

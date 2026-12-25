@@ -49,6 +49,8 @@ import androidx.compose.ui.unit.dp
 import cv.core.CvDocument
 import cv.core.CvView
 import cv.core.Edit
+import cv.core.LayoutVersion
+import cv.core.VersionedResolver
 import cv.core.FieldType
 import cv.core.Experience
 import cv.core.Certification
@@ -456,6 +458,22 @@ private fun DesignTab(vm: AppViewModel, cv: CvView) {
     val id = cv.id
     fun styleStr(k: String) = (cv.style?.get(k) as? JsonPrimitive)?.content
     ListPage(androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+        if(BuildConfig.CV_OFFLINE_LAB) item { SectionCard {
+            val route=VersionedResolver.route(cv)
+            val selected=route as? LayoutVersion.Route.Selected
+            val ar=env.lang=="ar"
+            var pending by remember(cv.id){mutableStateOf<Pair<String,String>?>(null)}
+            fun choose(v:String,variant:String){if(selected?.let{it.version==v&&it.variant==variant}==true)return;if(cv.render!=null)pending=v to variant else vm.chooseLayout(id,v,variant)}
+            RowTitle(if(ar)"إصدار التصميم" else "Layout version")
+            ChipRow(listOf("native-legacy" to (if(ar)"التطبيق السابق" else "Previous Android"),"web-legacy" to (if(ar)"الموقع السابق" else "Previous website"),"ats-v3" to (if(ar)"التصميم الجديد (تجريبي)" else "New layout (test)")),selected?.version?:""){v->choose(v,if(v=="native-legacy")"a" else selected?.variant?:"b")}
+            if(selected==null)Muted(if(ar)"اختر التصميم الأصلي قبل تصدير السيرة." else "Choose the original layout before export.")
+            else if(selected.version!="native-legacy")ChipRow(listOf("a" to "A","b" to "B"),selected.variant){v->choose(selected.version,v)}
+            pending?.let{(v,variant)->androidx.compose.material3.AlertDialog(
+                onDismissRequest={pending=null},text={Text(if(ar)"سيُعاد حساب التصميم مع الاحتفاظ بالمحتوى." else "Recalculate the layout while keeping your CV content?")},
+                confirmButton={androidx.compose.material3.TextButton(onClick={pending=null;vm.chooseLayout(id,v,variant)}){Text(if(ar)"متابعة" else "Continue")}},
+                dismissButton={androidx.compose.material3.TextButton(onClick={pending=null}){Text(if(ar)"إلغاء" else "Cancel")}})
+            }
+        } }
         item { SectionCard {
             RowTitle(env.t("ui.cv.template"))
             LookPicker(vm, cv)

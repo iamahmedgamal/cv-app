@@ -98,7 +98,9 @@ fun FitPanel(vm: AppViewModel, cvId: String) {
                     Muted(env.t("ui.fit.level") + ": " + r.fitLevel + " / 3" + if (r.fitLevel >= 2) " \u00B7 " + env.t("ui.fit.margins") + " 12 " + env.t("ui.fit.mm") else "")
                     FitSteps(r.fitLevel)
                 }
-                if (r.photoDropped) Muted(if (env.lang == "ar") "لم تُدرج الصورة حتى لا تزيد عدد الصفحات." else "Photo omitted to avoid adding a page.")
+                if (r.photoDropped) Muted(if(r.photoDroppedReason=="legacy-layout") {
+                    if(env.lang=="ar") "هذا التصميم السابق لا يدعم الصورة. اختر التصميم الجديد لإضافتها." else "This previous layout has no photo slot. Choose the new layout to include it."
+                } else if (env.lang == "ar") "لم تُدرج الصورة حتى لا تزيد عدد الصفحات." else "Photo omitted to avoid adding a page.")
                 UncoveredNote(r.uncovered)
             }
         }

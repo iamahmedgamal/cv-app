@@ -5,6 +5,8 @@ import { APP_NAME, APP_VERSION, displayBrand } from './brand.js';
 import { loadDoc, saveDoc, blankDoc, currentCv, SECTION_KINDS, uid, watchSaveState, clearLocalDoc, normalizeDoc } from './doc.js';
 import { SIX_TEMPLATES, templateMeta, atsCheck, keywordMatch, duplicateCv, languageTwin, deleteCv, importStartsTicked, arrangeImportedSection, mergeImportedSection, jsonBackup, parseBackup, docxBytes } from './studio.js';
 import { resolve, PRESETS as PRESET_DEFAULTS } from './resolve.generated.js';
+import { resolveVersioned, markAmbiguousLayouts } from './layout-resolve.js';
+import { layoutRoute } from '../../contracts/layout-versions/route.mjs';
 import { preview, pdf, warmUp } from './engine.js';
 import { watchAuth, signIn, signOutNow, loadRemote, saveRemote, watchRemote, finishRedirect, deleteAccountData } from './firebase.js';
 import { persistableDocument, replaceDocument, remoteDocument, survivingCvs, canClearAccountLocal } from './document-state.js';
@@ -28,7 +30,7 @@ const PRESETS = ['international', 'experienced', 'fresh-graduate', 'service-work
 // The ids are the engine's names, not a person's. A picker that reads "sidebarcolour-1" asks the user to learn the
 // registry; these labels say what the look is.
 
-const templateLabel = (id) => templateMeta(id).name[uiLang] || templateMeta(id).name.en;
+const templateLabel = (id) => TEMPLATES.some(t=>t.id===id)?(templateMeta(id).name[uiLang]||templateMeta(id).name.en):(TEMPLATE_LABELS[uiLang]?.[id]||id);
 
 
 
@@ -297,7 +299,7 @@ function paintConflict() {
 
 function adoptRemote(remote) {
   adopting = true;
-  const normalized = normalizeDoc(remoteDocument(doc,{...remote,cvs:remote.cvs||[]},cvId));
+  const normalized = markAmbiguousLayouts(normalizeDoc(remoteDocument(doc,{...remote,cvs:remote.cvs||[]},cvId)));
   replaceDocument(doc,normalized);
   if (!doc.cvs.some(c => c.id === cvId)) cvId = doc.cvs[0].id;
   doc.activeCvId = cvId;
@@ -500,11 +502,26 @@ function photoField(personal) {
 function templatePicker() {
   const c = cv();
   const meta = templateMeta(c.templateId);
+  const route=layoutRoute(c,'web-local');
+  const ar=uiLang==='ar';
+  function changeLayout(version) {
+    if(c.render&&!window.confirm(ar?'سيُعاد حساب تصميم هذه النسخة، مع الاحتفاظ بنص السيرة. هل تريد المتابعة؟':'Recalculate this CV’s layout while keeping its text?')) return;
+    if(route.status==='ok'&&route.version===version) return;
+    c.style.layoutVersion=version;
+    c.style.variant=version==='native-legacy'?'a':(c.style.variant||'b');
+    delete c.render;
+    touch(false);rerender();schedulePreview();
+  }
+  const layouts=[['native-legacy',ar?'تصميم التطبيق السابق':'Previous Android layout'],['web-legacy',ar?'تصميم الموقع السابق':'Previous website layout'],['ats-v3',ar?'تصميم CVLineo الجديد (تجريبي)':'New CVLineo layout (test)']];
   return h('div', { class: 'field' },
     h('span', { class: 'field-label' }, uiLang === 'ar' ? 'القالب — ٦ قوالب مختارة' : 'Template — six chosen looks'),
+    h('div',{class:'variant-row'},h('span',{class:'field-label'},ar?'إصدار التصميم':'Layout version'),
+      ...layouts.map(([id,label])=>h('button',{type:'button',class:'variant'+(route.status==='ok'&&route.version===id?' on':''),'aria-pressed':String(route.status==='ok'&&route.version===id),'data-layout-version':id,onclick:()=>changeLayout(id)},label))),
+    route.status==='choice-required'?h('p',{class:'import-hint warn-text',role:'alert'},ar?'اختر التصميم الأصلي لهذه النسخة قبل تصديرها.':'Choose the original layout of this CV before export.'):null,
+    !TEMPLATES.some(t=>t.id===c.templateId)?h('p',{class:'import-hint'},(ar?'القالب السابق المحفوظ: ':'Saved previous template: ')+templateLabel(c.templateId)):null,
     h('div', { class: 'tpl-grid' }, TEMPLATES.map(tpl => {
       const on = c.templateId === tpl.id;
-      return h('button', { class: `tpl${on ? ' on' : ''}`, 'aria-pressed': String(on), title: tpl.note[uiLang] || tpl.note.en, onclick: () => { c.templateId = tpl.id; touch(false); rerender(); } },
+      return h('button', { class: `tpl${on ? ' on' : ''}`, 'aria-pressed': String(on), title: tpl.note[uiLang] || tpl.note.en, onclick: () => { if(c.templateId===tpl.id)return; if(c.render&&!window.confirm(ar?'هل تريد تغيير تصميم النسخة المحفوظة؟':'Change the saved CV layout?'))return; c.templateId = tpl.id;delete c.render; touch(false); rerender(); } },
         h('span', { class: `mini-cv mini-${tpl.kind}`, style: `--look:${tpl.colour}`, 'aria-hidden':'true' }, h('i',{}),h('i',{}),h('i',{})),
         h('span', { class: 'tpl-name' }, tpl.name[uiLang] || tpl.name.en),
         h('span', { class: `ats-badge ${tpl.ats}` }, tpl.ats === 'safe' ? 'ATS ✓' : tpl.ats === 'caution' ? 'ATS !' : 'ATS ✕'));
@@ -512,8 +529,8 @@ function templatePicker() {
     h('div', { class: 'variant-row' },
       h('span', { class: 'field-label' }, uiLang === 'ar' ? 'الشكل' : 'Look'),
       ...[['a', uiLang === 'ar' ? 'أ — الأساسي' : 'A — original'], ['b', uiLang === 'ar' ? 'ب — التاني' : 'B — second']].map(([v, label]) => {
-        const on = (c.style.variant || 'b') === v;
-        return h('button', { class: `variant${on ? ' on' : ''}`, onclick: () => { c.style.variant = v; touch(false); rerender(); schedulePreview(); } }, label);
+        const on = route.status==='ok'&&route.variant===v;
+        return h('button', { class: `variant${on ? ' on' : ''}`, disabled:route.status!=='ok'||(route.version==='native-legacy'&&v==='b'),onclick: () => { if(route.variant===v)return;if(c.render&&!window.confirm(ar?'هل تريد تغيير تصميم النسخة المحفوظة؟':'Change the saved CV layout?'))return;c.style.variant=v;delete c.render;touch(false); rerender(); schedulePreview(); } }, label);
       })),
     h('p', { class: `tpl-note${meta.ats !== 'safe' ? ' warn' : ''}` }, meta.note[uiLang] || meta.note.en));
 }
@@ -975,9 +992,9 @@ async function doRender() {
   const revision = previewRevision;
   try {
     const selected = cv();
-    const resolved = resolve(doc, selected.id);
+    const resolved = resolveVersioned(doc, selected.id, 'web-local');
     const host = document.getElementById('pages');
-    const { pages, level, reached, natural } = await preview(resolved, host, { target: selected.style.fitTarget || 1 });
+    const { pages, level, reached, natural, photoDropped, photoDroppedReason } = await preview(resolved, host, { target: selected.style.fitTarget || 1 });
     if (revision !== previewRevision) return;
     renderedRevision = revision;
     lastPages = pages;
@@ -988,12 +1005,12 @@ async function doRender() {
     const hint = document.getElementById('empty-hint');
     if (hint) hint.hidden = !empty;
     paintLangHint(resolved, empty);
-    setStatus(empty ? '' : fitLabel({ pages, level, reached, natural }), empty ? '' : (reached ? 'ok' : 'warn'));
+    setStatus(empty ? '' : fitLabel({ pages, level, reached, natural })+(photoDropped?(photoDroppedReason==='legacy-layout'?(uiLang==='ar'?' · التصميم السابق لا يدعم الصورة.':' · This previous layout has no photo slot.'):(uiLang==='ar'?' · لم تُدرج الصورة حتى لا تزيد الصفحات.':' · Photo omitted to avoid adding a page.')):''), empty ? '' : (reached&&!photoDropped ? 'ok' : 'warn'));
     const btn = document.getElementById('download');
     if (btn) { if (empty || downloading) btn.setAttribute('disabled', ''); else btn.removeAttribute('disabled'); }
     refreshRating();
   } catch (err) {
-    if (revision === previewRevision) setStatus(String(err.message || err), 'error');
+    if (revision === previewRevision) { setStatus(err.layoutRoute?.status==='choice-required'?(uiLang==='ar'?'اختر التصميم الأصلي قبل التصدير.':'Choose the original layout before exporting.'):String(err.message||err),'error');document.getElementById('download')?.setAttribute('disabled',''); }
   } finally {
     rendering = false;
     if (pending) { pending = false; schedulePreview(); }
@@ -1007,7 +1024,7 @@ async function download() {
   const filename = pdfFileName(selected.name);
   const pageCount = lastPages;
   const level = lastLevel;
-  const resolved = resolve(doc, selected.id);
+  const resolved = resolveVersioned(doc, selected.id, 'web-local');
   downloading = true;
   const btn = document.getElementById('download');
   btn?.setAttribute('disabled', '');
@@ -1056,7 +1073,7 @@ function openBackup() {
     if (!file) return;
     const epoch=authEpoch;
     try {
-      const restored = normalizeDoc(parseBackup(await file.text()));
+      const restored = markAmbiguousLayouts(normalizeDoc(parseBackup(await file.text())));
       if(epoch!==authEpoch){setStatus(uiLang==='ar'?'تغيّر الحساب أثناء استعادة الملف. حاول مجددًا.':'Account changed during restore. Try again.','error');return;}
       if (hasLocalWork() && !confirm(uiLang === 'ar'
         ? 'ستحل النسخة الاحتياطية محل ملفك الحالي وكل نسخه، وقد تُزامن التغييرات مع حسابك. هل تريد المتابعة؟'

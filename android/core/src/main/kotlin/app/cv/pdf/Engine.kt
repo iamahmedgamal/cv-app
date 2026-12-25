@@ -75,7 +75,8 @@ class TypstPdfEngine(private val template: String, private val fonts: List<ByteA
             if (missing.isNotEmpty()) throw PdfUnavailableException("render block incomplete: " + missing.joinToString())
         }
         return Codec.json.encodeToString(
-            kotlinx.serialization.json.JsonElement.serializer(), projectForRender(Codec.resolvedToElement(r)),
+            kotlinx.serialization.json.JsonElement.serializer(),
+            if ((r.style["layoutVersion"] as? kotlinx.serialization.json.JsonPrimitive)?.content=="web-legacy") Codec.resolvedToElement(r) else projectForRender(Codec.resolvedToElement(r)),
         )
     }
 
@@ -114,6 +115,9 @@ class TypstPdfEngine(private val template: String, private val fonts: List<ByteA
         return bare to null
     }
 
+    private fun photoReason(r: ResolvedCv, size: Double?): String? =
+        if (photoBackend == null || r.header.photo == null || size != null) null else if (!PhotoFit.supports(r)) "legacy-layout" else "page-limit"
+
     /** Low-level: no fitting. A document with a block renders at the level the block was measured at; without one, level 0. */
     override fun render(resolved: ResolvedCv, template: String): ByteArray {
         val d = data(resolved)
@@ -131,7 +135,7 @@ class TypstPdfEngine(private val template: String, private val fonts: List<ByteA
         if (opts.fit != "auto") {
             val at = compileWithFooter(d, stored ?: 0)
             val (out, size) = withPhoto(resolved, d, stored ?: 0, at)
-            return PdfResult(out.first, out.second, stored ?: 0, out.second <= opts.target, at.second, unc, size, photoBackend != null && resolved.header.photo != null && size == null)
+            return PdfResult(out.first, out.second, stored ?: 0, out.second <= opts.target, at.second, unc, size, photoBackend != null && resolved.header.photo != null && size == null, photoReason(resolved,size))
         }
         // engine.mjs `renderCore`, as written: natural at level 0, then every level 1..3, then chooseFit over the four
         // counts. The probes used to be skipped when natural already met the target. The pick cannot differ, because
@@ -145,7 +149,7 @@ class TypstPdfEngine(private val template: String, private val fonts: List<ByteA
         for (l in 1..3) runs.add(compileWithFooter(d, l))
         val pick = chooseFit(runs.map { it.second }, opts.target)
         val (r, size) = withPhoto(resolved, d, pick.level, runs[pick.level])
-        return PdfResult(r.first, r.second, pick.level, pick.reached, natural.second, unc, size, photoBackend != null && resolved.header.photo != null && size == null)
+        return PdfResult(r.first, r.second, pick.level, pick.reached, natural.second, unc, size, photoBackend != null && resolved.header.photo != null && size == null, photoReason(resolved,size))
     }
 }
 
@@ -168,11 +172,11 @@ class UnavailablePdfEngine(val reason: String) : PdfEngine {
 
 /** Post-processing every native render goes through: patch /Suspects, then refuse anything that is not a sane PDF carrying the template hash. */
 object NativePost {
-    fun finish(raw: ByteArray): ByteArray {
+    fun finish(raw: ByteArray, templateHash: String = PdfBundle.TEMPLATE_SHA_PREFIX): ByteArray {
         val pdf = PdfPatch.stripSuspects(raw)
         val bad = PdfPatch.sanity(pdf)
         check(bad.isEmpty()) { "pdf sanity failed: " + bad.joinToString() }
-        check(String(pdf, Charsets.ISO_8859_1).contains("/Keywords (tpl-" + PdfBundle.TEMPLATE_SHA_PREFIX + ")")) { "pdf does not carry the template hash" }
+        check(String(pdf, Charsets.ISO_8859_1).contains("/Keywords (tpl-" + templateHash + ")")) { "pdf does not carry the template hash" }
         return pdf
     }
 }
@@ -188,4 +192,29 @@ object PdfBundle {
         val fonts = FontPack.verified(text("pdf/fonts.lock.json"), { n -> bytes("pdf/$n") })
         TypstPdfEngine(template, fonts, backend, photoBackend)
     } catch (e: Throwable) { UnavailablePdfEngine(e.message ?: e.javaClass.simpleName) }
+    /** Candidate-only: exact independent templates. The primary bundle keeps its original fixed hash. */
+    fun createVersioned(text: (String) -> String, bytes: (String) -> ByteArray, backend: TypstBackend, photos: PhotoTypstBackend): PdfEngine = try {
+        val fonts = FontPack.verified(text("pdf/fonts.lock.json"), { n -> bytes("pdf/$n") })
+        val families = cv.core.LayoutVersion.hashes.mapValues { (version, hash) ->
+            val source = text("$version.typ")
+            check(FontPack.sha256(source.toByteArray(Charsets.UTF_8)) == hash) { "layout template hash mismatch: $version" }
+            TypstPdfEngine(source, fonts, backend, photos)
+        }
+        object : PdfEngine {
+            fun selected(r: ResolvedCv): TypstPdfEngine {
+                fun field(k:String) = (r.style[k] as? kotlinx.serialization.json.JsonPrimitive)?.content
+                val block=r.render
+                fun blockField(k:String)=(block?.get(k) as? kotlinx.serialization.json.JsonPrimitive)?.content
+                val route=cv.core.LayoutVersion.route(r.templateId,field("layoutVersion"),field("variant"),blockField("templateId"),blockField("templateHash"),block!=null,cv.core.LayoutVersion.Origin.NATIVE_LOCAL)
+                return when(route) {
+                    is cv.core.LayoutVersion.Route.Selected -> families.getValue(route.version)
+                    is cv.core.LayoutVersion.Route.Blocked -> throw PdfUnavailableException(route.reason)
+                    cv.core.LayoutVersion.Route.ChoiceRequired -> throw PdfUnavailableException("Choose the original CV layout before exporting")
+                }
+            }
+            override fun render(resolved: ResolvedCv, template: String) = selected(resolved).render(resolved,template)
+            override fun renderPdf(resolved: ResolvedCv, opts: PdfOptions) = selected(resolved).renderPdf(resolved,opts)
+        }
+    } catch(e:Throwable) { UnavailablePdfEngine(e.message ?: e.javaClass.simpleName) }
+
 }

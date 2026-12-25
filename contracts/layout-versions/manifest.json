@@ -2,8 +2,71 @@
   "format": 1,
   "status": "candidate-not-release",
   "versions": {
-    "native-legacy": {"sha256":"b6ae604db388392ae4aad469f8b329d24d69fd47111158310d9b3213115ec3bf","template":"native-legacy.typ","variants":["a"]},
-    "web-legacy": {"sha256":"d09dba13702bb322fd0ee5460d183d8b977d408ca94d75b79ae42a496f8e989d","template":"web-legacy.typ","variants":["a","b"]},
-    "ats-v2": {"sha256":"d3421c1264433fc07cb0398acd00b8a06e7e7dfdb54a346b64bd80c8ab8f114b","template":"ats-v2.typ","variants":["a","b"]}
+    "native-legacy": {
+      "sha256": "b6ae604db388392ae4aad469f8b329d24d69fd47111158310d9b3213115ec3bf",
+      "template": "native-legacy.typ",
+      "variants": [
+        "a"
+      ]
+    },
+    "web-legacy": {
+      "sha256": "d09dba13702bb322fd0ee5460d183d8b977d408ca94d75b79ae42a496f8e989d",
+      "template": "web-legacy.typ",
+      "variants": [
+        "a",
+        "b"
+      ]
+    },
+    "ats-v2": {
+      "sha256": "d3421c1264433fc07cb0398acd00b8a06e7e7dfdb54a346b64bd80c8ab8f114b",
+      "template": "ats-v2.typ",
+      "variants": [
+        "a",
+        "b"
+      ]
+    },
+    "ats-v3": {
+      "sha256": "d22b68353c23af9b7783f5c6b3bd914bbabf19d53c2466440094d1281a83c790",
+      "template": "ats-v3.typ",
+      "variants": [
+        "a",
+        "b"
+      ]
+    }
+  },
+  "palettes": {
+    "nativeA": {
+      "organised-1": "#14494A",
+      "bandcolour-1": "#1F3A5F",
+      "sidebarcolour-1": "#1F4D3A",
+      "boldheaders-1": "#2E3A45",
+      "twotone-1": "#5B2333",
+      "magazine-1": "#2B3A67",
+      "cards-1": "#7A3B2E",
+      "tabular-1": "#232323",
+      "marker-1": "#4A2545",
+      "framed-1": "#3F2E56"
+    },
+    "webA": {
+      "creative-1": "#5B2333",
+      "organised-1": "#14494A",
+      "bandcolour-1": "#1F3A5F",
+      "sidebarcolour-1": "#1F4D3A",
+      "boldheaders-1": "#2E3A45",
+      "twotone-1": "#5B2333",
+      "magazine-1": "#2B3A67",
+      "cards-1": "#7A3B2E",
+      "tabular-1": "#232323",
+      "marker-1": "#4A2545",
+      "framed-1": "#3F2E56"
+    },
+    "webB": {
+      "clean-1": "#1F3A5F",
+      "minimal-1": "#2F5D50",
+      "executive-1": "#8A6D3B",
+      "creative-1": "#5B2333",
+      "classic-1": "#6E1F2A",
+      "organised-1": "#14494A"
+    }
   }
 }

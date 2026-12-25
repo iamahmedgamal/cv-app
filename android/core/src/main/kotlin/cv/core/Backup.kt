@@ -39,7 +39,7 @@ object Backup {
 data class PdfOptions(val fit: String = "none", val target: Int = 1)
 
 /** Result of a render. fitLevel: 0 base; 1 spacing 1.0..0.6 and leading 0.58..0.5em; 2 side margins 15..12mm; 3 body 10.5..10pt (cumulative, never below floors, never cuts content). fitReached is false when target was not met. */
-class PdfResult(val pdf: ByteArray, val pageCount: Int, val fitLevel: Int, val fitReached: Boolean, val naturalPages: Int = pageCount, val uncoveredChars: List<String> = emptyList(), val photoSizeMm: Double? = null, val photoDropped: Boolean = false)
+class PdfResult(val pdf: ByteArray, val pageCount: Int, val fitLevel: Int, val fitReached: Boolean, val naturalPages: Int = pageCount, val uncoveredChars: List<String> = emptyList(), val photoSizeMm: Double? = null, val photoDropped: Boolean = false, val photoDroppedReason: String? = null)
 
 /** Frozen seam (architect, v1.0.9+): identical on web and Android. [render] is the low-level primitive. */
 interface PdfEngine {

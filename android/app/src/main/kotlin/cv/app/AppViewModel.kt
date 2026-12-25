@@ -23,6 +23,8 @@ import cv.core.UndoStack
 import cv.core.Looks
 import cv.core.RenderSnapshot
 import cv.core.Resolver
+import cv.core.LayoutVersion
+import cv.core.VersionedResolver
 import cv.core.ResolvedCv
 import cv.core.SchemaInfo
 import java.io.File
@@ -84,7 +86,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** One engine measurement, counters only: the PDF bytes are released as soon as they are read. */
     sealed interface MeasureState {
         object Busy : MeasureState
-        class Done(val pageCount: Int, val fitLevel: Int, val fitReached: Boolean, val uncovered: List<String>, val photoDropped: Boolean = false) : MeasureState
+        class Done(val pageCount: Int, val fitLevel: Int, val fitReached: Boolean, val uncovered: List<String>, val photoDropped: Boolean = false, val photoDroppedReason: String? = null) : MeasureState
         class Unavailable(val why: String) : MeasureState
         object Failed : MeasureState
     }
@@ -113,7 +115,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val r = withContext(Dispatchers.Default) {
                     Engines.pdf.renderPdf(resolved(cvId), PdfOptions(if (on) "auto" else "none", 1))
                 }
-                MeasureState.Done(r.pageCount, r.fitLevel, r.fitReached, r.uncoveredChars, r.photoDropped)
+                MeasureState.Done(r.pageCount, r.fitLevel, r.fitReached, r.uncoveredChars, r.photoDropped, r.photoDroppedReason)
             } catch (e: app.cv.pdf.PdfUnavailableException) {
                 MeasureState.Unavailable(e.message ?: "")
             } catch (c: kotlinx.coroutines.CancellationException) {
@@ -328,7 +330,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** The document values a render block is derived from, apart from the fit level, which the measurement owns. */
     private fun blockInputs(cv: CvView): List<Any?> = listOf(
         cv.templateId, cv.page, cv.locale,
-        cv.style?.get("margins"), cv.style?.get("accent"), cv.style?.get("fontSizeScale"),
+        cv.style?.get("margins"), cv.style?.get("accent"), cv.style?.get("fontSizeScale"), cv.style?.get("layoutVersion"), cv.style?.get("variant"),
     )
 
     /**
@@ -634,12 +636,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** The block this CV would render with at [level]; null when the template cannot be read as expected, and then nothing is written. */
     fun snapshotFor(cv: CvView, level: Int): kotlinx.serialization.json.JsonObject? {
         fun styleStr(k: String): String? = (cv.style?.get(k) as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull
-        val accent = styleStr("accent") ?: tokens.templateColours[cv.templateId] ?: "#141414"
+        val route = if(BuildConfig.CV_OFFLINE_LAB) VersionedResolver.route(cv) else null
+        if(BuildConfig.CV_OFFLINE_LAB && route !is LayoutVersion.Route.Selected)return null
+        val selected=route as? LayoutVersion.Route.Selected
+        val colours=if(selected!=null)LayoutVersion.colours(selected)else tokens.templateColours
+        val accent = styleStr("accent") ?: colours[cv.templateId] ?: "#141414"
+        val source=if(selected!=null)getApplication<Application>().assets.open("${selected.version}.typ").bufferedReader().use{it.readText()}else templateText
         val scale = styleStr("fontSizeScale")?.toDoubleOrNull() ?: 1.0
         return RenderSnapshot.build(
-            templateText = templateText, lookId = cv.templateId, marginsKey = styleStr("margins") ?: "normal",
+            templateText = source, lookId = cv.templateId, marginsKey = styleStr("margins") ?: "normal",
             level = level, footer = false, dir = dirOf(cv.locale), fontSizeScale = scale, accent = accent,
-            templateHash = app.cv.pdf.PdfBundle.TEMPLATE_SHA_PREFIX, page = cv.page ?: "A4", pageMm = pageMm,
+            templateHash = selected?.sha256?.take(12) ?: app.cv.pdf.PdfBundle.TEMPLATE_SHA_PREFIX, page = cv.page ?: "A4", pageMm = pageMm, variant=selected?.variant ?: "a",
         )
     }
 
@@ -650,13 +657,29 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun applyTemplate(cvId: String, templateId: String) {
         val cv = _doc.value.cvs.firstOrNull { it.id == cvId } ?: return
-        val next = cv.copy(templateId = templateId)
+        val route=if(BuildConfig.CV_OFFLINE_LAB)VersionedResolver.route(cv) as? LayoutVersion.Route.Selected else null
+        if(BuildConfig.CV_OFFLINE_LAB && route==null)return
+        val style=if(route!=null) layoutStyle(cv,route.version,route.variant) else cv.style
+        val next = cv.copy(templateId = templateId, style=style, render=if(route!=null)null else cv.render)
         val block = snapshotFor(next, RenderSnapshot.levelOf(cv.render) ?: 0)
-        edit(cvId) { Edit.setTemplate(it, cvId, templateId, block) }
+        if(route!=null && block!=null) edit(cvId){d->d.copy(cvs=d.cvs.map{if(it.id==cvId)next.copy(render=block)else it})}
+        else if(!BuildConfig.CV_OFFLINE_LAB)edit(cvId) { Edit.setTemplate(it, cvId, templateId, block) }
     }
 
-    fun resolved(cvId: String): ResolvedCv =
-        Resolver.resolve(_doc.value, cvId, strings.locales, strings.catalogs, templateColours = tokens.templateColours)
+    private fun layoutStyle(cv: CvView, version: String, variant: String) = kotlinx.serialization.json.JsonObject(
+        (cv.style ?: kotlinx.serialization.json.JsonObject(emptyMap()))+mapOf("layoutVersion" to kotlinx.serialization.json.JsonPrimitive(version),"variant" to kotlinx.serialization.json.JsonPrimitive(variant))
+    )
+    fun chooseLayout(cvId:String,version:String,variant:String) {
+        if(!BuildConfig.CV_OFFLINE_LAB || version !in LayoutVersion.hashes || variant !in setOf("a","b") || (version=="native-legacy"&&variant!="a"))return
+        val old=_doc.value.cvs.firstOrNull{it.id==cvId}?:return
+        val next=old.copy(style=layoutStyle(old,version,variant),render=null)
+        val block=snapshotFor(next,RenderSnapshot.levelOf(old.render)?:0)?:return
+        edit(cvId){d->d.copy(cvs=d.cvs.map{if(it.id==cvId)next.copy(render=block)else it})}
+    }
+    private fun resolveDocument(d:CvDocument,cvId:String):ResolvedCv =
+        if(BuildConfig.CV_OFFLINE_LAB)VersionedResolver.resolve(d,cvId,strings.locales,strings.catalogs,tokens.templateColours)
+        else Resolver.resolve(d,cvId,strings.locales,strings.catalogs,templateColours=tokens.templateColours)
+    fun resolved(cvId: String): ResolvedCv = resolveDocument(_doc.value,cvId)
 
     /** Looks the bundled engine template declares, in declaration order. The picker grows when the template does. */
     val looks: List<String> by lazy {
@@ -673,8 +696,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      *  over; with no accent pick the look's own signature colour applies (contract 1.0.55). Nothing is persisted. */
     fun resolvedAs(cvId: String, templateId: String): ResolvedCv {
         val d = _doc.value
-        val patched = d.copy(cvs = d.cvs.map { if (it.id == cvId) it.copy(templateId = templateId) else it })
-        return Resolver.resolve(patched, cvId, strings.locales, strings.catalogs, templateColours = tokens.templateColours)
+        val patched = d.copy(cvs = d.cvs.map { if (it.id == cvId) {
+            val route=if(BuildConfig.CV_OFFLINE_LAB)VersionedResolver.route(it) as? LayoutVersion.Route.Selected else null
+            it.copy(templateId=templateId,style=if(route!=null)layoutStyle(it,route.version,route.variant)else it.style,render=if(BuildConfig.CV_OFFLINE_LAB)null else it.render)
+        } else it })
+        return resolveDocument(patched, cvId)
     }
 
     /** Resolve [cvId] as it would render if its language were [locale] (the "your text is in the other language"
@@ -682,7 +708,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun resolvedInLocale(cvId: String, locale: String): ResolvedCv {
         val d = _doc.value
         val patched = d.copy(cvs = d.cvs.map { if (it.id == cvId) it.copy(locale = locale) else it })
-        return Resolver.resolve(patched, cvId, strings.locales, strings.catalogs, templateColours = tokens.templateColours)
+        return resolveDocument(patched, cvId)
     }
 
     fun setUiLang(code: String) { settings.uiLang = code; _uiLang.value = code }
@@ -709,8 +735,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Returns null on success or the backup error code (not_a_backup | newer_version | corrupt). */
     fun restoreBackup(text: String): String? = try {
-        val (d, v) = Backup.import(text)
-        _doc.value = d; store.save(d, null); store.replaceVersions(v); _versionsTick.value++; _save.value = SaveState.SAVED; null
+        val (loaded, v) = Backup.import(text)
+        val d=if(BuildConfig.CV_OFFLINE_LAB)VersionedResolver.markUnknown(loaded)else loaded
+        _doc.value = d; store.save(d, null); store.replaceVersions(if(BuildConfig.CV_OFFLINE_LAB)v.map{it.copy(cv=VersionedResolver.markUnknown(it.cv))}else v); _versionsTick.value++; _save.value = SaveState.SAVED; null
     } catch (e: Backup.BackupException) { e.message ?: "corrupt" }
 }
 
