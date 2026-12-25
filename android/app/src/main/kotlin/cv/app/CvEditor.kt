@@ -423,10 +423,11 @@ private fun SectionItems(vm: AppViewModel, cv: CvView, doc: CvDocument, sectionI
                     PersonalFieldRow(env.t(key), false, on) { vm.edit(id) { Edit.setFieldVisible(it,id,path,!on) } }
                 }
                 if (kind in listOf("experience","education") && (!item.date("start").isNullOrBlank() || !item.date("end").isNullOrBlank())) {
-                    val a="$itemPath.start"; val b="$itemPath.end"
-                    val on=Visibility.shown(cv,a)||Visibility.shown(cv,b)
-                    PersonalFieldRow(env.t("ui.studio.dateRange"), false, on) {
-                        vm.edit(id) { Edit.setFieldVisible(Edit.setFieldVisible(it,id,a,!on),id,b,!on) }
+                    for (field in listOf("start","end")) {
+                        val path="$itemPath.$field"; val on=Visibility.shown(cv,path)
+                        PersonalFieldRow(env.t("ui.field.$field"), false, on) {
+                            vm.edit(id) { Edit.setFieldVisible(it,id,path,!on) }
+                        }
                     }
                 }
                 if (item is Experience) for ((index,bullet) in item.bullets.withIndex()) {

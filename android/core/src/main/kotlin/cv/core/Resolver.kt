@@ -188,8 +188,11 @@ object Resolver {
         if (pr.drivingLicense != null && pv("drivingLicense")) addP(t("label.drivingLicense"), text(pr.drivingLicense, "personal.drivingLicense"))
         if (pl.isNotEmpty()) sections.add(ResolvedSection("personal", "personal", run(t("section.personal"), d, "label"), listOf(ResolvedItem("personal", pl))))
 
-        fun range(s: String?, e: String?): Run? {
-            if (s.isNullOrEmpty() && e.isNullOrEmpty()) return null
+        fun range(s: String?, e: String?, showStart: Boolean = true, showEnd: Boolean = true): Run? {
+            if ((s.isNullOrEmpty() && e.isNullOrEmpty()) || (!showStart && !showEnd)) return null
+            // Hidden endpoints are not data to be formatted. Keep the normal two-visible-date output unchanged.
+            if (!showEnd) return if (s.isNullOrEmpty()) null else dateRun(fmtYM(s, dateFormat, l, digits, ::t))
+            if (!showStart) return dateRun(if (e.isNullOrEmpty()) t("label.present") else fmtYM(e, dateFormat, l, digits, ::t))
             val a = if (!s.isNullOrEmpty()) fmtYM(s, dateFormat, l, digits, ::t) else ""
             val b = if (!e.isNullOrEmpty()) fmtYM(e, dateFormat, l, digits, ::t) else t("label.present")
             return dateRun("$a $EN_DASH $b")
@@ -221,7 +224,7 @@ object Resolver {
                             val e = it as Experience
                             tx("title")?.takeIf { s -> s.isNotEmpty() }?.let { s -> r(s, "title") }
                             val co = join(tx("company"), tx("location")); if (co.isNotEmpty()) r(co, "subtitle")
-                            if (f("start") || f("end")) range(e.start, e.end)?.let { dr -> lines.add(Line("date", listOf(dr))) }
+                            if (f("start") || f("end")) range(e.start, e.end, f("start"), f("end"))?.let { dr -> lines.add(Line("date", listOf(dr))) }
                             for (b in e.bullets) {
                                 if (!visible("$kind.${it.id}.bullets.${b.id}", true)) continue
                                 val bt = text(b.text, "$kind.${it.id}.bullets.${b.id}")
@@ -232,7 +235,7 @@ object Resolver {
                             val e = it as Education
                             val ti = join(tx("degree"), tx("field")); if (ti.isNotEmpty()) r(ti, "title")
                             val sc = join(tx("school"), tx("location")); if (sc.isNotEmpty()) r(sc, "subtitle")
-                            if (f("start") || f("end")) range(e.start, e.end)?.let { dr -> lines.add(Line("date", listOf(dr))) }
+                            if (f("start") || f("end")) range(e.start, e.end, f("start"), f("end"))?.let { dr -> lines.add(Line("date", listOf(dr))) }
                             tx("grade")?.takeIf { s -> s.isNotEmpty() }?.let { s -> r(t("edu.grade") + ": " + s, "body") }
                             tx("details")?.takeIf { s -> s.isNotEmpty() }?.let { s -> r(s, "body") }
                         }

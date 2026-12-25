@@ -45,8 +45,8 @@ function demo(lang){
  d.profile.personal.address=lt('PRIVATE_ADDRESS_SENTINEL','PRIVATE_ADDRESS_SENTINEL');
  d.profile.personal.links=[{id:'privatelink',url:'https://example.invalid/PRIVATE_LINK_SENTINEL'}];
  d.profile.experience[0].bullets.push({id:'privatebullet',text:lt('PRIVATE_BULLET_SENTINEL','PRIVATE_BULLET_SENTINEL')});
- d.profile.experience[0].start='2098-01';d.profile.experience[0].end='2099-01';
- d.cvs[0].fields=Object.fromEntries(['personal.email','personal.phone','personal.links.privatelink','personal.address','experience.e1.bullets.privatebullet','experience.e1.start','experience.e1.end'].map(p=>[p,{visible:false}]));
+ d.profile.experience[0].start='2098-01';d.profile.experience[1].end='2099-01';
+ d.cvs[0].fields=Object.fromEntries(['personal.email','personal.phone','personal.links.privatelink','personal.address','experience.e1.bullets.privatebullet','experience.e1.start','experience.e2.end'].map(p=>[p,{visible:false}]));
 
  return d;
 }
@@ -85,9 +85,9 @@ try{
  await desktop.waitForFunction(()=>!document.querySelector('#download').disabled&&document.querySelectorAll('#pages canvas').length>0,{timeout:120000});
  await shot(desktop,'editor-en-1280');
  const pdfFile=await captureDownload(desktop,'demo.pdf');
- const text=execFileSync('pdftotext',[pdfFile,'-'],{encoding:'utf8'});assert.ok(text.includes('Sara Amin')&&text.includes('Business analyst')&&text.includes('Excel')&&text.includes('Example Works'),text);
+ const text=execFileSync('pdftotext',[pdfFile,'-'],{encoding:'utf8'});assert.ok(text.includes('Sara Amin')&&text.includes('Business analyst')&&text.includes('Excel')&&text.includes('Example Works')&&text.includes('2020')&&text.includes('2025'),text);
  assertPrivate(text);const info=execFileSync('pdfinfo',[pdfFile],{encoding:'utf8'});assertPrivate(info);assert.ok(info.includes('tpl-'+templateHash),info);
- await desktop.click('#more-label');const dx=await captureDownload(desktop,'demo.docx','#download-docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document');const xml=execFileSync('unzip',['-p',dx,'word/document.xml'],{encoding:'utf8'});assertPrivate(xml);assert.ok(xml.includes('Sara Amin')&&xml.includes('Example Works')&&xml.includes('Excel'));await desktop.click('#more-label');n++;console.log('ok',n,'actual browser DOCX privacy + PDF metadata provenance');
+ await desktop.click('#more-label');const dx=await captureDownload(desktop,'demo.docx','#download-docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document');const xml=execFileSync('unzip',['-p',dx,'word/document.xml'],{encoding:'utf8'});assertPrivate(xml);assert.ok(xml.includes('Sara Amin')&&xml.includes('Example Works')&&xml.includes('Excel')&&xml.includes('2020')&&xml.includes('2025'));await desktop.click('#more-label');n++;console.log('ok',n,'actual browser DOCX privacy + PDF metadata provenance');
  const canvases=await desktop.$$eval('#pages canvas',el=>el.length);
  const pages=Number(execFileSync('pdfinfo',[pdfFile],{encoding:'utf8'}).match(/^Pages:\s+(\d+)/m)[1]);assert.equal(canvases,pages);
  n++;console.log('ok',n,'real Typst PDF, extracted name/headline and matching',pages,'page(s)');
@@ -107,7 +107,7 @@ try{
  await shot(mobile,'preview-ar-320');n++;console.log('ok',n,'320px RTL editor and real preview');
  const arPdf=await captureDownload(mobile,'demo-ar.pdf');
  const arText=execFileSync('pdftotext',[arPdf,'-'],{encoding:'utf8'});
- assert.ok((arText.match(/[\u0600-\u06ff]/g)||[]).length>100&&arText.includes('Excel')&&arText.includes('SQL'),arText);
+ assert.ok((arText.match(/[\u0600-\u06ff]/g)||[]).length>100&&arText.includes('Excel')&&arText.includes('SQL')&&arText.includes('2020')&&arText.includes('2025'),arText);
  assertPrivate(arText);const arInfo=execFileSync('pdfinfo',[arPdf],{encoding:'utf8'});assertPrivate(arInfo);assert.ok(arInfo.includes('tpl-'+templateHash));
  const arPages=Number(execFileSync('pdfinfo',[arPdf],{encoding:'utf8'}).match(/^Pages:\s+(\d+)/m)[1]);
  assert.equal(await mobile.$$eval('#pages canvas',el=>el.length),arPages);n++;console.log('ok',n,'Arabic actual PDF extractable text, Latin skills, and matching',arPages,'page(s)');

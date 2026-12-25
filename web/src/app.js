@@ -646,18 +646,11 @@ function editor() {
   };
 
   const ar = uiLang === 'ar';
-  const dateRangeToggle = (kind, item) => {
-    const paths=['start','end'].map(k=>`${kind}.${item.id}.${k}`);
-    const shown = paths.some(p=>c.fields[p]?.visible !== false);
-    const box=h('input',{type:'checkbox',checked:shown});
-    box.addEventListener('change',()=>{for(const path of paths)c.fields[path]={...(c.fields[path]||{}),visible:box.checked};touch(false);schedulePreview();});
-    return h('label',{class:'toggle'},box,h('span',{},ar?'الفترة الزمنية كاملة':'Full date range'));
-  };
   const visibility = (kind, item, fields) => h('details', { class: 'visibility-options' },
     h('summary', {}, ar ? 'خيارات الظهور في هذه النسخة' : 'Visibility for this version'),
     h('div', { class:'toggles' }, fieldToggle(`${kind}.${item.id}`, ar ? 'إظهار هذا العنصر' : 'Show this item', true),
       ...fields.map(([key, label]) => fieldToggle(`${kind}.${item.id}.${key}`, label, true)),
-      ['experience','education'].includes(kind) ? dateRangeToggle(kind,item) : null));
+      ['experience','education'].includes(kind) ? ['start','end'].map(k=>fieldToggle(`${kind}.${item.id}.${k}`,t(k),true)) : null));
   const defaultPersonal = key => PRESET_DEFAULTS[c.preset]?.[key] === true;
   const bulletList = (entry) => h('div', { class: 'bullets' },
     entry.bullets.map((b, bi) => h('div', { class: 'bullet-row' },

@@ -169,6 +169,20 @@ ok('DOCX cannot leak excluded private values from the shared profile', () => {
   assert.ok(!xml.includes('PRIVATE_')&&!xml.includes('2098')&&!xml.includes('2099'));
   assert.throws(()=>docxBytes(d),/resolved/);
 });
+ok('only the visible legacy endpoint prints, including open-ended experience and both language directions',()=>{
+  for(const locale of ['ar','en']){
+    const d=doc(),c=d.cvs[0];c.locale=locale;
+    const e=d.profile.experience[0];e.start='2098-01';e.end='2042-06';
+    const dates=()=>resolve(d,c.id).sections.find(s=>s.kind==='experience').items[0].lines.filter(l=>l.role==='date').map(l=>l.runs.map(r=>r.text).join('')).join('');
+    const flag=(a,b)=>{c.fields={'experience.e1.start':{visible:a},'experience.e1.end':{visible:b}};};
+    flag(true,true);assert.match(dates(),/2098/);assert.match(dates(),/2042/);
+    flag(false,true);assert.ok(!dates().includes('2098')&&dates().includes('2042')&&!dates().includes('–'));
+    flag(true,false);assert.ok(dates().includes('2098')&&!dates().includes('2042')&&!dates().includes('–'));
+    flag(false,false);assert.equal(dates(),'');
+    e.end='';flag(true,false);assert.ok(dates().includes('2098')&&!dates().includes('–'));
+    flag(false,true);assert.ok(!dates().includes('2098')&&dates().length>0);
+  }
+});
 ok('sync merge: newer profile wins and conflict is reported, not hidden', () => {
   const local = doc(); local.profileUpdatedAtMillis = 200;
   const remote = doc(); remote.profileUpdatedAtMillis = 100;

@@ -147,8 +147,12 @@ export function resolve(doc, cvId, opts = {}) {
   if (pr.drivingLicense && pv('drivingLicense')) addP('d', T('label.drivingLicense'), text(pr.drivingLicense, 'personal.drivingLicense'));
   if (pl.length) sections.push({ id: 'personal', kind: 'personal', title: one(T('section.personal'), D, 'label'), items: [{ id: 'personal', lines: pl }] });
   // ---- sections
-  const range = (s, e) => {
-    if (!s && !e) return null;
+  const range = (s, e, showStart = true, showEnd = true) => {
+    if ((!s && !e) || (!showStart && !showEnd)) return null;
+    // Each endpoint is private independently. Never reconstruct a hidden endpoint or imply Present
+    // merely because the user chose not to show their end date. Preserve the ordinary range unchanged.
+    if (!showEnd) return s ? dateRun(fmtYM(s, style.dateFormat, L, digits, T)) : null;
+    if (!showStart) return dateRun(e ? fmtYM(e, style.dateFormat, L, digits, T) : T('label.present'));
     const a = s ? fmtYM(s, style.dateFormat, L, digits, T) : '';
     const b = e ? fmtYM(e, style.dateFormat, L, digits, T) : T('label.present');
     return dateRun(`${a} – ${b}`);
@@ -173,12 +177,12 @@ export function resolve(doc, cvId, opts = {}) {
         if (kind === 'experience') {
           const ti = t('title'); if (ti) R(ti, 'title');
           const co = [t('company'), t('location')].filter(Boolean).join(' | '); if (co) R(co, 'subtitle');
-          if (f('start') || f('end')) { const d = range(it.start, it.end); if (d) lines.push({ role: 'date', runs: [d] }); }
+          if (f('start') || f('end')) { const d = range(it.start, it.end, f('start'), f('end')); if (d) lines.push({ role: 'date', runs: [d] }); }
           for (const b of (it.bullets || [])) { if (!visible(`${kind}.${it.id}.bullets.${b.id}`, true)) continue; const bt = text(b.text, `${kind}.${it.id}.bullets.${b.id}`); if (bt) R(bt, 'bullet'); }
         } else if (kind === 'education') {
           const ti = [t('degree'), t('field')].filter(Boolean).join(' | '); if (ti) R(ti, 'title');
           const sc = [t('school'), t('location')].filter(Boolean).join(' | '); if (sc) R(sc, 'subtitle');
-          if (f('start') || f('end')) { const d = range(it.start, it.end); if (d) lines.push({ role: 'date', runs: [d] }); }
+          if (f('start') || f('end')) { const d = range(it.start, it.end, f('start'), f('end')); if (d) lines.push({ role: 'date', runs: [d] }); }
           const g = t('grade'); if (g) R(T('edu.grade') + ': ' + g, 'body'); const dt = t('details'); if (dt) R(dt, 'body');
         } else if (kind === 'skills') {
           const n = t('name'); if (n) { R(n, 'tag'); const gr = it.group ? t('group') : null; if (gr) lines[lines.length - 1].group = runsOf(gr, D, digits); } // v1.0.44: optional skill group label on the tag line
