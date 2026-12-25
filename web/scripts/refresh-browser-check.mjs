@@ -68,7 +68,7 @@ try{
   for(const width of [320,1280]){
    const p=await page(width,width===320?740:900,lang);
    await p.goto(base+'/index.html',{waitUntil:'networkidle0'}); await p.evaluate(()=>document.fonts.ready);
-   assert.equal(await p.$eval('html',el=>el.dir),lang==='ar'?'rtl':'ltr');assert.equal(await p.$eval('#brand-name',el=>el.textContent),lang==='ar'?'سي في لينيو':'CVLineo');assert.match(await p.title(),/CVLineo/); await noOverflow(p,'landing '+lang+' '+width);
+   assert.equal(await p.$eval('html',el=>el.dir),lang==='ar'?'rtl':'ltr');assert.equal(await p.$eval('#brand-name',el=>el.textContent),lang==='ar'?'سي في لينيو':'CVLineo');assert.match(await p.title(),/CVLineo/);assert.ok(await p.$eval('#brand-lockup',e=>e.complete&&e.naturalWidth>0)); await noOverflow(p,'landing '+lang+' '+width);
    assert.equal(await p.$eval('#open-hero',el=>new URL(el.href).searchParams.get('lang')),lang);
    assert.ok((await p.$eval('.sample-sheet',el=>el.getBoundingClientRect().width))>180);
    await shot(p,'landing-'+lang+'-'+width);n++;console.log('ok',n,'landing',lang,width);
@@ -77,7 +77,7 @@ try{
  }
  const desktop=await page(1280,900,'en'); await seed(desktop,'en');
  await desktop.goto(base+'/app.html?lang=en',{waitUntil:'domcontentloaded'});
- await desktop.waitForSelector('#section-personal');assert.equal(await desktop.$eval('#workspace-brand',el=>el.textContent),'CVLineo');assert.match(await desktop.title(),/CVLineo/);
+ await desktop.waitForSelector('#section-personal');assert.equal(await desktop.$eval('#workspace-brand',el=>el.textContent),'CVLineo');assert.match(await desktop.title(),/CVLineo/);await desktop.waitForFunction(()=>document.querySelector('.mini-mark img')?.complete&&document.querySelector('.mini-mark img')?.naturalWidth>0);
  await desktop.waitForFunction(()=>!document.querySelector('#status').textContent.includes('Rendering'),{timeout:120000});
  await desktop.evaluate(()=>document.fonts.ready);
  await noOverflow(desktop,'desktop editor');

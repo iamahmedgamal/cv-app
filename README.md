@@ -9,7 +9,8 @@ android/            Native Kotlin + Jetpack Compose app
 web/                Browser editor, landing page and static assets
 contracts/          frozen contracts: schemas, tokens, locales, corpus, parity cases, goldens, spec
 engine-pdf/web/     the PDF engine: template.typ, engine.mjs, package.json, and every gate
-docs/               the template specs and critique the looks were designed from, plus current status
+branding/           approved Folio Rule identity assets and palette
+docs/               product roadmap and template specs and critique the looks were designed from, plus current status
 COLLAB.md           what is frozen, what is open, how to deliver a change
 ```
 

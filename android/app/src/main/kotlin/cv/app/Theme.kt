@@ -73,13 +73,13 @@ val LocalEnv = staticCompositionLocalOf<Env> { error("no env") }
 
 /** Editorial forest/ivory chrome matching the website. Document and PDF tokens remain frozen. */
 fun studioChrome(base: ThemeColors, dark: Boolean): ThemeColors = if (dark) base.copy(
-    ink = hex("#F3F5ED"), muted = hex("#B2C5BA"), rule = hex("#496258"),
-    surface = hex("#1C332B"), surfaceDim = hex("#14271F"), surfaceRaised = hex("#294236"),
-    primary = hex("#A7DCC1"), onPrimary = hex("#153A2B"), danger = hex("#FFABAE"), focusRing = hex("#A7DCC1"),
+    ink = hex("#F8F6EF"), muted = hex("#B6C9BE"), rule = hex("#526A60"),
+    surface = hex("#1D302A"), surfaceDim = hex("#15231F"), surfaceRaised = hex("#294236"),
+    primary = hex("#C8DECD"), onPrimary = hex("#15231F"), danger = hex("#FFADB2"), focusRing = hex("#C8DECD"),
 ) else base.copy(
-    ink = hex("#203A32"), muted = hex("#496159"), rule = hex("#C9D3C8"),
-    surface = hex("#FFFFFF"), surfaceDim = hex("#F3F3EB"), surfaceRaised = hex("#E5EDE4"),
-    primary = hex("#17483E"), onPrimary = hex("#FFFFFF"), danger = hex("#AB282D"), focusRing = hex("#17483E"),
+    ink = hex("#172B28"), muted = hex("#52635C"), rule = hex("#D1DAD1"),
+    surface = hex("#FFFFFF"), surfaceDim = hex("#F8F6EF"), surfaceRaised = hex("#E5EBE2"),
+    primary = hex("#17483F"), onPrimary = hex("#FFFFFF"), danger = hex("#A12D34"), focusRing = hex("#17483F"),
 )
 
 @Composable

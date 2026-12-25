@@ -41,7 +41,7 @@ function renderList(id, items, numbered){
 function paint(){
   const x=TEXT[lang];
   document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';document.title=x.title;
-  byId('brand-name').textContent=displayBrand(lang);byId('foot-brand').textContent=displayBrand(lang);
+  byId('brand-name').textContent=displayBrand(lang);byId('foot-brand').textContent=displayBrand(lang);byId('brand-link').setAttribute('aria-label',displayBrand(lang));byId('brand-lockup').src='./brand/wordmark-'+lang+'-forest.svg';
   for(const [id,key] of [['eyebrow','eyebrow'],['h1','h1'],['lede','lede'],['open-top','open'],['open-hero','hero'],['open-band','open'],['quiet','quiet'],['lang','lang'],['nav-how','navHow'],['see-how','seeHow'],['stage-title','stageTitle'],['stage-format','stageFormat'],['stage-widget','stageWidget'],['stage-ready','stageReady'],['sample-kicker','sampleKicker'],['sample-name','sampleName'],['sample-role','sampleRole'],['sample-contact','sampleContact'],['sample-summary','sampleSummary'],['sample-description','sampleDescription'],['sample-experience','sampleExperience'],['sample-job','sampleJob'],['sample-skills','sampleSkills'],['how-eyebrow','howEyebrow'],['how-title','howTitle'],['feature-eyebrow','featureEyebrow'],['feature-title','featureTitle'],['privacy-eyebrow','privacyEyebrow'],['band-title','bandTitle'],['band-text','bandText'],['foot-privacy','privacy'],['foot-note','note']]) byId(id).textContent=x[key];
   for(const id of ['open-top','open-hero','open-band'])byId(id).href='./app.html?lang='+lang;
   byId('lang').lang=lang==='ar'?'en':'ar';

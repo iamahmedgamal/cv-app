@@ -21,3 +21,16 @@ assert.match(rd('web/src/studio.js'),/app: 'cv-studio', kind: 'backup'/);
 assert.match(rd('android/gradle.properties'),/cvPackageId=app\.cvbuilder\.local/);
 assert.match(rd('android/app/src/main/kotlin/cv/app/WebsiteLink.kt'),/https:\/\/cv-studio-0i4\.pages\.dev\//);
 console.log('CVLineo public brand and stable technical identities: OK');
+
+const palette=JSON.parse(rd('branding/tokens.json')).colors;
+for(const token of ['forest','ink','paper','muted','border','danger']) assert.ok(rd('web/src/ui-theme.css').includes(palette[token]));
+assert.ok(rd('android/app/src/main/kotlin/cv/app/Theme.kt').includes(palette.forest));
+const source=rd('branding/assets/mark-forest.svg');
+assert.equal(rd('web/public/brand/mark-forest.svg'),source);
+assert.equal(rd('web/public/brand/wordmark-ar-forest.svg'),rd('branding/assets/wordmark-ar-forest.svg'));
+assert.equal(rd('web/public/brand/wordmark-en-forest.svg'),rd('branding/assets/wordmark-en-forest.svg'));
+assert.equal(rd('web/public/favicon.svg'),rd('branding/assets/favicon.svg'));
+assert.match(rd('android/app/src/main/res/drawable-v26/ic_launcher.xml'),/adaptive-icon/);
+assert.match(rd('android/app/src/main/res/drawable-v33/ic_launcher.xml'),/monochrome/);
+assert.ok(rd('branding/assets/wordmark-ar-forest.svg').includes('سي في لينيو'));
+console.log('Approved Folio Rule artwork and palette: OK');

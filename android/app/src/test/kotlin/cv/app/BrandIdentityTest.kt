@@ -1,5 +1,6 @@
 package cv.app
 
+import android.graphics.drawable.AdaptiveIconDrawable
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -20,5 +21,10 @@ class BrandIdentityTest {
         val ctx=RuntimeEnvironment.getApplication()
         assertEquals("سي في لينيو",ctx.getString(R.string.app_name))
         assertTrue(UiStrings(ctx).get("ar","ui.about.p1").contains("سي في لينيو"))
+    }
+    @Test fun launcherAndUiMarkUseApprovedAdaptiveResources() {
+        val ctx=RuntimeEnvironment.getApplication()
+        assertTrue(ctx.getDrawable(R.drawable.ic_launcher) is AdaptiveIconDrawable)
+        assertTrue(ctx.getDrawable(R.drawable.cvlineo_mark)!=null)
     }
 }

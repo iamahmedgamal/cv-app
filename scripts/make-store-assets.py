@@ -15,12 +15,17 @@ import argparse
 import json
 import os
 import re
+import subprocess
+import shutil
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "store")
-BRAND = (0x17, 0x48, 0x3E)
-WHITE = (255, 255, 255)
+BRAND = (0x17, 0x48, 0x3F)
+WHITE = (248, 246, 239)
+INK = (23, 43, 40)
+MIST = (200, 222, 205)
+MUTED_TEXT = (82, 99, 92)
 MUTED = (0xCF, 0xE6, 0xE2)
 FONTS = os.path.join(ROOT, "android", "app", "src", "main", "assets", "pdf")
 TAGLINE_EN = "Write it, keep it, export the PDF"
@@ -46,22 +51,51 @@ def font_for(text, size, bold=False):
 
 
 def mark(size):
-    """The launcher mark: a white sheet with a folded corner on the brand colour.
-
-    Same palette and proportions as web/public/favicon.svg, drawn solid so it
-    still reads at 48 dp where a hairline stroke disappears.
-    """
-    u = size / 32.0
-    im = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    """Folio Rule launcher icon, matching the approved vector source."""
+    u = size / 512.0
+    im = Image.new("RGBA", (size, size), BRAND + (255,))
     d = ImageDraw.Draw(im)
-    d.rounded_rectangle([0, 0, size - 1, size - 1], radius=int(7 * u), fill=BRAND + (255,))
-    page = [(10.5 * u, 6.5 * u), (17.5 * u, 6.5 * u), (21.5 * u, 10.5 * u),
-            (21.5 * u, 25.5 * u), (10.5 * u, 25.5 * u)]
-    d.polygon(page, fill=WHITE + (255,))
-    for y in (15, 18, 21):
-        d.rounded_rectangle([13.5 * u, (y - 0.7) * u, 18.5 * u, (y + 0.7) * u],
-                            radius=int(0.35 * u), fill=BRAND + (255,))
+    points = [[(16,12),(28,12),(28,52),(64,52),(64,64),(16,64)],
+              [(36,12),(64,12),(56,24),(36,24)],[(36,32),(56,32),(48,44),(36,44)]]
+    for polygon in points:
+        d.polygon([((64+4.8*x)*u,(73.6+4.8*y)*u) for x,y in polygon],fill=WHITE+(255,))
     return im
+
+
+def feature_arabic(path, names):
+    """RTL counterpart to the approved English feature graphic, with fictional résumé illustration."""
+    im=Image.new("RGB",(1024,500),WHITE);d=ImageDraw.Draw(im)
+    d.line((48,50,976,50),fill=(205,219,210),width=2);d.line((48,449,976,449),fill=(205,219,210),width=2)
+    d.rounded_rectangle((52,76,396,424),radius=9,fill=MIST)
+    d.rectangle((82,98,366,402),fill=(255,255,255))
+    plex=os.path.join(ROOT,"android","app","src","main","res","font")
+    def f(size,bold=False):
+        return ImageFont.truetype(os.path.join(plex,"ibm_plex_sans_arabic_"+("bold" if bold else "regular")+".ttf"),size)
+    # The preview is an illustration, not a promise about the actual rendering.
+    for x,y,t,sz,fill,bold in [(346,112,"نور حسن",23,INK,True),(346,146,"مصممة منتجات",15,MUTED_TEXT,False),
+                              (346,182,"الخبرة",16,BRAND,True),(346,276,"التعليم",16,BRAND,True)]:
+        d.text((x,y),t,font=f(sz,bold),fill=fill,anchor="rt",direction="rtl")
+    d.line((102,169,346,169),fill=BRAND,width=2)
+    for y,w in [(212,170),(226,244),(241,222),(256,144),(307,244),(322,208),(337,132)]:
+        d.rectangle((346-w,y,346,y+3),fill=(205,219,210))
+    # Brand mark and word line; mark geometry never changes with translations.
+    def symbol(x,y,scale):
+        for poly in [[(16,12),(28,12),(28,52),(64,52),(64,64),(16,64)],[(36,12),(64,12),(56,24),(36,24)],[(36,32),(56,32),(48,44),(36,44)]]:
+            d.polygon([(x+u*scale,y+v*scale) for u,v in poly],fill=BRAND)
+    symbol(891,75,1.15)
+    d.text((876,82),names["name_ar"],font=f(48,True),fill=BRAND,anchor="rt",direction="rtl")
+    d.text((970,195),"اعرض خبرتك",font=f(46,True),fill=INK,anchor="rt",direction="rtl")
+    d.text((970,252),"بشكل أوضح.",font=f(46,True),fill=INK,anchor="rt",direction="rtl")
+    d.text((970,330),"سيرة ذاتية · بالعربية والإنجليزية",font=f(24),fill=MUTED_TEXT,anchor="rt",direction="rtl")
+    im.save(path)
+    print("wrote",os.path.relpath(path,ROOT),im.size)
+
+
+def render_approved_svg(source,path):
+    inkscape=shutil.which("inkscape")
+    if inkscape is None:
+        raise RuntimeError("Inkscape is required only to regenerate the approved fixed SVG artwork, not to run the app.")
+    subprocess.run([inkscape,source,"--export-filename="+path],check=True)
 
 
 def feature(path, name, tagline, rtl):
@@ -106,6 +140,12 @@ def main(argv=None):
         names["name_ar"] = args.name_ar
     if args.name_latin:
         names["name_latin"] = args.name_latin
+    if not (args.name or args.name_ar or args.name_latin):
+        source = os.path.join(ROOT,"branding","assets")
+        render_approved_svg(os.path.join(source,"app-icon.svg"),os.path.join(out,"icon-512.png"))
+        render_approved_svg(os.path.join(source,"store-feature-graphic.svg"),os.path.join(out,"feature-1024x500-en.png"))
+        feature_arabic(os.path.join(out,"feature-1024x500-ar.png"),names)
+        return
     icon = mark(512)
     icon.save(os.path.join(out, "icon-512.png"))
     print("wrote", os.path.relpath(os.path.join(out, "icon-512.png"), ROOT), icon.size)

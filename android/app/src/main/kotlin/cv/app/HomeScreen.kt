@@ -3,6 +3,8 @@ package cv.app
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -60,7 +62,12 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit) {
             item {
                 Column(Modifier.fillMaxWidth().background(env.colors.surfaceRaised, RoundedCornerShape(12.dp)).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(env.t("ui.studio.workspace"), color = env.colors.primary, style = MaterialTheme.typography.labelMedium)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(painterResource(R.drawable.cvlineo_mark), contentDescription = null,
+                            modifier = Modifier.size(26.dp), tint = env.colors.primary)
+                        Text(env.t("ui.studio.workspace"), color = env.colors.primary,
+                            style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+                    }
                     Text(env.t("ui.studio.intro"), style = MaterialTheme.typography.headlineSmall,
                         color = env.colors.ink, modifier = Modifier.semantics { heading() })
                     Muted(env.t("ui.home.profileHint"))
