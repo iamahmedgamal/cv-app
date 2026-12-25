@@ -128,3 +128,14 @@ export function planSave(document, previouslySeen, now) {
   }
   return { writes, keep, dropped };
 }
+
+// A live CV-only change must be adopted even when both devices share the exact same profile stamp.
+export function hasNewRemoteChanges(local, remote) {
+  if (!remote) return false;
+  if ((remote.profileUpdatedAtMillis || 0) > (local.profileUpdatedAtMillis || 0)) return true;
+  const localById = new Map((local.cvs || []).map(cv => [cv.id, cv]));
+  return (remote.cvs || []).some(cv => {
+    const held = localById.get(cv.id);
+    return !held || (cv.updatedAtMillis || 0) > (held.updatedAtMillis || 0);
+  });
+}

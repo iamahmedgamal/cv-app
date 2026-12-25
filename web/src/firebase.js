@@ -69,7 +69,7 @@ export function signOutNow() {
 }
 
 // The mapping itself lives in shape.js, where it is tested without a network; this file only moves the bytes.
-let previouslySeen = new Set();
+const seenByAccount = new Map();
 
 export async function loadRemote(uid) {
   const profileSnap = await getDoc(profileRef(uid));
@@ -78,7 +78,7 @@ export async function loadRemote(uid) {
     profileSnap.exists() ? profileSnap.data() : null,
     docs.docs.map(d => [d.id, d.data() || {}]),
   );
-  previouslySeen = seen;
+  seenByAccount.set(uid, seen);
   // A half-finished deletion reads as {deleted:true}, not as an empty account: the caller resumes
   // the wipe instead of uploading the local document over the marker.
   if (deletedAtMillis != null) return { deleted: true, deletedAtMillis, cvs: [] };
@@ -93,27 +93,32 @@ export function watchRemote(uid, onChange) {
   let profileData = null;
   let cvs = new Map();
   let stopped = false;
+  let profileReady = false, cvsReady = false;
   let timer = 0;
   const emit = () => {
-    if (stopped) return;
+    if (stopped || !profileReady || !cvsReady) return;
     const { document, seen, deletedAtMillis } = readAccount(profileData, [...cvs]);
-    previouslySeen = seen;
+    seenByAccount.set(uid, seen);
     if (deletedAtMillis != null) { onChange({ deleted: true, deletedAtMillis, cvs: [] }); return; }
     onChange(document);
   };
   const schedule = () => { clearTimeout(timer); timer = setTimeout(emit, 120); };
-  const stopProfile = onSnapshot(profileRef(uid), snap => { profileData = snap.exists() ? snap.data() : null; schedule(); },
+  const stopProfile = onSnapshot(profileRef(uid), snap => { profileData = snap.exists() ? snap.data() : null; profileReady = true; schedule(); },
     () => {});
   const stopCvs = onSnapshot(cvsRef(uid), snap => {
     cvs = new Map(snap.docs.map(d => [d.id, d.data() || {}]));
+    cvsReady = true;
     schedule();
   }, () => {});
   return () => { stopped = true; clearTimeout(timer); stopProfile(); stopCvs(); };
 }
 
 export async function saveRemote(uid, document) {
-  const { writes, keep, dropped } = planSave(document, previouslySeen, Date.now());
+  if (auth.currentUser?.uid !== uid) throw new Error('account changed');
+  const prior = seenByAccount.get(uid) || new Map();
+  const { writes, keep, dropped } = planSave(document, prior, Date.now());
   for (const w of writes) {
+    if (auth.currentUser?.uid !== uid) throw new Error('account changed');
     if (w.kind === 'profile') await setDoc(profileRef(uid), w.fields);
     else await setDoc(cvRef(uid, w.id), w.fields);
   }
@@ -122,7 +127,10 @@ export async function saveRemote(uid, document) {
   if (dropped.length && Array.isArray(document.cvs)) {
     document.cvs = document.cvs.filter(cv => !dropped.includes(cv.id));
   }
-  previouslySeen = new Map([...keep].map(id => [id, null]));
+  const after = new Map(prior);
+  for (const w of writes) if (w.kind === 'cv') after.set(w.id, w.fields.deletedAtMillis ?? null);
+  for (const id of keep) after.set(id, null);
+  seenByAccount.set(uid, after);
   return { dropped };
 }
 

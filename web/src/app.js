@@ -7,8 +7,9 @@ import { SIX_TEMPLATES, templateMeta, atsCheck, keywordMatch, duplicateCv, langu
 import { resolve } from './resolve.generated.js';
 import { preview, pdf, warmUp } from './engine.js';
 import { watchAuth, signIn, signOutNow, loadRemote, saveRemote, watchRemote, finishRedirect, deleteAccountData } from './firebase.js';
-import { mergeOnSignIn, pdfFileName } from './shape.js';
+import { mergeOnSignIn, pdfFileName, hasNewRemoteChanges } from './shape.js';
 import { parseCv } from './import/parse.js';
+import { applyCvImport, SECTION_PATHS } from './import/apply.js';
 import { docxLines } from './import/docxtext.js';
 import { mountTracker } from './tracker.js';
 import { mountCover } from './coverview.js';
@@ -37,14 +38,23 @@ const word = (group, value) => ((WORDS[uiLang] || WORDS.en)[group] || {})[value]
 
 const doc = loadDoc();
 let cvId = doc.activeCvId || doc.cvs[0].id;
-let uiLang = (localStorage.getItem('cv-studio.ui') || (currentCv(doc, cvId).locale === 'ar' ? 'ar' : 'en'));
+const browserPreference = (() => { try { return localStorage.getItem('cv-studio.ui'); } catch { return null; } })();
+const requestedLang = new URLSearchParams(location.search).get('lang');
+const initialLang = requestedLang || browserPreference;
+let uiLang = ['ar', 'en'].includes(initialLang) ? initialLang : (currentCv(doc, cvId).locale === 'ar' ? 'ar' : 'en');
+function persistUiLang() { try { localStorage.setItem('cv-studio.ui', uiLang); } catch { /* private browsing can block storage */ } }
+if (requestedLang === 'ar' || requestedLang === 'en') persistUiLang();
 let lastPdf = null;
 let lastPdfText = null; // text extracted back out of the last exported PDF; null = not measured yet
 let lastPages = 0;
 let lastLevel = 0;
+let previewRevision = 0, renderedRevision = -1;
+let downloading = false;
 let user = null;
 let syncState = 'local';
 let remoteTimer = 0;
+let authEpoch = 0;
+let remoteSaveTail = Promise.resolve();
 let adopting = false;
 let view = 'editor';
 let localSave = { state: 'saved', at: 0 };
@@ -53,6 +63,9 @@ let syncConflict = null;
 // already holds a CV, the person chooses: upload it, or keep it on the device. 'pending' waits for that answer,
 // 'device' means the account is signed in but this CV stays here until they say otherwise.
 let uploadChoice = null;
+let pendingRemote = null;
+const linkedAccount = () => { try { return localStorage.getItem('cv-studio.linked-account'); } catch { return null; } };
+const rememberAccount = uid => { try { localStorage.setItem('cv-studio.linked-account', uid); } catch { /* local only */ } };
 let stopWatch = null;
 let jobPosting = '';
 const t = (k) => (UI[uiLang] && UI[uiLang][k]) || UI.en[k] || k;
@@ -105,15 +118,21 @@ function queueRemote() {
   const uid = user.uid;
   syncState = 'saving';
   paintSync();
-  remoteTimer = setTimeout(async () => {
-    try {
-      await saveRemote(uid, doc);
-      syncState = 'synced';
-    } catch (err) {
-      syncState = 'error';
-      console.warn('sync failed', err.message);
-    }
-    paintSync();
+  const epoch = authEpoch;
+  remoteTimer = setTimeout(() => {
+    // Preserve order for two writes that outlast the debounce, and never apply an earlier account's
+    // completion to a newly signed-in account.
+    remoteSaveTail = remoteSaveTail.catch(() => {}).then(async () => {
+      if (epoch !== authEpoch || user?.uid !== uid || uploadChoice !== 'uploaded') return;
+      try {
+        await saveRemote(uid, doc);
+        if (epoch === authEpoch && user?.uid === uid) syncState = 'synced';
+      } catch (err) {
+        if (epoch === authEpoch && user?.uid === uid) syncState = 'error';
+        console.warn('sync failed', err.message);
+      }
+      paintSync();
+    });
   }, 1200);
 }
 
@@ -149,20 +168,35 @@ function paintChoice() {
   const ar = uiLang === 'ar';
   const who = user && user.email ? user.email : '';
   const upload = h('button', { class: 'primary', type: 'button', onclick: async () => {
+    const uid = user?.uid;
+    const epoch = authEpoch;
+    if (!uid) return;
     uploadChoice = 'uploaded';
     syncState = 'saving'; paintSync(); paintChoice();
-    try { await saveRemote(user.uid, doc); syncState = 'synced'; startWatch(user.uid); }
+    try {
+      if (pendingRemote) {
+        const merged = mergeOnSignIn(doc, pendingRemote);
+        syncConflict = (merged.conflict || merged.cvConflicts?.length) ? { profile: merged.conflict || null, cvs: merged.cvConflicts || [] } : null;
+        adoptRemote(merged);
+        pendingRemote = null;
+      }
+      await saveRemote(uid, doc);
+      if (epoch !== authEpoch || user?.uid !== uid) return;
+      rememberAccount(uid);
+      syncState = 'synced'; startWatch(uid);
+    }
     catch (err) { syncState = 'error'; console.warn('upload failed', err.message); }
     paintSync(); paintChoice();
-  } }, ar ? 'ارفع سيرتي لحسابي' : 'Upload my CV to my account');
+  } }, pendingRemote ? (ar ? 'ادمج بياناتي مع الحساب' : 'Merge with my account') : (ar ? 'ارفع سيرتي لحسابي' : 'Upload my CV to my account'));
   const keep = h('button', { class: 'ghost', type: 'button', onclick: () => { uploadChoice = 'device'; paintSync(); paintChoice(); } },
     ar ? 'احتفظ بها على الجهاز' : 'Keep it on this device');
   if (uploadChoice === 'pending') {
     box.replaceChildren(
       h('strong', {}, ar ? 'دخلت بحسابك' : 'You are signed in'),
-      h('span', {}, ar
-        ? `الحساب (${who}) فارغ، والسيرة على هذا الجهاز تحمل عملًا مكتوبًا. لن أرفعها من تلقاء نفسي — اختر:`
-        : `The account (${who}) is empty and this device already holds a CV. Nothing is uploaded until you choose:`),
+      h('span', {}, pendingRemote
+        ? (ar ? 'هذا الجهاز يحتوي على سيرة موجودة مسبقًا، والحساب يحتوي على بيانات أخرى. اختر الدمج صراحة أو إبقاء السيرة على الجهاز؛ لن تُرفع تلقائيًا.' : 'This device already has a CV and the account contains another copy. Choose to merge deliberately or keep this CV on the device; it is not uploaded automatically.')
+        : (ar ? `الحساب (${who}) فارغ، والسيرة على هذا الجهاز تحمل عملًا مكتوبًا. لن أرفعها من تلقاء نفسي — اختر:`
+            : `The account (${who}) is empty and this device already holds a CV. Nothing is uploaded until you choose:`)),
       upload, keep);
   } else {
     box.replaceChildren(
@@ -177,11 +211,9 @@ function paintChoice() {
 function startWatch(uid) {
   if (stopWatch) { stopWatch(); stopWatch = null; }
   stopWatch = watchRemote(uid, (remote) => {
-    if (!user || adopting || !remote || remote.deleted) return;
-    // Our own write echoes back through the snapshot; only an account copy that is actually newer is adopted.
-    const remoteStamp = remote.profileUpdatedAtMillis || 0;
-    const localStamp = doc.profileUpdatedAtMillis || 0;
-    if (remoteStamp <= localStamp) return;
+    if (user?.uid !== uid || uploadChoice !== 'uploaded' || adopting || !remote || remote.deleted) return;
+    // CV-specific edits do not change the profile stamp. Compare both independently.
+    if (!hasNewRemoteChanges(doc, remote)) return;
     const merged = mergeOnSignIn(doc, remote);
     syncConflict = (merged.conflict || (merged.cvConflicts && merged.cvConflicts.length))
       ? { profile: merged.conflict || null, cvs: merged.cvConflicts || [] } : null;
@@ -254,6 +286,12 @@ function adoptRemote(remote) {
 
 async function initAuth() {
   watchAuth(async (u) => {
+    const epoch = ++authEpoch;
+    clearTimeout(remoteTimer);
+    if (stopWatch) { stopWatch(); stopWatch = null; }
+    uploadChoice = null;
+    pendingRemote = null;
+    remoteSaveTail = Promise.resolve();
     user = u;
     if (!u) {
       if (stopWatch) { stopWatch(); stopWatch = null; }
@@ -263,6 +301,7 @@ async function initAuth() {
     syncState = 'saving'; paintSync();
     try {
       const remote = await loadRemote(u.uid);
+      if (epoch !== authEpoch || user?.uid !== u.uid) return;
       if (remote && remote.deleted) {
         // A deletion that was cut short: resume the idempotent wipe and land signed out with nothing
         // left, instead of uploading this device's copy over the marker.
@@ -274,7 +313,12 @@ async function initAuth() {
         setStatus(uiLang === 'ar' ? 'اكتمل حذف الحساب والبيانات' : 'Account and data deletion completed', 'ok');
         paintSync(); return;
       }
-      if (remote && remote.cvs && remote.cvs.length) {
+      if (remote && (remote.profile || remote.cvs?.length) && !cvIsEmpty() && linkedAccount() !== u.uid) {
+        pendingRemote = remote;
+        uploadChoice = 'pending';
+        syncState = 'local'; paintSync(); return;
+      }
+      if (remote && (remote.profile || remote.cvs?.length)) {
         // Signing in merges rather than replaces: a CV written here while signed out must not vanish because the account
         // already held one, and an older copy on the account must not overwrite a newer edit made on this device.
         const merged = mergeOnSignIn(doc, remote);
@@ -283,7 +327,9 @@ async function initAuth() {
         adoptRemote(merged);
         uploadChoice = 'uploaded';
         await saveRemote(u.uid, doc);
+        if (epoch !== authEpoch || user?.uid !== u.uid) return;
         saveDoc(doc);
+        rememberAccount(u.uid);
         syncState = 'synced';
         startWatch(u.uid);
       } else if (!cvIsEmpty()) {
@@ -294,10 +340,13 @@ async function initAuth() {
       } else {
         uploadChoice = 'uploaded';
         await saveRemote(u.uid, doc);
+        if (epoch !== authEpoch || user?.uid !== u.uid) return;
+        rememberAccount(u.uid);
         syncState = 'synced';
         startWatch(u.uid);
       }
     } catch (err) {
+      if (epoch !== authEpoch) return;
       syncState = 'error';
       console.warn('load failed', err.message);
     }
@@ -342,9 +391,9 @@ function growField(tag, props) {
   return el;
 }
 
-function bindString(input, obj, key) {
+function bindString(input, obj, key, profileChanged = true) {
   input.value = obj[key] ?? '';
-  input.addEventListener('input', () => { obj[key] = input.value; autoGrow(input); touch(); });
+  input.addEventListener('input', () => { obj[key] = input.value; autoGrow(input); touch(profileChanged); });
   autoGrow(input);
   return input;
 }
@@ -555,11 +604,11 @@ async function deleteAccountClick() {
   }
 }
 
-function selectRow(label, obj, key, options, group) {
+function selectRow(label, obj, key, options, group, profileChanged = true) {
   const sel = h('select', { class: 'field-input' },
     options.map(o => h('option', { value: o.value, selected: (obj[key] ?? '') === o.value },
       group && o.value ? word(group, o.value) : o.label)));
-  sel.addEventListener('change', () => { obj[key] = sel.value; touch(); rerender(); });
+  sel.addEventListener('change', () => { obj[key] = sel.value; touch(profileChanged); rerender(); });
   return h('label', { class: 'field' }, h('span', { class: 'field-label' }, label), sel);
 }
 
@@ -697,16 +746,16 @@ function editor() {
       h('h2', {}, t('settings')),
       templatePicker(),
       h('label', { class: 'field' }, h('span', { class: 'field-label' }, t('cvName')),
-        bindString(h('input', { class: 'field-input', placeholder: t('cvName') }), c, 'name')),
-      selectRow(t('preset'), c, 'preset', PRESETS.map(p => ({ value: p, label: p })), 'preset'),
+        bindString(h('input', { class: 'field-input', placeholder: t('cvName') }), c, 'name', false)),
+      selectRow(t('preset'), c, 'preset', PRESETS.map(p => ({ value: p, label: p })), 'preset', false),
       selectRow(t('locale'), c, 'locale', [
         { value: 'ar', label: 'العربية' }, { value: 'en', label: 'English' }, { value: 'fr', label: 'Français' },
-        { value: 'de', label: 'Deutsch' }, { value: 'es', label: 'Español' }, { value: 'tr', label: 'Türkçe' }]),
+        { value: 'de', label: 'Deutsch' }, { value: 'es', label: 'Español' }, { value: 'tr', label: 'Türkçe' }], undefined, false),
       selectRow(t('digits'), c.style, 'digits', [
-        { value: 'latin', label: '0123456789' }, { value: 'arabic-indic', label: '٠١٢٣٤٥٦٧٨٩' }]),
+        { value: 'latin', label: '0123456789' }, { value: 'arabic-indic', label: '٠١٢٣٤٥٦٧٨٩' }], undefined, false),
       fitRow(uiLang === 'ar' ? 'تثبيت عدد الصفحات' : 'Fit to pages'),
       selectRow(t('dateFormat'), c.style, 'dateFormat', [
-        { value: 'MMM YYYY', label: 'Jan 2024' }, { value: 'MM/YYYY', label: '01/2024' }, { value: 'YYYY', label: '2024' }], 'dateFormat'),
+        { value: 'MMM YYYY', label: 'Jan 2024' }, { value: 'MM/YYYY', label: '01/2024' }, { value: 'YYYY', label: '2024' }], 'dateFormat', false),
       h('label', { class: 'field' }, h('span', { class: 'field-label' }, t('fontScale')),
         (() => {
           const r = h('input', { type: 'range', min: '0.85', max: '1.15', step: '0.05', value: String(c.style.fontSizeScale ?? 1) });
@@ -829,11 +878,14 @@ function paintLangHint(resolved, empty) {
     : `Your text is in the ${name(other)} fields, so the page comes out blank.`;
   const btn = box.querySelector('button');
   btn.textContent = uiLang === 'ar' ? `حوّل السيرة لـ${name(other)}` : `Switch this CV to ${name(other)}`;
-  btn.onclick = () => { cv().locale = other; saveDoc(doc); rerender(); schedulePreview(); };
+  btn.onclick = () => { cv().locale = other; touch(false); rerender(); };
 }
 
 function schedulePreview() {
   clearTimeout(previewTimer);
+  previewRevision++;
+  lastPdfText = null;
+  document.getElementById('download')?.setAttribute('disabled', '');
   setStatus(t('rendering'));
   previewTimer = setTimeout(doRender, 450);
 }
@@ -841,10 +893,14 @@ function schedulePreview() {
 async function doRender() {
   if (rendering) { pending = true; return; }
   rendering = true;
+  const revision = previewRevision;
   try {
-    const resolved = resolve(doc, cv().id);
+    const selected = cv();
+    const resolved = resolve(doc, selected.id);
     const host = document.getElementById('pages');
-    const { pages, level, reached, natural } = await preview(resolved, host, { target: cv().style.fitTarget || 1 });
+    const { pages, level, reached, natural } = await preview(resolved, host, { target: selected.style.fitTarget || 1 });
+    if (revision !== previewRevision) return;
+    renderedRevision = revision;
     lastPages = pages;
     lastLevel = level;
     // An empty CV has nothing to report: no page count to claim and no PDF worth downloading. The note under the status
@@ -855,10 +911,10 @@ async function doRender() {
     paintLangHint(resolved, empty);
     setStatus(empty ? '' : fitLabel({ pages, level, reached, natural }), empty ? '' : (reached ? 'ok' : 'warn'));
     const btn = document.getElementById('download');
-    if (btn) { if (empty) btn.setAttribute('disabled', ''); else btn.removeAttribute('disabled'); }
+    if (btn) { if (empty || downloading) btn.setAttribute('disabled', ''); else btn.removeAttribute('disabled'); }
     refreshRating();
   } catch (err) {
-    setStatus(String(err.message || err), 'error');
+    if (revision === previewRevision) setStatus(String(err.message || err), 'error');
   } finally {
     rendering = false;
     if (pending) { pending = false; schedulePreview(); }
@@ -866,11 +922,19 @@ async function doRender() {
 }
 
 async function download() {
+  if (downloading || renderedRevision !== previewRevision || cvIsEmpty()) return;
+  const revision = renderedRevision;
+  const selected = cv();
+  const filename = pdfFileName(selected.name);
+  const pageCount = lastPages;
+  const level = lastLevel;
+  const resolved = resolve(doc, selected.id);
+  downloading = true;
   const btn = document.getElementById('download');
   btn?.setAttribute('disabled', '');
   setStatus(t('rendering'));
   try {
-    lastPdf = await pdf(resolve(doc, cv().id), { level: lastLevel });
+    lastPdf = await pdf(resolved, { level });
     // Measure the export instead of asserting it: pull the text back out of the bytes just produced
     // so the ATS card reports what a screening system would actually extract.
     try {
@@ -878,19 +942,20 @@ async function download() {
       pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
       const { pdfLines } = await import('./import/pdftext.js');
       const lines = await pdfLines(pdfjs, new Uint8Array(lastPdf));
-      lastPdfText = lines.map(l => l.text).join('\n');
-    } catch { lastPdfText = null; }
-    refreshRating();
-    const name = pdfFileName(cv().name);
+      if (revision === previewRevision) lastPdfText = lines.map(l => l.text).join('\n');
+    } catch { if (revision === previewRevision) lastPdfText = null; }
+    if (revision === previewRevision) refreshRating();
+    const name = filename;
     const url = URL.createObjectURL(new Blob([lastPdf], { type: 'application/pdf' }));
     const a = h('a', { href: url, download: `${name}.pdf` });
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 8000);
-    setStatus(`${pagesLabel(lastPages)} · ${Math.round(lastPdf.length / 1024)} KB`, 'ok');
+    if (revision === previewRevision) setStatus(`${pagesLabel(pageCount)} · ${Math.round(lastPdf.length / 1024)} KB`, 'ok');
   } catch (err) {
     setStatus(String(err.message || err), 'error');
   } finally {
-    btn?.removeAttribute('disabled');
+    downloading = false;
+    if (renderedRevision === previewRevision && !cvIsEmpty()) btn?.removeAttribute('disabled');
   }
 }
 
@@ -912,6 +977,9 @@ function openBackup() {
     if (!file) return;
     try {
       const restored = normalizeDoc(parseBackup(await file.text()));
+      if (!cvIsEmpty() && !confirm(uiLang === 'ar'
+        ? 'ستحل النسخة الاحتياطية محل ملفك الحالي وكل نسخه، وقد تُزامن التغييرات مع حسابك. هل تريد المتابعة؟'
+        : 'Restoring replaces your current profile and versions and may sync those changes to your account. Continue?')) return;
       for (const k of Object.keys(doc)) delete doc[k];
       Object.assign(doc, restored);
       cvId = doc.activeCvId || doc.cvs[0].id;
@@ -926,7 +994,6 @@ function openBackup() {
 // An import is a suggestion, not a decision. Every value the parser found is shown with the line it came from, and
 // nothing reaches the document until the person presses the button, because a CV that quietly arrives half wrong costs
 // more time than typing it.
-const SECTION_PATHS = ['experience', 'education', 'skills', 'languages', 'courses'];
 
 function importLabel(f) {
   const section = { experience: 'experience', education: 'education', skills: 'skills', languages: 'languages', courses: 'courses' }[f.path];
@@ -966,6 +1033,11 @@ async function readFileLines(file) {
 function openImport() {
   const chosen = new Set();
   let parsed = null;
+  const hasExisting = !cvIsEmpty();
+  const mode = h('select', { class: 'field-input', id: 'import-mode' },
+    h('option', { value: 'merge' }, uiLang === 'ar' ? 'دمج الحقول المختارة مع ملفي الشخصي' : 'Merge selected fields into my shared profile'),
+    h('option', { value: 'replace' }, uiLang === 'ar' ? 'استبدال الملف الشخصي وكل نسخه' : 'Replace my shared profile and all versions'));
+  mode.value = hasExisting ? 'merge' : 'replace';
   const input = h('input', { type: 'file', accept: '.pdf,.docx,.txt,application/pdf', class: 'file-input', id: 'import-file', dir: 'ltr' });
   const review = h('div', { class: 'review', id: 'import-review' });
   const hint = h('p', { class: 'import-hint' }, t('importHint') + ' ' + (uiLang === 'ar'
@@ -987,6 +1059,8 @@ function openImport() {
     hint,
     linkedInBox,
     input,
+    h('label', { class: 'field' }, h('span', { class: 'field-label' }, uiLang === 'ar' ? 'طريقة الاستيراد' : 'Import method'), mode),
+    hasExisting ? h('button', { class: 'ghost', type: 'button', onclick: downloadJson }, uiLang === 'ar' ? 'تنزيل نسخة احتياطية من بياناتي الحالية' : 'Download a backup of my current data') : null,
     review,
     h('div', { class: 'sheet-actions' },
       h('button', { class: 'ghost', onclick: () => modal.remove() }, t('importCancel')),
@@ -1011,8 +1085,11 @@ function openImport() {
         const loc = parsed.locale;
         const has = (v) => Boolean(String(v == null ? '' : v).trim());
         if (f.path === 'summary') return has(doc.profile.summary && doc.profile.summary[loc]);
-        if (f.path === 'personal.fullName') {
-          return has(doc.profile.personal && doc.profile.personal.fullName && doc.profile.personal.fullName[loc]);
+        if (f.path.startsWith('personal.')) {
+          const key = f.path.slice('personal.'.length);
+          const existing = doc.profile.personal?.[key];
+          if (key === 'link') return Boolean(doc.profile.personal?.links?.some(link => has(link.url)));
+          return has(typeof existing === 'object' && existing !== null ? existing[loc] : existing);
         }
         return false;
       };
@@ -1067,54 +1144,15 @@ function openImport() {
 
   applyBtn.addEventListener('click', () => {
     if (!parsed || !chosen.size) return;
-    const added = applyImport(parsed, [...chosen]);
+    const replace = mode.value === 'replace';
+    if (replace && hasExisting && !confirm(uiLang === 'ar'
+      ? 'سيستبدل هذا ملفك الشخصي وكل نسخ سيرتك السابقة. إذا كانت المزامنة مفعلة فسينعكس ذلك على أجهزتك الأخرى. نزّل نسخة احتياطية أولًا. هل تريد المتابعة؟'
+      : 'This replaces your shared profile and all existing CV versions. If sync is enabled, other devices will receive these changes. Download a backup first. Continue?')) return;
+    const added = applyCvImport(doc, cvId, parsed, [...chosen], { replace });
+    touch(); rerender();
     modal.remove();
     setStatus(`${added} ${t('importDone')}`, 'ok');
   });
-}
-
-// An import produces a CV; it does not edit the one that happens to be open. A field the file does not carry has to stay
-// empty, or the new CV inherits a stranger's summary and jobs: a real PDF imported into an open CV came out carrying the
-// previous CV's employer and link, and a DOCX imported after it carried the previous CV's name. The CV that was open is
-// kept in the document as a second CV rather than thrown away.
-function applyImport(parsed, chosen) {
-  const loc = parsed.locale;
-  const previous = cvIsEmpty() ? null : { ...cv(), id: uid('v') };
-  const fresh = blankDoc();
-  const nextCv = fresh.cvs[0];
-  nextCv.id = cvId;
-  nextCv.locale = loc;
-  doc.profile = fresh.profile;
-  doc.cvs = previous ? [nextCv, previous] : [nextCv];
-  const P = doc.profile;
-  let n = 0;
-  for (const f of chosen) {
-    const p = f.path;
-    if (p === 'personal.link') {
-      P.personal.links = [{ id: (P.personal.links && P.personal.links[0] && P.personal.links[0].id) || 'li', url: f.value }];
-      n++;
-    } else if (p.startsWith('personal.')) {
-      const k = p.slice('personal.'.length);
-      if (P.personal[k] && typeof P.personal[k] === 'object') P.personal[k] = { ...P.personal[k], [loc]: f.value };
-      else P.personal[k] = f.value;
-      n++;
-    } else if (p === 'summary') {
-      P.summary = { ...P.summary, [loc]: f.value };
-      n++;
-    } else if (SECTION_PATHS.includes(p)) {
-      const imported = arrangeImportedSection(p, parsed.profile[p] || []);
-      P[p] = mergeImportedSection(p, P[p] || [], imported).map((item, i) => ({
-        ...item,
-        id: item.id || `${p[0]}${Date.now().toString(36)}${i}`,
-        ...(item.bullets ? { bullets: item.bullets.map((b, bi) => ({ ...b, id: b.id || `b${Date.now().toString(36)}${bi}` })) } : {}),
-      }));
-      n++;
-    }
-  }
-  touch();
-  rerender();
-  schedulePreview();
-  return n;
 }
 
 // "Start over" while signed in would sync the blank document over the cloud copy on every device.

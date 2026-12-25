@@ -59,6 +59,15 @@ const KEY = 'cv-studio.document.v1';
 // A stored document can predate a field, or come from somewhere that never had one (a corpus case, an import). Every
 // CV gets the objects the editor and the resolver read, so a missing style block is a default, not a crash.
 export function normalizeDoc(doc) {
+  if (!doc || !Array.isArray(doc.cvs) || !doc.cvs.length || !doc.profile || typeof doc.profile !== 'object' || Array.isArray(doc.profile)) throw new Error('invalid CV document');
+  const profile = doc.profile;
+  if (!profile.personal || typeof profile.personal !== 'object' || Array.isArray(profile.personal)) profile.personal = {};
+  if (!Array.isArray(profile.personal.links) || !profile.personal.links.length) profile.personal.links = [{ id: uid('l'), url: '' }];
+  if (!profile.summary || typeof profile.summary !== 'object') profile.summary = {};
+  for (const kind of ['experience', 'education', 'skills', 'languages', 'courses', 'certifications', 'projects', 'awards', 'references']) {
+    if (!Array.isArray(profile[kind])) profile[kind] = [];
+  }
+  for (const experience of profile.experience) if (!Array.isArray(experience.bullets)) experience.bullets = [];
   if (!Array.isArray(doc.applications)) doc.applications = [];
   for (const cv of doc.cvs) {
     cv.style = cv.style || {};
@@ -99,23 +108,40 @@ export function loadDoc() {
 // Saving reports back instead of swallowing failure: the header shows "saved HH:MM" only when the write really
 // landed, and a full/blocked store says so while there is still time to export a JSON backup.
 let saveTimer = 0;
+let pendingDoc = null;
 let onSaveState = null;
 export function watchSaveState(cb) { onSaveState = cb; }
+// Flush the latest pending document synchronously at pagehide/visibilitychange. localStorage is
+// synchronous, so the last keystroke survives navigation before the debounce expires.
+export function flushPendingDoc() {
+  clearTimeout(saveTimer);
+  if (pendingDoc === null) return true;
+  try {
+    localStorage.setItem(KEY, JSON.stringify(pendingDoc));
+    pendingDoc = null;
+    if (onSaveState) onSaveState({ state: 'saved', at: Date.now() });
+    return true;
+  } catch (err) {
+    if (onSaveState) onSaveState({ state: 'error', message: String(err && err.message || err) });
+    return false;
+  }
+}
 export function saveDoc(doc) {
   clearTimeout(saveTimer);
+  pendingDoc = doc;
   if (onSaveState) onSaveState({ state: 'saving' });
-  saveTimer = setTimeout(() => {
-    try {
-      localStorage.setItem(KEY, JSON.stringify(doc));
-      if (onSaveState) onSaveState({ state: 'saved', at: Date.now() });
-    } catch (err) {
-      if (onSaveState) onSaveState({ state: 'error', message: String(err && err.message || err) });
-    }
-  }, 250);
+  saveTimer = setTimeout(flushPendingDoc, 250);
 }
 export function clearLocalDoc() {
   clearTimeout(saveTimer);
+  pendingDoc = null;
   try { localStorage.removeItem(KEY); } catch { /* nothing to clear */ }
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', flushPendingDoc);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushPendingDoc();
+  });
 }
 
 export function currentCv(doc, cvId) {

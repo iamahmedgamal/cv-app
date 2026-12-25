@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node scripts/studio-check.mjs",
+    "test": "node scripts/studio-check.mjs && node scripts/reliability-check.mjs",
     "build": "node vendor/pdfjs/apply.mjs --check && node scripts/prepare-wasm.mjs && vite build",
     "check:text": "node vendor/pdfjs/apply.mjs --check && node scripts/text-recovery-check.mjs"
   },
@@ -22,5 +22,6 @@
     "@myriaddreamin/typst.ts": "^0.7.0",
     "firebase": "^13.4.0",
     "pdfjs-dist": "^4.10.38"
-  }
+  },
+  "type": "module"
 }

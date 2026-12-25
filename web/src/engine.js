@@ -4,6 +4,7 @@
 // Two outputs, one source of truth. The preview is the vector artifact drawn into canvases, so it renders on a phone
 // where an embedded PDF would just offer a download. The file the user downloads is compiled from the same resolved
 // document and the same template, so the page breaks they saw are the page breaks they get.
+import { serialQueue } from './serial.js';
 import { createTypstCompiler } from '@myriaddreamin/typst.ts/compiler';
 import { createTypstRenderer, loadFonts } from '@myriaddreamin/typst.ts';
 import rendererWasmUrl from '@myriaddreamin/typst-ts-renderer/pkg/typst_ts_renderer_bg.wasm?url';
@@ -128,7 +129,11 @@ async function layout(compiler, renderer, resolved, level) {
 
 // The fit rule is the app's (engine.mjs chooseFit / Kotlin FitParityTest): the natural layout wins when it already
 // fits, otherwise the first tighter level that fits, and when none fits, the tightest level that helped at all.
-export async function preview(resolved, container, { target = 1 } = {}) {
+const exclusive = serialQueue();
+export function preview(resolved, container, options = {}) {
+  return exclusive(() => previewExclusive(resolved, container, options));
+}
+async function previewExclusive(resolved, container, { target = 1 } = {}) {
   const { compiler, renderer } = await warmUp();
   const data = JSON.stringify(resolved);
   const photo = photoBytes(resolved);
@@ -137,7 +142,9 @@ export async function preview(resolved, container, { target = 1 } = {}) {
     probe.style.cssText = 'position:absolute;left:-9999px;top:0;width:600px;visibility:hidden';
     document.body.append(probe);
     try {
-      return await draw(renderer, probe, await compile(compiler, data, level, 0, FORMAT_VECTOR, p));
+      let count = await draw(renderer, probe, await compile(compiler, data, level, 0, FORMAT_VECTOR, p));
+      if (count > 1) count = await draw(renderer, probe, await compile(compiler, data, level, 1, FORMAT_VECTOR, p));
+      return count;
     } finally {
       probe.remove();
     }
@@ -164,22 +171,29 @@ export async function preview(resolved, container, { target = 1 } = {}) {
   }
   let pages = await draw(renderer, container, await compile(compiler, data, pick.level, 0, FORMAT_VECTOR, chosen));
   if (pages > 1) pages = await draw(renderer, container, await compile(compiler, data, pick.level, 1, FORMAT_VECTOR, chosen));
-  return { pages, level: pick.level, reached: pick.reached, natural, target, photoSizeMm: chosen ? chosen.sizeMm : null };
+  return { pages, level: pick.level, reached: pages <= target, natural, target, photoSizeMm: chosen ? chosen.sizeMm : null };
 }
 
-export async function pdf(resolved, { level = 0 } = {}) {
+export function pdf(resolved, options = {}) {
+  return exclusive(() => pdfExclusive(resolved, options));
+}
+async function pdfExclusive(resolved, { level = 0 } = {}) {
   const { compiler } = await warmUp();
   const data = JSON.stringify(resolved);
   const photo = photoBytes(resolved);
   const pageCount = (b) => (new TextDecoder('latin1').decode(b).match(/\/Type\s*\/Page[^s]/g) || []).length;
-  let bytes = await compile(compiler, data, level, 0, FORMAT_PDF, null);
+  const withFooter = async (photoCandidate) => {
+    const first = await compile(compiler, data, level, 0, FORMAT_PDF, photoCandidate);
+    return pageCount(first) > 1
+      ? compile(compiler, data, level, 1, FORMAT_PDF, photoCandidate)
+      : first;
+  };
+  let bytes = await withFooter(null);
   const bare = pageCount(bytes);
-  let chosen = null;
   for (const p of photoSizes(resolved, photo)) {
-    const candidate = await compile(compiler, data, level, 0, FORMAT_PDF, p);
-    if (pageCount(candidate) <= bare) { chosen = p; bytes = candidate; break; }
+    const candidate = await withFooter(p);
+    // Count the final footer-aware output, not the provisional pass.
+    if (pageCount(candidate) <= bare) { bytes = candidate; break; }
   }
-  const pages = pageCount(bytes);
-  if (pages > 1) bytes = await compile(compiler, data, level, 1, FORMAT_PDF, chosen);
   return bytes;
 }
