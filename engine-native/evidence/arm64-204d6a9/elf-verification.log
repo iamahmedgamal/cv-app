@@ -1,0 +1,32 @@
+Android arm64 static verification (candidate only)
+Build source parent host a708635e0a71e5e0b9b1ad37356252da7e4df157; evidence checkpoint tree e011e2810330ca5c510906fa303a041e66245a64
+libcvtypst.so: ELF 64-bit LSB shared object, ARM aarch64, version 1 (SYSV), dynamically linked, for Android 24, built by NDK r28c (13676358), not stripped
+47054848 bytes
+147841882fd1071503c1886f641a9bdfa820c130e1bc02bcbd7f92de2ff3a555  libcvtypst.so
+  Class:                             ELF64
+  Data:                              2's complement, little endian
+  Type:                              DYN (Shared object file)
+  Machine:                           AArch64
+  LOAD           0x000000 0x0000000000000000 0x0000000000000000 0xd42c54 0xd42c54 R   0x4000
+  LOAD           0xd42c54 0x0000000000d46c54 0x0000000000d46c54 0x10c6cec 0x10c6cec R E 0x4000
+  LOAD           0x1e09940 0x0000000001e11940 0x0000000001e11940 0x178a50 0x17a6c0 RW  0x4000
+  LOAD           0x1f82390 0x0000000001f8e390 0x0000000001f8e390 0x018580 0x01ecd8 RW  0x4000
+Displaying notes found in: .note.android.ident
+  Owner                Data size 	Description
+  Android              0x00000084	NT_ANDROID_TYPE_IDENT
+   description data: 18 00 00 00 72 32 38 63 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 31 33 36 37 36 33 35 38 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+-- ELF dependencies --
+  0x0000000000000001 (NEEDED)       Shared library: [libdl.so]
+  0x0000000000000001 (NEEDED)       Shared library: [libm.so]
+  0x0000000000000001 (NEEDED)       Shared library: [libc.so]
+-- JNI exports --
+0000000000d5b0e8 T Java_com_cvapp_pdf_TypstNative_renderLevel
+0000000000d5b118 T Java_com_cvapp_pdf_TypstNative_renderLevelFoot
+No GLIBC symbol versions
+PT_LOAD 1: align=0x4000, file modulo=0, virtual modulo=0
+PT_LOAD 2: align=0x4000, file modulo=11348, virtual modulo=11348
+PT_LOAD 3: align=0x4000, file modulo=6464, virtual modulo=6464
+PT_LOAD 4: align=0x4000, file modulo=9104, virtual modulo=9104
+PASS arm64-v8a: 4 PT_LOAD segments; ELF is 16KiB compatible (not device/ZIP proof)
+Original incumbent library SHA256 unchanged:
+121defaeae4f1eaf40fda8a985172b9155b30a6a3b1e1515c3cbc7c1a774982e  android/app/src/main/jniLibs/arm64-v8a/libcvtypst.so
