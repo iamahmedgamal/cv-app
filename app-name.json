@@ -1,6 +1,7 @@
 {
-  "name": "Rafeeq CV",
-  "name_ar": "رفيق سي في",
-  "name_latin": "Rafeeq CV",
-  "note": "Single place the app name lives for anything published before Ahmed picks the final name. `name_ar` is what the Arabic artwork and the Arabic listing print; `name_latin` is the Latin spelling that goes on the English artwork, so a fully Arabic name is never mixed into an English line. The privacy page and the store artwork are both generated from this file."
+  "name": "CVLineo",
+  "name_ar": "سي في لينيو",
+  "name_latin": "CVLineo",
+  "subtitle": "Resume Builder",
+  "note": "Temporary product name approved by the owner. Public branding only; application ID, account configuration, domain, Git repository slug and storage keys remain unchanged."
 }

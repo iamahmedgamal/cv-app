@@ -1,7 +1,7 @@
-# Putting the web app on a link
+# CVLineo — website deployment
 
 The app is live at **https://cv-studio-0i4.pages.dev/** (landing) and **/app** (the editor), on Cloudflare Pages, free
-plan, no custom domain and nothing paid.
+plan, no custom domain and nothing paid. The existing hostname and Cloudflare project remain unchanged; the new CVLineo branding is source-only until the owner deploys the build.
 
 ## Deploy
 

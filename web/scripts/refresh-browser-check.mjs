@@ -24,7 +24,7 @@ const base='http://127.0.0.1:'+server.address().port;
 const browser=await puppeteer.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
 const errors=[];
 async function page(width,height,lang){
- const context=await browser.createBrowserContext(); const p=await context.newPage();await p.setViewport({width,height,deviceScaleFactor:1,isMobile:width<500,hasTouch:width<500});
+ const context=await browser.createBrowserContext(); const p=await context.newPage();p.setDefaultNavigationTimeout(120000);p.setDefaultTimeout(120000);await p.setViewport({width,height,deviceScaleFactor:1,isMobile:width<500,hasTouch:width<500});
  p.on('pageerror',e=>errors.push(e.message));await p.setRequestInterception(true);p.on('request',r=>r.url().startsWith(base)||r.url().startsWith('blob:')||r.url().startsWith('data:')?r.continue():r.abort());
  await p.evaluateOnNewDocument(l=>{try{localStorage.setItem('cv-studio.landing',l);localStorage.setItem('cv-studio.ui',l)}catch{}},lang);
  return p;
@@ -68,16 +68,16 @@ try{
   for(const width of [320,1280]){
    const p=await page(width,width===320?740:900,lang);
    await p.goto(base+'/index.html',{waitUntil:'networkidle0'}); await p.evaluate(()=>document.fonts.ready);
-   assert.equal(await p.$eval('html',el=>el.dir),lang==='ar'?'rtl':'ltr'); await noOverflow(p,'landing '+lang+' '+width);
+   assert.equal(await p.$eval('html',el=>el.dir),lang==='ar'?'rtl':'ltr');assert.equal(await p.$eval('#brand-name',el=>el.textContent),lang==='ar'?'سي في لينيو':'CVLineo');assert.match(await p.title(),/CVLineo/); await noOverflow(p,'landing '+lang+' '+width);
    assert.equal(await p.$eval('#open-hero',el=>new URL(el.href).searchParams.get('lang')),lang);
    assert.ok((await p.$eval('.sample-sheet',el=>el.getBoundingClientRect().width))>180);
    await shot(p,'landing-'+lang+'-'+width);n++;console.log('ok',n,'landing',lang,width);
-   await p.close();
+   await p.browserContext().close();
   }
  }
  const desktop=await page(1280,900,'en'); await seed(desktop,'en');
  await desktop.goto(base+'/app.html?lang=en',{waitUntil:'domcontentloaded'});
- await desktop.waitForSelector('#section-personal');
+ await desktop.waitForSelector('#section-personal');assert.equal(await desktop.$eval('#workspace-brand',el=>el.textContent),'CVLineo');assert.match(await desktop.title(),/CVLineo/);
  await desktop.waitForFunction(()=>!document.querySelector('#status').textContent.includes('Rendering'),{timeout:120000});
  await desktop.evaluate(()=>document.fonts.ready);
  await noOverflow(desktop,'desktop editor');
@@ -93,12 +93,12 @@ try{
  n++;console.log('ok',n,'real Typst PDF, extracted name/headline and matching',pages,'page(s)');
  // Desktop chrome labels must change too, not only form labels.
  await desktop.click('#lang-toggle');
- assert.equal(await desktop.$eval('html',el=>el.dir),'rtl');assert.match(await desktop.$eval('#download',el=>el.textContent),/[\u0600-\u06ff]/);
+ assert.equal(await desktop.$eval('html',el=>el.dir),'rtl');assert.equal(await desktop.$eval('#workspace-brand',el=>el.textContent),'سي في لينيو');assert.match(await desktop.$eval('#download',el=>el.textContent),/[\u0600-\u06ff]/);
  n++;console.log('ok',n,'language switches whole workspace chrome');
- await desktop.close();
+ await desktop.browserContext().close();
  const mobile=await page(320,740,'ar'); await seed(mobile,'ar');
  await mobile.goto(base+'/app.html?lang=ar',{waitUntil:'domcontentloaded'});
- await mobile.waitForSelector('#section-personal');await mobile.evaluate(()=>document.fonts.ready);await noOverflow(mobile,'mobile RTL workspace');
+ await mobile.waitForSelector('#section-personal');assert.equal(await mobile.$eval('#workspace-brand',el=>el.textContent),'سي في لينيو');await mobile.evaluate(()=>document.fonts.ready);await noOverflow(mobile,'mobile RTL workspace');
  await shot(mobile,'editor-ar-320');
  assert.equal(await mobile.$eval('.workspace-intro h1, .work-kicker + h1',el=>el.textContent),'سيرتي');
  await mobile.click('#preview-tab');
@@ -115,6 +115,6 @@ try{
  await mobile.click('#lang-toggle');await noOverflow(mobile,'mobile EN preview');assert.equal(await mobile.$eval('html',el=>el.dir),'ltr');
  await mobile.click('#edit-tab');await noOverflow(mobile,'mobile EN editor'); await shot(mobile,'editor-en-320');
  n++;console.log('ok',n,'320px LTR editor');
- await mobile.close();
+ await mobile.browserContext().close();
  assert.deepEqual(errors,[]);console.log('BROWSER CHECK OK:',n,'cases, no uncaught page errors');
 }finally{await browser.close();await new Promise(r=>server.close(r));}

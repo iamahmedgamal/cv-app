@@ -1,12 +1,12 @@
-# Rafeeq CV: shared contracts and PDF engine
+# CVLineo — Resume Builder
 
-This is the shared part of the CV builder: the frozen contracts, the PDF engine (a Typst template plus its
-gates), and the design docs the looks come from. The Android app and the website are separate trees and are
-not in this repo.
+CVLineo (سي في لينيو) is the bilingual resume builder. This product repository contains the native Android app, browser editor and landing page, shared contracts, and PDF engine. The user-facing name changes independently of the existing technical package, repository, storage and domain identifiers.
 
 ## Layout
 
 ```
+android/            Native Kotlin + Jetpack Compose app
+web/                Browser editor, landing page and static assets
 contracts/          frozen contracts: schemas, tokens, locales, corpus, parity cases, goldens, spec
 engine-pdf/web/     the PDF engine: template.typ, engine.mjs, package.json, and every gate
 docs/               the template specs and critique the looks were designed from, plus current status

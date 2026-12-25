@@ -273,7 +273,7 @@ export function parseBackup(text) {
   if (!doc || doc.schemaVersion !== 1 || !doc.profile || typeof doc.profile !== 'object' || Array.isArray(doc.profile)
     || !Array.isArray(doc.cvs) || !doc.cvs.length
     || doc.cvs.some(c => !c || typeof c !== 'object' || typeof c.id !== 'string' || !c.id)) {
-    throw new Error('not a CV Studio backup');
+    throw new Error('not a CVLineo-compatible backup');
   }
   return doc;
 }

@@ -281,7 +281,7 @@ fun BackupScreen(vm: AppViewModel, back: () -> Unit) {
             item { SectionCard {
                 Muted(env.t("ui.backup.hint"))
                 Muted(env.t("ui.studio.backupPrivacy"))
-                PrimaryButton(env.t("ui.backup.export"), { export.launch("cv-backup.json") }, Modifier.fillMaxWidth())
+                PrimaryButton(env.t("ui.backup.export"), { export.launch("CVLineo-backup.json") }, Modifier.fillMaxWidth())
                 SecondaryButton(env.t("ui.backup.restore"), { import.launch(arrayOf("application/json", "text/plain", "*/*")) }, Modifier.fillMaxWidth())
                 Muted(env.t("ui.backup.restoreWarning"))
                 msg?.let { StatusText(it) }

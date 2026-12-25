@@ -1,4 +1,4 @@
-# android/ — the native CV app (lane B)
+# CVLineo — native Android app (lane B)
 
 Kotlin core resolver + Compose app, one ABI (arm64-v8a), native Typst engine over JNI.
 

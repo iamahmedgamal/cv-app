@@ -1,7 +1,7 @@
 // The web editor. One document, one resolver, one engine: the editor writes the same document the Android app holds,
 // resolve.generated.js turns it into the resolved document the template prints, and engine.js compiles that to the
 // PDF shown in the preview and handed to the user on download.
-import { APP_NAME, APP_VERSION } from './brand.js';
+import { APP_NAME, APP_VERSION, displayBrand } from './brand.js';
 import { loadDoc, saveDoc, blankDoc, currentCv, SECTION_KINDS, uid, watchSaveState, clearLocalDoc, normalizeDoc } from './doc.js';
 import { SIX_TEMPLATES, templateMeta, atsCheck, keywordMatch, duplicateCv, languageTwin, deleteCv, importStartsTicked, arrangeImportedSection, mergeImportedSection, jsonBackup, parseBackup, docxBytes } from './studio.js';
 import { resolve, PRESETS as PRESET_DEFAULTS } from './resolve.generated.js';
@@ -1005,9 +1005,9 @@ async function download() {
   }
 }
 
-function saveBlob(bytes, type, ext) {
+function saveBlob(bytes, type, ext, baseName = pdfFileName(cv().name)) {
   const url = URL.createObjectURL(new Blob([bytes], { type }));
-  const a = h('a', { href: url, download: `${pdfFileName(cv().name)}.${ext}` });
+  const a = h('a', { href: url, download: `${baseName}.${ext}` });
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 8000);
 }
@@ -1015,7 +1015,7 @@ function downloadDocx() {
   try { saveBlob(docxBytes(resolve(doc, cvId)), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'docx'); }
   catch (err) { setStatus(String(err.message || err), 'error'); }
 }
-function downloadJson() { if (!confirm(uiLang === 'ar' ? 'النسخة الاحتياطية تشمل كل بياناتك، حتى البيانات المخفية. احتفظ بها لنفسك ولا ترسلها لجهة التوظيف.' : 'This personal backup includes all profile data, even hidden fields. Keep it private; do not send it to employers.')) return; saveBlob(jsonBackup(doc), 'application/json', 'json'); }
+function downloadJson() { if (!confirm(uiLang === 'ar' ? 'النسخة الاحتياطية تشمل كل بياناتك، حتى البيانات المخفية. احتفظ بها لنفسك ولا ترسلها لجهة التوظيف.' : 'This personal backup includes all profile data, even hidden fields. Keep it private; do not send it to employers.')) return; saveBlob(jsonBackup(doc), 'application/json', 'json','CVLineo-backup'); }
 function openBackup() {
   const input = h('input', { type: 'file', accept: '.json,application/json', class: 'file-input' });
   input.addEventListener('change', async () => {
@@ -1226,6 +1226,8 @@ function rerender() {
 
 function paintChrome() {
   const ar = uiLang === 'ar';
+  const mark=document.getElementById('workspace-brand');if(mark)mark.textContent=displayBrand(uiLang);
+  document.title=displayBrand(uiLang)+' — '+(ar?'محرر السيرة الذاتية':'Resume Builder');
   const labels = { 'nav-editor': ar ? 'السيرة الذاتية' : 'CV editor', 'nav-apps':t('navApps'), 'nav-cover':t('navCover'),
     import:t('importCv'), download:t('download'), 'download-docx':'Word', 'download-json':ar?'نسخة احتياطية JSON':'JSON backup',
     'restore-json':ar?'استعادة نسخة':'Restore backup', 'reset':t('reset'), 'lang-toggle':ar?'English':'العربية',
@@ -1241,7 +1243,7 @@ function shell() {
   app.replaceChildren(
     h('header',{class:'topbar'},
       h('div',{class:'brand-line'},
-        h('a',{class:'brand',href:'./index.html'},h('span',{class:'cv-mark mini-mark','aria-hidden':'true'},h('span',{class:'mini-mark-paper'})),h('span',{class:'mark'},APP_NAME),h('span',{class:'tag'},'v'+APP_VERSION)),
+        h('a',{class:'brand',href:'./index.html'},h('span',{class:'cv-mark mini-mark','aria-hidden':'true'},h('span',{class:'mini-mark-paper'})),h('span',{id:'workspace-brand',class:'mark'},displayBrand(uiLang)),h('span',{class:'tag'},'v'+APP_VERSION)),
         h('div',{class:'account-tools'},h('button',{id:'lang-toggle',class:'ghost',type:'button',onclick:()=>{uiLang=uiLang==='ar'?'en':'ar';persistUiLang();paintChrome();rerender();showView(view);paintSync();schedulePreview();}}),
           h('button',{id:'account',class:'ghost',type:'button',onclick:accountClick}))),
       h('div',{class:'workspace-bar'},

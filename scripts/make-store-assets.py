@@ -19,7 +19,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "store")
-BRAND = (0x17, 0x47, 0x4D)
+BRAND = (0x17, 0x48, 0x3E)
 WHITE = (255, 255, 255)
 MUTED = (0xCF, 0xE6, 0xE2)
 FONTS = os.path.join(ROOT, "android", "app", "src", "main", "assets", "pdf")

@@ -1,7 +1,7 @@
-import { APP_NAME, APP_VERSION } from './brand.js';
+import { APP_NAME, APP_NAME_AR, APP_VERSION, displayBrand } from './brand.js';
 const TEXT = {
   ar:{
-    title:APP_NAME+' — سيرة ذاتية بالعربية والإنجليزية', eyebrow:'سيرة مهنية · بالعربية والإنجليزية',
+    title:APP_NAME_AR+' — CVLineo | سيرة ذاتية بالعربية والإنجليزية', eyebrow:'سيرة مهنية · بالعربية والإنجليزية',
     h1:'قدّم خبرتك في سيرة ذاتية تستحق القراءة.', lede:'أنشئ سيرتك الذاتية من الصفر أو استورد ملفك السابق. تحكّم في الحقول والقالب واللغة، وعاين الملف قبل تنزيله.',
     open:'افتح المحرر',hero:'ابدأ دون حساب',quiet:'مجاني · لا حساب إلزامي · الاستيراد على جهازك',lang:'English',navHow:'كيف يعمل؟',seeHow:'تعرّف على الخطوات',
     stageTitle:'معاينة توضيحية',stageFormat:'A4 · PDF',stageWidget:'قالب بعمود واحد',stageReady:'نص قابل للقراءة',
@@ -41,7 +41,7 @@ function renderList(id, items, numbered){
 function paint(){
   const x=TEXT[lang];
   document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';document.title=x.title;
-  byId('brand-name').textContent=APP_NAME;byId('foot-brand').textContent=APP_NAME;
+  byId('brand-name').textContent=displayBrand(lang);byId('foot-brand').textContent=displayBrand(lang);
   for(const [id,key] of [['eyebrow','eyebrow'],['h1','h1'],['lede','lede'],['open-top','open'],['open-hero','hero'],['open-band','open'],['quiet','quiet'],['lang','lang'],['nav-how','navHow'],['see-how','seeHow'],['stage-title','stageTitle'],['stage-format','stageFormat'],['stage-widget','stageWidget'],['stage-ready','stageReady'],['sample-kicker','sampleKicker'],['sample-name','sampleName'],['sample-role','sampleRole'],['sample-contact','sampleContact'],['sample-summary','sampleSummary'],['sample-description','sampleDescription'],['sample-experience','sampleExperience'],['sample-job','sampleJob'],['sample-skills','sampleSkills'],['how-eyebrow','howEyebrow'],['how-title','howTitle'],['feature-eyebrow','featureEyebrow'],['feature-title','featureTitle'],['privacy-eyebrow','privacyEyebrow'],['band-title','bandTitle'],['band-text','bandText'],['foot-privacy','privacy'],['foot-note','note']]) byId(id).textContent=x[key];
   for(const id of ['open-top','open-hero','open-band'])byId(id).href='./app.html?lang='+lang;
   byId('lang').lang=lang==='ar'?'en':'ar';

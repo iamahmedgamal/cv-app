@@ -1,6 +1,9 @@
-// The product name lives here and nowhere else. It is a working name: the real one is Ahmed's pick from the
-// availability-checked shortlist and that pick has not been made, so this one line renames the whole site.
-export const APP_NAME = 'CV Studio';
+// Public brand comes from the owner-approved identity. Never use this display name as a storage or auth key.
+import identity from '../../app-name.json';
+export const APP_NAME = identity.name_latin;
+export const APP_NAME_AR = identity.name_ar;
+export const STORE_SUBTITLE = identity.subtitle;
+export const displayBrand = lang => lang === 'ar' ? APP_NAME_AR : APP_NAME;
 
 // The version the app shows in its own bar. It is a real number because the site is public: a build tag like
 // "0.1.0-local" tells every visitor they are looking at somebody's development copy. It matches the Android build's

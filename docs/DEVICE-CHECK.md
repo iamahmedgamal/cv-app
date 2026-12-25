@@ -11,7 +11,7 @@ Build under test: `cv-app-debug-6d5ed0b.apk` (debug-signed, versionName
    it, confirm no crash on first launch and that Settings shows version
    `0.1.0-local`.
 2. Google sign-in. Tap sign in, pick the account, the consent screen should say
-   "Rafeeq CV" and ask only for name, email and profile. A screen saying
+   "Rafeeq CV" (the registered provider label until the owner changes it to CVLineo) and ask only for name, email and profile. A screen saying
    "Access blocked" means the account is not a test user or the app is still in
    Testing. A code 10 at the end means the signing SHA-1 is not registered.
 3. Web to phone. Edit a CV at https://cv-studio-0i4.pages.dev with the same
