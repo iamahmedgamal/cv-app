@@ -33,7 +33,7 @@ function demo(lang){
  const d=blankDoc(lang);
  const lt=(ar,en)=>({ar,en});
  d.profile.personal={...d.profile.personal,fullName:lt('سارة أمين','Sara Amin'),headline:lt('محللة أعمال','Business analyst'),city:lt('القاهرة','Cairo'),country:lt('مصر','Egypt'),email:'sara@example.com'};
- d.profile.summary=lt('خبرة في تحليل البيانات وتحسين العمليات ودعم اتخاذ القرار.','Business analyst experienced in data analysis, process improvement and decision support.');
+ d.profile.summary=lt('خبرة في تحليل البيانات وتحسين العمليات ودعم اتخاذ القرار. أدرت حسابًا رئيسيًا بتقدير جيد جدًا.','Business analyst experienced in data analysis, process improvement and decision support.');
  d.profile.experience=[
   {id:'e1',title:lt('محللة أعمال','Business analyst'),company:{und:'Example Studio'},start:'2022-01',end:'2025-12',bullets:[{id:'b1',text:lt('حللت أداء المنتجات وقللت وقت إعداد التقارير بنسبة 30%.','Analysed product performance and reduced reporting time by 30%.')}]},
   {id:'e2',title:lt('منسقة عمليات','Operations coordinator'),company:{und:'Example Works'},start:'2020-01',end:'2021-12',bullets:[{id:'b2',text:lt('تابعت مؤشرات الأداء وطورت إجراءات العمل اليومية.','Tracked performance metrics and improved daily workflows.')}]}
@@ -108,6 +108,10 @@ try{
  const arPdf=await captureDownload(mobile,'demo-ar.pdf');
  const arText=execFileSync('pdftotext',[arPdf,'-'],{encoding:'utf8'});
  assert.ok((arText.match(/[\u0600-\u06ff]/g)||[]).length>100&&arText.includes('Excel')&&arText.includes('SQL')&&arText.includes('2020')&&arText.includes('2025'),arText);
+ assert.ok(arText.includes('حسابا')&&arText.includes('رئيسيا')&&arText.includes('جدا'),'Arabic marked words must extract whole after projection');
+ assert.ok(!/[\u064B-\u065F\u0670]/u.test(arText),'Arabic PDF text layer must omit documented marks');
+ const savedAr=await mobile.evaluate(()=>JSON.parse(localStorage.getItem('cv-studio.document.v1')).profile.summary.ar);
+ assert.ok(savedAr.includes('حسابًا')&&savedAr.includes('رئيسيًا')&&savedAr.includes('جدًا'),'stored profile must retain original marks');
  assertPrivate(arText);const arInfo=execFileSync('pdfinfo',[arPdf],{encoding:'utf8'});assertPrivate(arInfo);assert.ok(arInfo.includes('tpl-'+templateHash));
  const arPages=Number(execFileSync('pdfinfo',[arPdf],{encoding:'utf8'}).match(/^Pages:\s+(\d+)/m)[1]);
  assert.equal(await mobile.$$eval('#pages canvas',el=>el.length),arPages);n++;console.log('ok',n,'Arabic actual PDF extractable text, Latin skills, and matching',arPages,'page(s)');

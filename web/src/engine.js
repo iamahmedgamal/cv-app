@@ -1,3 +1,4 @@
+import { projectForRender } from '../../engine-pdf/web/project.mjs';
 // The engine: the same template.typ and the same fonts the Android app compiles, run through the Typst WebAssembly
 // compiler in the browser.
 //
@@ -132,7 +133,7 @@ export function preview(resolved, container, options = {}) {
 }
 async function previewExclusive(resolved, container, { target = 1 } = {}) {
   const { compiler, renderer, templateHash } = await warmUp();
-  const data = JSON.stringify(resolved);
+  const data = JSON.stringify(projectForRender(resolved));
   const photo = photoBytes(resolved);
   const countAt = async (level, p = null) => {
     const probe = document.createElement('div');
@@ -176,7 +177,7 @@ export function pdf(resolved, options = {}) {
 }
 async function pdfExclusive(resolved, { level = 0 } = {}) {
   const { compiler, templateHash } = await warmUp();
-  const data = JSON.stringify(resolved);
+  const data = JSON.stringify(projectForRender(resolved));
   const photo = photoBytes(resolved);
   const pageCount = (b) => (new TextDecoder('latin1').decode(b).match(/\/Type\s*\/Page[^s]/g) || []).length;
   const withFooter = async (photoCandidate) => {

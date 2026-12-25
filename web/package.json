@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node scripts/studio-check.mjs && node scripts/reliability-check.mjs",
+    "test": "node scripts/studio-check.mjs && node scripts/reliability-check.mjs && node scripts/projection-check.mjs",
     "build": "node vendor/pdfjs/apply.mjs --check && node scripts/prepare-wasm.mjs && vite build",
     "check:text": "node vendor/pdfjs/apply.mjs --check && node scripts/text-recovery-check.mjs"
   },

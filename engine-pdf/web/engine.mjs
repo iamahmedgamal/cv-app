@@ -1,3 +1,4 @@
+import { projectForRender } from './project.mjs';
 import fs from 'node:fs'; import path from 'node:path'; import url from 'node:url'; import crypto from 'node:crypto';
 import { $typst, loadFonts, MemoryAccessModel } from '@myriaddreamin/typst.ts';
 import { TypstSnippet } from '@myriaddreamin/typst.ts/contrib/snippet';
@@ -79,7 +80,7 @@ export function chooseFit(pagesByLevel, target) {
 }
 // Probe: page count for each fit level 0..3, no final PDF kept. Verifies the rule level by level.
 export async function probeFit(resolved, { target = 1 } = {}) {
-  const data = JSON.stringify(resolved); const levels = []; for (const l of [0, 1, 2, 3]) levels.push({ level: l, pageCount: pages(await compile(data, l)) });
+  const data = JSON.stringify(projectForRender(resolved)); const levels = []; for (const l of [0, 1, 2, 3]) levels.push({ level: l, pageCount: pages(await compile(data, l)) });
   const pick = chooseFit(levels.map(x => x.pageCount), target);
   return { target, natural: levels[0].pageCount, levels: levels.map(x => ({ ...x, reached: x.pageCount <= target })), chosen: pick.level, fitReached: pick.reached };
 }
@@ -90,7 +91,7 @@ const compile = async (data, level, ex = {}) => { const a = await compile1(data,
 // Returns { pdf, pageCount, fitLevel, fitReached, naturalPages, uncoveredChars }. uncoveredChars lists characters no bundled font covers: they show as a missing glyph
 // (the text layer keeps them); it is a warning for the interface, never a refusal.
 async function renderCore(resolved, { fit = 'none', target = 1 } = {}, ex = {}) {
-  const data = JSON.stringify(resolved); const mk = async level => { const pdf = await compile(data, level, ex); return { pdf, pageCount: pages(pdf), fitLevel: level }; };
+  const data = JSON.stringify(projectForRender(resolved)); const mk = async level => { const pdf = await compile(data, level, ex); return { pdf, pageCount: pages(pdf), fitLevel: level }; };
   // A document that carries a render block renders at the fit level the block was measured at (same rule as Engine.kt: stored level, else 0),
   // so an export never re-derives its stored values at level 0. An auto sweep still starts at 0 and probes 1..3; the template applies the stored
   // values only at the level they were computed for. Read the level only: the block itself goes to the template unchanged, no validation here.
@@ -105,7 +106,7 @@ async function renderCore(resolved, { fit = 'none', target = 1 } = {}, ex = {}) 
 // two locales in one call: resolvedByLocale = { ar: resolvedAr, en: resolvedEn }
 export async function renderPair(resolvedByLocale, opts) { const out = {}; for (const [l, r] of Object.entries(resolvedByLocale)) out[l] = await renderPdf(r, opts); return out; }
 // One render at one explicit fit level (0..3), no fit logic. Used by native-parity.mjs as the reference for a native build.
-export async function renderLevel(resolved, level) { const pdf = await compile(JSON.stringify(resolved), level); return { pdf, pageCount: pages(pdf) }; }
+export async function renderLevel(resolved, level) { const pdf = await compile(JSON.stringify(projectForRender(resolved)), level); return { pdf, pageCount: pages(pdf) }; }
 
 // Photo (optional, off by default). opts.photo = { bytes: Uint8Array, format: 'jpg'|'png'|'webp' } is the image the CV's header.photo blob ref points to; the image is never in the text layer.
 // RULE: a photo never adds a page. The CV is typeset without the photo first; with it, the page count must be the same. If not, the photo shrinks step by step down to 14 mm,
