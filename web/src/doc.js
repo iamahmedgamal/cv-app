@@ -9,8 +9,8 @@ export const uid = (prefix) => `${prefix}${Date.now().toString(36).slice(-4)}${(
 
 const lt = (ar = '', en = '') => ({ ar, en });
 
-export function blankDoc() {
-  const ar = typeof navigator !== 'undefined' && (navigator.language || '').toLowerCase().startsWith('ar');
+export function blankDoc(lang) {
+  const ar = lang === 'ar' || (lang !== 'en' && typeof navigator !== 'undefined' && (navigator.language || '').toLowerCase().startsWith('ar'));
   return {
     schemaVersion: 1,
     profile: {
@@ -93,15 +93,15 @@ export function normalizeDoc(doc) {
   return doc;
 }
 
-export function loadDoc() {
+export function loadDoc(lang) {
   try {
     const raw = localStorage.getItem(KEY);
-    if (!raw) return blankDoc();
+    if (!raw) return blankDoc(lang);
     const doc = JSON.parse(raw);
-    if (!doc || doc.schemaVersion !== 1 || !doc.cvs || !doc.cvs.length) return blankDoc();
+    if (!doc || doc.schemaVersion !== 1 || !doc.cvs || !doc.cvs.length) return blankDoc(lang);
     return normalizeDoc(doc);
   } catch {
-    return blankDoc();
+    return blankDoc(lang);
   }
 }
 

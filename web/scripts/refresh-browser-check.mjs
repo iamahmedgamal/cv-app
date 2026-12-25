@@ -6,6 +6,7 @@ import http from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import puppeteer from 'puppeteer-core';
+import { blankDoc } from '../src/doc.js';
 const root=fileURLToPath(new URL('../dist/',import.meta.url));
 const out=path.resolve(process.argv[2]||'browser-test-output');
 fs.mkdirSync(out,{recursive:true});
@@ -22,11 +23,25 @@ const base='http://127.0.0.1:'+server.address().port;
 const browser=await puppeteer.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
 const errors=[];
 async function page(width,height,lang){
- const p=await browser.newPage();await p.setViewport({width,height,deviceScaleFactor:1,isMobile:width<500,hasTouch:width<500});
+ const context=await browser.createBrowserContext(); const p=await context.newPage();await p.setViewport({width,height,deviceScaleFactor:1,isMobile:width<500,hasTouch:width<500});
  p.on('pageerror',e=>errors.push(e.message));await p.setRequestInterception(true);p.on('request',r=>r.url().startsWith(base)||r.url().startsWith('blob:')||r.url().startsWith('data:')?r.continue():r.abort());
  await p.evaluateOnNewDocument(l=>{try{localStorage.setItem('cv-studio.landing',l);localStorage.setItem('cv-studio.ui',l)}catch{}},lang);
  return p;
 }
+function demo(lang){
+ const d=blankDoc(lang);
+ const lt=(ar,en)=>({ar,en});
+ d.profile.personal={...d.profile.personal,fullName:lt('سارة أمين','Sara Amin'),headline:lt('محللة أعمال','Business analyst'),city:lt('القاهرة','Cairo'),country:lt('مصر','Egypt'),email:'sara@example.com'};
+ d.profile.summary=lt('خبرة في تحليل البيانات وتحسين العمليات ودعم اتخاذ القرار.','Business analyst experienced in data analysis, process improvement and decision support.');
+ d.profile.experience=[
+  {id:'e1',title:lt('محللة أعمال','Business analyst'),company:{und:'Example Studio'},start:'2022-01',end:'2025-12',bullets:[{id:'b1',text:lt('حللت أداء المنتجات وقللت وقت إعداد التقارير بنسبة 30%.','Analysed product performance and reduced reporting time by 30%.')}]},
+  {id:'e2',title:lt('منسقة عمليات','Operations coordinator'),company:{und:'Example Works'},start:'2020-01',end:'2021-12',bullets:[{id:'b2',text:lt('تابعت مؤشرات الأداء وطورت إجراءات العمل اليومية.','Tracked performance metrics and improved daily workflows.')}]}
+ ];
+ d.profile.education=[{id:'ed1',degree:lt('بكالوريوس','Bachelor’s degree'),field:lt('إدارة الأعمال','Business administration'),school:lt('جامعة نموذجية','Example University'),start:'2016-09',end:'2020-06'}];
+ d.profile.skills=[{id:'s1',name:{und:'Excel'}},{id:'s2',name:{und:'SQL'}},{id:'s3',name:{und:'Power BI'}}];
+ return d;
+}
+async function seed(p,lang){await p.evaluateOnNewDocument(d=>localStorage.setItem('cv-studio.document.v1',JSON.stringify(d)),demo(lang));}
 function shot(p,name){return p.screenshot({path:path.join(out,name+'.png'),fullPage:false});}
 async function noOverflow(p,label){const widths=await p.evaluate(()=>({viewport:innerWidth,doc:document.documentElement.scrollWidth,body:document.body.scrollWidth}));assert.ok(widths.doc<=widths.viewport+1&&widths.body<=widths.viewport+1,label+JSON.stringify(widths));}
 let n=0;
@@ -42,14 +57,13 @@ try{
    await p.close();
   }
  }
- const desktop=await page(1280,900,'en');
+ const desktop=await page(1280,900,'en'); await seed(desktop,'en');
  await desktop.goto(base+'/app.html?lang=en',{waitUntil:'domcontentloaded'});
  await desktop.waitForSelector('#section-personal');
  await desktop.waitForFunction(()=>!document.querySelector('#status').textContent.includes('Rendering'),{timeout:120000});
  await desktop.evaluate(()=>document.fonts.ready);
  await noOverflow(desktop,'desktop editor');
- await desktop.type('textarea[aria-label="Name — English"]','Demo Test');
- await desktop.type('textarea[aria-label="Headline — English"]','Business analyst');
+
  await desktop.waitForFunction(()=>!document.querySelector('#download').disabled&&document.querySelectorAll('#pages canvas').length>0,{timeout:120000});
  await shot(desktop,'editor-en-1280');
  await desktop.evaluate(()=>{window.__pdfs=[];const orig=URL.createObjectURL.bind(URL);URL.createObjectURL=b=>{if(b?.type==='application/pdf')window.__pdfs.push(b);return orig(b)};});
@@ -57,7 +71,7 @@ try{
  await desktop.waitForFunction(()=>window.__pdfs.length===1,{timeout:120000});
  const encoded=await desktop.evaluate(async()=>{const b=new Uint8Array(await window.__pdfs[0].arrayBuffer());let s='';for(const v of b)s+=String.fromCharCode(v);return btoa(s)});
  const pdfFile=path.join(out,'demo.pdf');fs.writeFileSync(pdfFile,Buffer.from(encoded,'base64'));
- const text=execFileSync('pdftotext',[pdfFile,'-'],{encoding:'utf8'});assert.ok(text.includes('Demo Test')&&text.includes('Business analyst'),text);
+ const text=execFileSync('pdftotext',[pdfFile,'-'],{encoding:'utf8'});assert.ok(text.includes('Sara Amin')&&text.includes('Business analyst')&&text.includes('Excel')&&text.includes('Example Works'),text);
  const canvases=await desktop.$$eval('#pages canvas',el=>el.length);
  const pages=Number(execFileSync('pdfinfo',[pdfFile],{encoding:'utf8'}).match(/^Pages:\s+(\d+)/m)[1]);assert.equal(canvases,pages);
  n++;console.log('ok',n,'real Typst PDF, extracted name/headline and matching',pages,'page(s)');
@@ -66,12 +80,11 @@ try{
  assert.equal(await desktop.$eval('html',el=>el.dir),'rtl');assert.match(await desktop.$eval('#download',el=>el.textContent),/[\u0600-\u06ff]/);
  n++;console.log('ok',n,'language switches whole workspace chrome');
  await desktop.close();
- const mobile=await page(320,740,'ar');
+ const mobile=await page(320,740,'ar'); await seed(mobile,'ar');
  await mobile.goto(base+'/app.html?lang=ar',{waitUntil:'domcontentloaded'});
  await mobile.waitForSelector('#section-personal');await mobile.evaluate(()=>document.fonts.ready);await noOverflow(mobile,'mobile RTL workspace');
  await shot(mobile,'editor-ar-320');
- const name=await mobile.$('textarea[lang="ar"], label[lang="ar"] textarea');
- assert.ok(name);await name.type('اختبار');
+ assert.equal(await mobile.$eval('.workspace-intro h1, .work-kicker + h1',el=>el.textContent),'سيرتي');
  await mobile.click('#preview-tab');
  await mobile.waitForFunction(()=>document.querySelectorAll('#pages canvas').length>0&&!document.querySelector('#download').disabled,{timeout:120000});
  await noOverflow(mobile,'mobile RTL preview');

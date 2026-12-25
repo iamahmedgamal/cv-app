@@ -36,11 +36,11 @@ const templateLabel = (id) => templateMeta(id).name[uiLang] || templateMeta(id).
 
 const word = (group, value) => ((WORDS[uiLang] || WORDS.en)[group] || {})[value] || value;
 
-const doc = loadDoc();
-let cvId = doc.activeCvId || doc.cvs[0].id;
 const browserPreference = (() => { try { return localStorage.getItem('cv-studio.ui'); } catch { return null; } })();
 const requestedLang = new URLSearchParams(location.search).get('lang');
 const initialLang = requestedLang || browserPreference;
+const doc = loadDoc(initialLang);
+let cvId = doc.activeCvId || doc.cvs[0].id;
 let uiLang = ['ar', 'en'].includes(initialLang) ? initialLang : (currentCv(doc, cvId).locale === 'ar' ? 'ar' : 'en');
 function persistUiLang() { try { localStorage.setItem('cv-studio.ui', uiLang); } catch { /* private browsing can block storage */ } }
 if (requestedLang === 'ar' || requestedLang === 'en') persistUiLang();
@@ -506,7 +506,7 @@ function versionsCard() {
       : 'One shared profile; each version owns its template, language and section order — a version per job without retyping.'),
     h('div', { class: 'version-list' }, doc.cvs.map(v =>
       h('button', { class: `version-chip${v.id === cvId ? ' on' : ''}`, onclick: () => { cvId = v.id; doc.activeCvId = v.id; saveDoc(doc); rerender(); schedulePreview(); } },
-        h('span', {}, v.name), h('span', { class: 'version-meta' }, `${v.locale === 'ar' ? 'عربي' : 'English'} · ${templateLabel(v.templateId)}`)))),
+        h('span', {}, v.name), h('span', { class: 'version-meta' }, `${v.locale === 'ar' ? (ar ? 'العربية' : 'Arabic') : (ar ? 'الإنجليزية' : 'English')} · ${templateLabel(v.templateId)}`)))),
     h('div', { class: 'version-actions' },
       h('button', { class: 'ghost', onclick: () => {
         const name = prompt(ar ? 'اسم النسخة (الوظيفة أو الشركة):' : 'Version name (job or company):', '');
