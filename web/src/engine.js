@@ -1,3 +1,4 @@
+import {boundedRaster} from './photo-bounds.js';
 import nativeLegacy from '../../contracts/layout-versions/native-legacy.typ?raw';
 import webLegacy from '../../contracts/layout-versions/web-legacy.typ?raw';
 import atsV2 from '../../contracts/layout-versions/ats-v2.typ?raw';
@@ -98,12 +99,14 @@ export function warmUp() {
 function photoBytes(resolved) {
   const p = resolved && resolved.header && resolved.header.photo;
   if (p==null)return null;
-  if(typeof p!=='string'||p.length>512*1024||!/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(p))throw new Error('Visible photo must be available as supported image bytes');
-  const bin = atob(p.slice(p.indexOf(',') + 1));
+  if(typeof p!=='string'||!p.startsWith('data:image/')||p.length>512*1024||!/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(p))throw new Error('Visible photo must be available as supported image bytes');
+  const encoded=p.slice(p.indexOf(',')+1);
+  if(!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)||encoded.length%4!==0)throw new Error('Invalid photo data');
+  const bin = atob(encoded);
   if(!bin.length||bin.length>512*1024)throw new Error('Invalid photo size');
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return bytes;
+  boundedRaster(bytes);return bytes;
 }
 
 // Photo size is a property of the look, not one number for every look: contracts/tokens.json gives each template its own
@@ -125,8 +128,10 @@ function photoSizes(resolved, photo) {
   const version=resolved.style?.layoutVersion||'web-legacy';
   const variant=resolved.style?.variant||'b';
   if(version!=='ats-v3'&&(resolved.templateId==='classic-1'||(version!=='native-legacy'&&variant==='b'&&['clean-1','minimal-1','executive-1'].includes(resolved.templateId)))) return [];
-  const def = (resolved.style && resolved.style.photoSizeMm) || photoDefaultMm(resolved.templateId);
-  const rawShape = (resolved.style && resolved.style.photoShape) || 'default';
+  const def = Object.hasOwn(resolved.style||{},"photoSizeMm") ? resolved.style.photoSizeMm : photoDefaultMm(resolved.templateId);
+  if(typeof def!=='number'||!Number.isFinite(def)||def<14||def>40)throw new Error('Invalid photo dimensions');
+  const rawShape = Object.hasOwn(resolved.style||{},'photoShape') ? resolved.style.photoShape : 'default';
+  if(!['default','square','round','circle','rounded'].includes(rawShape))throw new Error('Unsupported photo shape');
   const shape = resolved.style?.layoutVersion==='ats-v3'&&rawShape==='round'?'circle':rawShape;
   return [def, def - 3, def - 6, 14]
     .filter((s, i, a) => s >= 14 && a.indexOf(s) === i)

@@ -25,11 +25,15 @@ object PhotoFit {
         val ref = r.header.photo ?: return emptyList()
         if (!supports(r)) return emptyList()
         if (!PhotoRef.fitsDocument(ref)) throw PdfUnavailableException("Photo exceeds the document limit")
+        if(!ref.startsWith("data:image/")||!Regex("^data:image/(jpeg|jpg|png|webp);base64,",RegexOption.IGNORE_CASE).containsMatchIn(ref))throw PdfUnavailableException("Visible photo must be available as supported image bytes")
         val (subtype, encoded) = PhotoRef.parseDataUrl(ref) ?: throw PdfUnavailableException("Visible photo must be available as image bytes")
         if (subtype.lowercase() !in setOf("jpeg", "jpg", "png", "webp")) throw PdfUnavailableException("Unsupported photo format")
+        if(!Regex("^[A-Za-z0-9+/]+={0,2}$").matches(encoded)||encoded.length%4!=0)throw PdfUnavailableException("Invalid photo data")
         val bytes = try { Base64.decode(encoded) } catch (_: IllegalArgumentException) { throw PdfUnavailableException("Invalid photo data") }
         if (bytes.isEmpty() || bytes.size > 512 * 1024) throw PdfUnavailableException("Invalid photo size")
-        val requested = r.style["photoSizeMm"]?.jsonPrimitive?.doubleOrNull
+        val rawSize=r.style["photoSizeMm"]
+        val requested=(rawSize as? JsonPrimitive)?.takeUnless{it.isString}?.doubleOrNull
+        if(rawSize!=null&&requested==null)throw PdfUnavailableException("Invalid photo dimensions")
         val size = requested ?: (sizesMm[r.templateId] ?: 22).toDouble()
         if (!size.isFinite() || size !in 14.0..40.0) throw PdfUnavailableException("Invalid photo dimensions")
         val rawShape = r.style["photoShape"]?.jsonPrimitive?.content ?: "default"
