@@ -98,6 +98,7 @@ fun FitPanel(vm: AppViewModel, cvId: String) {
                     Muted(env.t("ui.fit.level") + ": " + r.fitLevel + " / 3" + if (r.fitLevel >= 2) " \u00B7 " + env.t("ui.fit.margins") + " 12 " + env.t("ui.fit.mm") else "")
                     FitSteps(r.fitLevel)
                 }
+                if (r.photoDropped) Muted(if (env.lang == "ar") "لم تُدرج الصورة حتى لا تزيد عدد الصفحات." else "Photo omitted to avoid adding a page.")
                 UncoveredNote(r.uncovered)
             }
         }

@@ -84,7 +84,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** One engine measurement, counters only: the PDF bytes are released as soon as they are read. */
     sealed interface MeasureState {
         object Busy : MeasureState
-        class Done(val pageCount: Int, val fitLevel: Int, val fitReached: Boolean, val uncovered: List<String>) : MeasureState
+        class Done(val pageCount: Int, val fitLevel: Int, val fitReached: Boolean, val uncovered: List<String>, val photoDropped: Boolean = false) : MeasureState
         class Unavailable(val why: String) : MeasureState
         object Failed : MeasureState
     }
@@ -113,7 +113,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val r = withContext(Dispatchers.Default) {
                     Engines.pdf.renderPdf(resolved(cvId), PdfOptions(if (on) "auto" else "none", 1))
                 }
-                MeasureState.Done(r.pageCount, r.fitLevel, r.fitReached, r.uncoveredChars)
+                MeasureState.Done(r.pageCount, r.fitLevel, r.fitReached, r.uncoveredChars, r.photoDropped)
             } catch (e: app.cv.pdf.PdfUnavailableException) {
                 MeasureState.Unavailable(e.message ?: "")
             } catch (c: kotlinx.coroutines.CancellationException) {

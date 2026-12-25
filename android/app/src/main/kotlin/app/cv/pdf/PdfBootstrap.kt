@@ -6,9 +6,17 @@ import com.cvapp.pdf.TypstRenderException
 import cv.core.PdfEngine
 
 /** Android backend: the native library through JNI (renderLevel). */
-object JniBackend : TypstBackend {
+object JniBackend : TypstBackend, PhotoTypstBackend {
     /** Cleared when the library turns out not to export the footer-aware entry point: it is newer than the .so. */
     @Volatile private var footArg = true
+
+    override fun renderPhoto(template: String, data: String, level: Int, fonts: List<ByteArray>, foot: Int, photo: PhotoCandidate): Pair<ByteArray, Int> {
+        val r = try {
+            TypstNative.renderLevelPhoto(template, data, level, fonts.toTypedArray(), PdfBundle.TEMPLATE_SHA_PREFIX, foot, photo.bytes, photo.sizeMm, photo.shape)
+        } catch (e: UnsatisfiedLinkError) { throw PdfUnavailableException("Photo-enabled renderer unavailable") }
+        catch (e: TypstRenderException) { throw PdfUnavailableException("Photo renderer refused the image") }
+        return NativePost.finish(r.pdf) to r.pageCount
+    }
 
     override fun render(template: String, data: String, level: Int, fonts: List<ByteArray>, foot: Int): Pair<ByteArray, Int> {
         val r = try {
@@ -33,6 +41,6 @@ object PdfBootstrap {
     fun create(ctx: Context): PdfEngine = try {
         val am = ctx.assets
         Class.forName("com.cvapp.pdf.TypstNative") // loads libcvtypst in its init
-        PdfBundle.create({ p -> am.open(p).use { it.readBytes().toString(Charsets.UTF_8) } }, { p -> am.open(p).use { it.readBytes() } }, JniBackend)
+        PdfBundle.create({ p -> am.open(p).use { it.readBytes().toString(Charsets.UTF_8) } }, { p -> am.open(p).use { it.readBytes() } }, JniBackend, if (cv.app.BuildConfig.CV_OFFLINE_LAB) JniBackend else null)
     } catch (e: Throwable) { UnavailablePdfEngine(e.message ?: e.javaClass.simpleName) }
 }

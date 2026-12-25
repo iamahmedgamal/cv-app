@@ -34,4 +34,8 @@ object TypstNative {
         tplHash: String?,
         foot: Int,
     ): RenderOut
+
+    /** Candidate ABI; available only with the separately verified photo-enabled native engine. */
+    @JvmStatic
+    external fun renderLevelPhoto(template: String, dataJson: String, level: Int, fonts: Array<ByteArray>, tplHash: String?, foot: Int, photoBytes: ByteArray, photoSizeMm: Double, photoShape: String): RenderOut
 }
