@@ -173,7 +173,7 @@ class Settings(private val p: SharedPreferences) {
         get() = p.getBoolean("onboarded", false)
         set(v) = p.edit().putBoolean("onboarded", v).apply()
     var websiteAddress: String
-        get() = p.getString("site", "https://example.invalid/cv")!!
+        get() = WebsiteLink.effective(p.getString("site", null))
         set(v) = p.edit().putString("site", v).apply()
     companion object { fun of(ctx: Context) = Settings(ctx.getSharedPreferences("settings", Context.MODE_PRIVATE)) }
 }

@@ -1,4 +1,7 @@
 {
+  "ui.studio.websiteOpenFailed": "Could not open the site. You can share the address or scan the QR code.",
+  "ui.studio.openWebsite": "Open website",
+  "ui.studio.websitePrivacy": "You can open the site without an account. A full backup contains private data; do not send it to employers.",
   "ui.studio.addressJson": "Full address (JSON Resume only)",
   "ui.studio.urlJson": "Link (JSON Resume only)",
   "ui.studio.headerNotice": "Name and headline currently appear when entered. Choose other contact details individually.",

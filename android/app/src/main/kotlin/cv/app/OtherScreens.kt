@@ -27,8 +27,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.qrcode.QRCodeWriter
 import cv.core.AtsView
 import cv.core.Docx
 import cv.core.Edit
@@ -337,11 +335,12 @@ fun WebsiteScreen(vm: AppViewModel, back: () -> Unit) {
     val env = LocalEnv.current
     val ctx = LocalContext.current
     val addr = vm.settings.websiteAddress
+    var websiteError by remember { mutableStateOf(false) }
     val qr = remember(addr) {
-        val m = QRCodeWriter().encode(addr, BarcodeFormat.QR_CODE, 0, 0)
+        val m = WebsiteLink.matrix(addr)
         val bmp = android.graphics.Bitmap.createBitmap(m.width, m.height, android.graphics.Bitmap.Config.ARGB_8888)
         for (x in 0 until m.width) for (y in 0 until m.height) bmp.setPixel(x, y, if (m.get(x, y)) 0xFF000000.toInt() else 0xFFFFFFFF.toInt())
-        android.graphics.Bitmap.createScaledBitmap(bmp, m.width * 8, m.height * 8, false).asImageBitmap()
+        bmp.asImageBitmap()
     }
     Page(env.t("ui.website.title"), back) { pad ->
         ListPage(pad) {
@@ -349,10 +348,11 @@ fun WebsiteScreen(vm: AppViewModel, back: () -> Unit) {
                 Text(env.t("ui.website.body"))
                 RowTitle(addr)
                 Image(qr, env.t("ui.website.qrLabel"), Modifier.size(200.dp))
-                Muted(env.t("ui.website.placeholderNote"))
-                PrimaryButton(env.t("ui.website.share"), {
-                    val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, addr) }
-                    ctx.startActivity(Intent.createChooser(send, env.t("ui.website.share")))
+                Muted(env.t("ui.studio.websitePrivacy"))
+                PrimaryButton(env.t("ui.studio.openWebsite"), { websiteError = runCatching { ctx.startActivity(WebsiteLink.open(addr)) }.isFailure }, Modifier.fillMaxWidth())
+                if (websiteError) StatusText(env.t("ui.studio.websiteOpenFailed"))
+                SecondaryButton(env.t("ui.website.share"), {
+                    ctx.startActivity(Intent.createChooser(WebsiteLink.share(addr), env.t("ui.website.share")))
                 }, Modifier.fillMaxWidth())
             } }
         }

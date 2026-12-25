@@ -1,4 +1,7 @@
 {
+  "ui.studio.websiteOpenFailed": "تعذّر فتح الموقع. يمكنك مشاركة العنوان أو مسح رمز QR.",
+  "ui.studio.openWebsite": "افتح الموقع",
+  "ui.studio.websitePrivacy": "يمكنك فتح الموقع بدون حساب. النسخة الاحتياطية تشمل بياناتك الخاصة؛ لا تشاركها مع جهة التوظيف.",
   "ui.studio.addressJson": "العنوان الكامل (JSON Resume فقط)",
   "ui.studio.urlJson": "الرابط (JSON Resume فقط)",
   "ui.studio.headerNotice": "الاسم والمسمى المهني يظهران حاليًا إذا أدخلتهما. اختر باقي بيانات الاتصال بشكل منفصل.",
