@@ -81,7 +81,7 @@ fun ExportScreen(vm: AppViewModel, cvId: String, back: () -> Unit) {
     }
     val baseName = cv.name.ifBlank { "cv" }.replace(Regex("[^\\p{L}\\p{N}_-]+"), "_")
     val saveJson = saver("application/json") { JsonResumeExport.export(doc, cvId, cv.locale) }
-    val saveMd = saver("text/markdown") { MarkdownExport.export(doc, cvId, cv.locale, (vm.strings.catalogs.get(cv.locale.substringBefore('-')) ?: vm.strings.catalogs.get("en"))) }
+    val saveMd = saver("text/markdown") { MarkdownExport.fromResolved(vm.resolved(cvId)) }
     // Plain text reads the resolved model, not a PDF, so it is the one file that survives a screener's extraction: the
     // PDF's text layer splits an Arabic lam-alef ligature into separate runs and stores العملاء as اءلالعم
     // (delivery/ARABIC-PDF-FINDING.md). AtsView is the same text the "what an ATS sees" screen already shows.
@@ -152,6 +152,7 @@ fun ExportScreen(vm: AppViewModel, cvId: String, back: () -> Unit) {
                 SecondaryButton(env.t("ui.export.docx"), { guard { saveDocx.launch("$baseName.docx") } }, Modifier.fillMaxWidth(), enabled = !noSections)
                 SecondaryButton(env.t("ui.export.markdown"), { guard { saveMd.launch("$baseName.md") } }, Modifier.fillMaxWidth(), enabled = !noSections)
                 SecondaryButton(env.t("ui.export.jsonResume"), { guard { saveJson.launch("$baseName.json") } }, Modifier.fillMaxWidth(), enabled = !noSections)
+                Muted(env.t("ui.studio.jsonNotice"))
                 SecondaryButton(env.t("ui.export.text"), { guard { saveTxt.launch("$baseName.txt") } }, Modifier.fillMaxWidth(), enabled = !noSections)
                 SecondaryButton(env.t("ui.export.copyText"), { guard {
                     val text = AtsView.text(vm.resolved(cvId))
@@ -281,6 +282,7 @@ fun BackupScreen(vm: AppViewModel, back: () -> Unit) {
         ListPage(pad) {
             item { SectionCard {
                 Muted(env.t("ui.backup.hint"))
+                Muted(env.t("ui.studio.backupPrivacy"))
                 PrimaryButton(env.t("ui.backup.export"), { export.launch("cv-backup.json") }, Modifier.fillMaxWidth())
                 SecondaryButton(env.t("ui.backup.restore"), { import.launch(arrayOf("application/json", "text/plain", "*/*")) }, Modifier.fillMaxWidth())
                 Muted(env.t("ui.backup.restoreWarning"))

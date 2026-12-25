@@ -1,4 +1,10 @@
 {
+  "ui.studio.dateRange": "الفترة الزمنية كاملة",
+  "ui.studio.addressJson": "العنوان الكامل (JSON Resume فقط)",
+  "ui.studio.urlJson": "الرابط (JSON Resume فقط)",
+  "ui.studio.headerNotice": "الاسم والمسمى المهني يظهران حاليًا إذا أدخلتهما. اختر باقي بيانات الاتصال بشكل منفصل.",
+  "ui.studio.jsonNotice": "JSON Resume سيرة ببيانات منظّمة وليست نسخة احتياطية. قد يختلف عرض العنوان والروابط عن ملف PDF. الحقول المخفية لا تُصدّر.",
+  "ui.studio.backupPrivacy": "نسخة احتياطية خاصة تشمل الحقول المخفية وكل النسخ. لا ترسلها لجهات التوظيف.",
   "ui.studio.versions": "نسخ السيرة",
   "ui.studio.workspace": "مساحة عمل سيرتك",
   "ui.studio.intro": "قدّم خبرتك في سيرة تستحق القراءة.",

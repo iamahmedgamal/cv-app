@@ -50,6 +50,9 @@ import cv.core.CvDocument
 import cv.core.CvView
 import cv.core.Edit
 import cv.core.FieldType
+import cv.core.Experience
+import cv.core.Certification
+import cv.core.Project
 import cv.core.SchemaInfo
 import cv.core.Visibility
 import kotlinx.serialization.json.JsonPrimitive
@@ -312,7 +315,7 @@ private fun ContentTab(vm: AppViewModel, cv: CvView, doc: CvDocument) {
                 )
                 for ((f, has) in present) if (has) {
                     val shown = Visibility.personalShown(cv, f)
-                    PersonalFieldRow(env.t("ui.field.$f"), f in SchemaInfo.sensitive, shown) {
+                    PersonalFieldRow(env.t(if (f == "address") "ui.studio.addressJson" else "ui.field.$f"), f in SchemaInfo.sensitive, shown) {
                         vm.edit(id) { Edit.setFieldVisible(it, id, "personal.$f", !shown) }
                     }
                     if (f == "birthDate" && Visibility.personalShown(cv, f)) {
@@ -321,6 +324,12 @@ private fun ContentTab(vm: AppViewModel, cv: CvView, doc: CvDocument) {
                         }
                     }
                 }
+                for (link in p.links.filter { it.url.isNotBlank() }) {
+                    val path = "personal.links.${link.id}"
+                    val shown = Visibility.shown(cv,path)
+                    PersonalFieldRow(link.url, false, shown) { vm.edit(id) { Edit.setFieldVisible(it,id,path,!shown) } }
+                }
+                Muted(env.t("ui.studio.headerNotice"))
             }
         }
         item { Muted(env.t("ui.cv.sectionsHint")) }
@@ -392,9 +401,48 @@ private fun SectionItems(vm: AppViewModel, cv: CvView, doc: CvDocument, sectionI
                 }
             }
         }
+        if (shown && item != null) {
+            val supported = when (kind) {
+                "experience" -> listOf("title","company","location")
+                "education" -> listOf("degree","field","school","location","grade","details")
+                "skills" -> listOf("name","group")
+                "languages" -> listOf("name")
+                "certifications" -> listOf("name","issuer","date")
+                "courses" -> listOf("name","provider","date")
+                "projects" -> listOf("name","description")
+                "awards" -> listOf("name","issuer","date","details")
+                "references" -> listOf("name")
+                "custom" -> listOf("heading","body")
+                else -> emptyList()
+            }
+            Column(Modifier.padding(start = 12.dp)) {
+                for (field in supported) {
+                    if (item.lt(field)?.values?.any { it.isNotBlank() } != true && item.date(field).isNullOrBlank()) continue
+                    val path = "$itemPath.$field"; val on = Visibility.shown(cv,path)
+                    val key = if (field == "group") "ui.skills.group" else "ui.field.$field"
+                    PersonalFieldRow(env.t(key), false, on) { vm.edit(id) { Edit.setFieldVisible(it,id,path,!on) } }
+                }
+                if (kind in listOf("experience","education") && (!item.date("start").isNullOrBlank() || !item.date("end").isNullOrBlank())) {
+                    val a="$itemPath.start"; val b="$itemPath.end"
+                    val on=Visibility.shown(cv,a)||Visibility.shown(cv,b)
+                    PersonalFieldRow(env.t("ui.studio.dateRange"), false, on) {
+                        vm.edit(id) { Edit.setFieldVisible(Edit.setFieldVisible(it,id,a,!on),id,b,!on) }
+                    }
+                }
+                if (item is Experience) for ((index,bullet) in item.bullets.withIndex()) {
+                    val path="$itemPath.bullets.${bullet.id}"; val on=Visibility.shown(cv,path)
+                    val label=env.t("ui.field.bullet")+" "+(index+1)
+                    PersonalFieldRow(label,false,on) { vm.edit(id) { Edit.setFieldVisible(it,id,path,!on) } }
+                }
+                if (item is Certification && !item.url.isNullOrBlank() || item is Project && !item.url.isNullOrBlank()) {
+                    val path="$itemPath.url"; val on=Visibility.shown(cv,path)
+                    PersonalFieldRow(env.t("ui.studio.urlJson"),false,on) { vm.edit(id) { Edit.setFieldVisible(it,id,path,!on) } }
+                }
+            }
+        }
         if (kind == "languages" && shown) {
-            ChipRow(listOf("label", "cefr", "hidden").map { it to env.t("ui.cv.display.$it") }, cv.fields["languages.$iid.level"]?.display ?: "label") { m ->
-                vm.edit(id) { Edit.setFieldDisplay(it, id, "languages.$iid.level", m) }
+            ChipRow(listOf("label", "cefr", "hidden").map { it to env.t("ui.cv.display.$it") }, if (!Visibility.shown(cv,"languages.$iid.level")) "hidden" else cv.fields["languages.$iid.level"]?.display ?: "label") { m ->
+                vm.edit(id) { Edit.setFieldVisible(Edit.setFieldDisplay(it, id, "languages.$iid.level", m),id,"languages.$iid.level",m != "hidden") }
             }
         }
     }

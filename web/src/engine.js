@@ -42,13 +42,16 @@ function build() {
   return (async () => {
     const res = await fetch(`${base}template.typ`);
     if (!res.ok) throw new Error(`template.typ ${res.status}`);
-    const source = await res.text();
+    const bytes = await res.arrayBuffer();
+    const source = new TextDecoder().decode(bytes);
+    const hash = await crypto.subtle.digest("SHA-256", bytes);
+    const templateHash = Array.from(new Uint8Array(hash), b=>b.toString(16).padStart(2,"0")).join("").slice(0,12);
     const compiler = createTypstCompiler();
     await compiler.init({ getModule: () => loadCompilerModule(), beforeBuild: [loadFonts(fontUrls, { assets: false })] });
     compiler.addSource('/template.typ', source);
     const renderer = createTypstRenderer();
     await renderer.init({ getModule: () => rendererWasmUrl });
-    return { compiler, renderer };
+    return { compiler, renderer, templateHash };
   })();
 }
 
@@ -92,7 +95,7 @@ function photoSizes(resolved, photo) {
     .map(sizeMm => ({ bytes: photo, sizeMm, shape }));
 }
 
-async function compile(compiler, data, level, foot, format, photo) {
+async function compile(compiler, data, level, foot, format, photo, templateHash) {
   try {
     if (photo) compiler.mapShadow('/photo.img', photo.bytes);
     else compiler.unmapShadow('/photo.img');
@@ -103,7 +106,7 @@ async function compile(compiler, data, level, foot, format, photo) {
     mainFilePath: '/template.typ',
     root: '/',
     inputs: {
-      data, level: String(level), foot: String(foot), photo: photo ? '1' : '0',
+      data, tplhash: templateHash, level: String(level), foot: String(foot), photo: photo ? '1' : '0',
       psize: String(photo ? photo.sizeMm : PHOTO_DEFAULT_MM), pshape: photo ? photo.shape : 'default',
     },
     format,
@@ -121,12 +124,6 @@ async function draw(renderer, container, artifactContent) {
 
 // The footer strip is a render-time decision, exactly as the app does it: lay the document out without it, and only
 // when it runs to two pages or more lay it out again with the strip.
-async function layout(compiler, renderer, resolved, level) {
-  const data = JSON.stringify(resolved);
-  let vector = await compile(compiler, data, level, 0, FORMAT_VECTOR);
-  return { data, vector };
-}
-
 // The fit rule is the app's (engine.mjs chooseFit / Kotlin FitParityTest): the natural layout wins when it already
 // fits, otherwise the first tighter level that fits, and when none fits, the tightest level that helped at all.
 const exclusive = serialQueue();
@@ -134,7 +131,7 @@ export function preview(resolved, container, options = {}) {
   return exclusive(() => previewExclusive(resolved, container, options));
 }
 async function previewExclusive(resolved, container, { target = 1 } = {}) {
-  const { compiler, renderer } = await warmUp();
+  const { compiler, renderer, templateHash } = await warmUp();
   const data = JSON.stringify(resolved);
   const photo = photoBytes(resolved);
   const countAt = async (level, p = null) => {
@@ -142,8 +139,8 @@ async function previewExclusive(resolved, container, { target = 1 } = {}) {
     probe.style.cssText = 'position:absolute;left:-9999px;top:0;width:600px;visibility:hidden';
     document.body.append(probe);
     try {
-      let count = await draw(renderer, probe, await compile(compiler, data, level, 0, FORMAT_VECTOR, p));
-      if (count > 1) count = await draw(renderer, probe, await compile(compiler, data, level, 1, FORMAT_VECTOR, p));
+      let count = await draw(renderer, probe, await compile(compiler, data, level, 0, FORMAT_VECTOR, p, templateHash));
+      if (count > 1) count = await draw(renderer, probe, await compile(compiler, data, level, 1, FORMAT_VECTOR, p, templateHash));
       return count;
     } finally {
       probe.remove();
@@ -169,8 +166,8 @@ async function previewExclusive(resolved, container, { target = 1 } = {}) {
   for (const p of photoSizes(resolved, photo)) {
     if ((await countAt(pick.level, p)) <= bare) { chosen = p; break; }
   }
-  let pages = await draw(renderer, container, await compile(compiler, data, pick.level, 0, FORMAT_VECTOR, chosen));
-  if (pages > 1) pages = await draw(renderer, container, await compile(compiler, data, pick.level, 1, FORMAT_VECTOR, chosen));
+  let pages = await draw(renderer, container, await compile(compiler, data, pick.level, 0, FORMAT_VECTOR, chosen, templateHash));
+  if (pages > 1) pages = await draw(renderer, container, await compile(compiler, data, pick.level, 1, FORMAT_VECTOR, chosen, templateHash));
   return { pages, level: pick.level, reached: pages <= target, natural, target, photoSizeMm: chosen ? chosen.sizeMm : null };
 }
 
@@ -178,14 +175,14 @@ export function pdf(resolved, options = {}) {
   return exclusive(() => pdfExclusive(resolved, options));
 }
 async function pdfExclusive(resolved, { level = 0 } = {}) {
-  const { compiler } = await warmUp();
+  const { compiler, templateHash } = await warmUp();
   const data = JSON.stringify(resolved);
   const photo = photoBytes(resolved);
   const pageCount = (b) => (new TextDecoder('latin1').decode(b).match(/\/Type\s*\/Page[^s]/g) || []).length;
   const withFooter = async (photoCandidate) => {
-    const first = await compile(compiler, data, level, 0, FORMAT_PDF, photoCandidate);
+    const first = await compile(compiler, data, level, 0, FORMAT_PDF, photoCandidate, templateHash);
     return pageCount(first) > 1
-      ? compile(compiler, data, level, 1, FORMAT_PDF, photoCandidate)
+      ? compile(compiler, data, level, 1, FORMAT_PDF, photoCandidate, templateHash)
       : first;
   };
   let bytes = await withFooter(null);

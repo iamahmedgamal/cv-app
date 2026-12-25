@@ -30,7 +30,7 @@ object JsonResumeExport {
         fun fieldShown(path: String) = cv == null || cv.fields[path].let { it == null || (it.visible != false && it.display != "hidden") }
         fun text(lt: LText?, path: String): String? = pick((cv?.overrides?.get(path)) ?: lt, loc)
         fun date(d: String?): String? = d?.takeIf { YM.matches(it) }
-        fun sectionOk(kind: String) = cv == null || cv.sections.none { it.kind == kind && !it.visible }
+        fun sectionOk(kind: String) = cv == null || cv.sections.any { it.kind == kind && it.visible }
         /** Items of [kind] this CV shows (all items without a CV). */
         fun <T : ProfileItem> items(kind: String, all: List<T>): List<T> {
             if (!sectionOk(kind)) return emptyList()
@@ -50,7 +50,7 @@ object JsonResumeExport {
         personalStr("phone", p.personal.phone)?.let { b["phone"] = JsonPrimitive(it) }
         if (sectionOk("summary") && fieldShown("summary")) text(p.summary, "summary")?.let { b["summary"] = JsonPrimitive(it) }
         val loc2 = LinkedHashMap<String, JsonElement>()
-        personalText("address", p.personal.address)?.let { loc2["address"] = JsonPrimitive(it) }
+        if (cv == null || cv.fields["personal.address"]?.visible == true) personalText("address", p.personal.address)?.let { loc2["address"] = JsonPrimitive(it) }
         personalText("city", p.personal.city)?.let { loc2["city"] = JsonPrimitive(it) }
         personalText("country", p.personal.country)?.let { loc2["country"] = JsonPrimitive(it) }
         if (loc2.isNotEmpty()) b["location"] = JsonObject(loc2)
@@ -90,9 +90,9 @@ object JsonResumeExport {
         val sk = items("skills", p.skills).mapNotNull { k -> if (shown("skills", k.id, "name")) text(k.name, "skills.${k.id}.name")?.let { k to it } else null }
         val groups = LinkedHashMap<String, MutableList<String>>(); val skillsOut = ArrayList<JsonObject>()
         for ((k, name) in sk) {
-            val g = pick(k.group, loc)
+            val g = if (shown("skills",k.id,"group")) text(k.group,"skills.${k.id}.group") else null
             if (g != null && k.level == null) groups.getOrPut(g) { ArrayList() }.add(name)
-            else skillsOut.add(obj("name" to s(name), "level" to s(k.level)))
+            else skillsOut.add(obj("name" to s(name), "level" to s(if (shown("skills",k.id,"level")) k.level else null)))
         }
         val grouped = groups.map { (g, ks) -> obj("name" to JsonPrimitive(g), "keywords" to JsonArray(ks.map { JsonPrimitive(it) })) }
         section("skills", grouped + skillsOut)
@@ -106,11 +106,11 @@ object JsonResumeExport {
         section("certificates", items("certifications", p.certifications).map { c ->
             fun t(f: String, lt: LText?) = if (shown("certifications", c.id, f)) text(lt, "certifications.${c.id}.$f") else null
             obj("name" to s(t("name", c.name)), "issuer" to s(t("issuer", c.issuer)),
-                "date" to s(if (shown("certifications", c.id, "date")) date(c.date) else null), "url" to s(c.url))
+                "date" to s(if (shown("certifications", c.id, "date")) date(c.date) else null), "url" to s(if (shown("certifications",c.id,"url")) c.url else null))
         })
         section("projects", items("projects", p.projects).map { c ->
             fun t(f: String, lt: LText?) = if (shown("projects", c.id, f)) text(lt, "projects.${c.id}.$f") else null
-            obj("name" to s(t("name", c.name)), "description" to s(t("description", c.description)), "url" to s(c.url),
+            obj("name" to s(t("name", c.name)), "description" to s(t("description", c.description)), "url" to s(if (shown("projects",c.id,"url")) c.url else null),
                 "startDate" to s(if (shown("projects", c.id, "start")) date(c.start) else null),
                 "endDate" to s(if (shown("projects", c.id, "end")) date(c.end) else null))
         })

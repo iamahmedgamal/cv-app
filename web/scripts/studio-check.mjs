@@ -1,5 +1,6 @@
 // Pure-logic proof for the six-template studio. Run: node scripts/studio-check.mjs
 import assert from 'node:assert/strict';
+import { resolve } from '../../contracts/reference/resolve.mjs';
 import { SIX_TEMPLATES, migrateTemplateId, atsCheck, keywordMatch, duplicateCv, languageTwin, deleteCv, importStartsTicked, arrangeImportedSection, mergeImportedSection, jsonBackup, parseBackup, docxBytes, crc32 } from '../src/studio.js';
 import { mergeOnSignIn, pdfFileName, planSave, readAccount } from '../src/shape.js';
 import { parseCv } from '../src/import/parse.js';
@@ -142,16 +143,31 @@ ok('JSON backup round-trips and rejects foreign files', () => {
 });
 ok('DOCX is a real zip with document.xml in reading order', () => {
   const d = doc();
-  const bytes = docxBytes(d, d.cvs[0]);
+  const bytes = docxBytes(resolve(d, d.cvs[0].id));
   assert.equal(String.fromCharCode(...bytes.slice(0, 2)), 'PK');
   const text = new TextDecoder().decode(bytes);
   assert.ok(text.includes('word/document.xml') && text.includes('Sara Ali') && text.includes('Experience'));
   assert.ok(text.indexOf('Sara Ali') < text.indexOf('Experience'));
   assert.equal(crc32(new TextEncoder().encode('123456789')), 0xcbf43926);
   const ar = doc(); ar.cvs[0].locale = 'ar';
-  const arXml = new TextDecoder().decode(docxBytes(ar, ar.cvs[0]));
+  const arXml = new TextDecoder().decode(docxBytes(resolve(ar, ar.cvs[0].id)));
   assert.ok(arXml.includes('سارة علي'));
   assert.ok(!arXml.includes('</w:rPr><w:rPr>'), 'one w:rPr per run, Arabic included');
+});
+ok('DOCX cannot leak excluded private values from the shared profile', () => {
+  const d=doc();const c=d.cvs[0];
+  d.profile.personal.email='PRIVATE_EMAIL_SENTINEL@example.com';
+  d.profile.personal.phone='PRIVATE_PHONE_SENTINEL';
+  d.profile.personal.address={en:'PRIVATE_ADDRESS_SENTINEL'};
+  d.profile.personal.links[0].url='https://example.invalid/PRIVATE_LINK_SENTINEL';
+  d.profile.experience[0].company={en:'PRIVATE_COMPANY_SENTINEL'};
+  d.profile.experience[0].bullets[0].text={en:'PRIVATE_BULLET_SENTINEL'};
+  d.profile.experience[0].start='2098-01';d.profile.experience[0].end='2099-01';
+  c.fields=Object.fromEntries(['personal.email','personal.phone','personal.links.li','experience.e1.company','experience.e1.bullets.b1','experience.e1.start','experience.e1.end'].map(p=>[p,{visible:false}]));
+  const xml=new TextDecoder().decode(docxBytes(resolve(d,c.id)));
+  assert.ok(xml.includes('Sara Ali')&&xml.includes('Accountant')&&xml.includes('Excel'));
+  assert.ok(!xml.includes('PRIVATE_')&&!xml.includes('2098')&&!xml.includes('2099'));
+  assert.throws(()=>docxBytes(d),/resolved/);
 });
 ok('sync merge: newer profile wins and conflict is reported, not hidden', () => {
   const local = doc(); local.profileUpdatedAtMillis = 200;

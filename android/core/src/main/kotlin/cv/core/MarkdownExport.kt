@@ -5,6 +5,20 @@ package cv.core
  * visibility, section order and overrides, so hidden sections/items/contact fields never appear. Port of src/export.ts, byte for byte.
  */
 object MarkdownExport {
+    /** Employer-facing Markdown uses exactly the same visible data as PDF, DOCX and plain text. */
+    fun fromResolved(resolved: ResolvedCv): String {
+        val lines = CvOutline.of(resolved).filter { it.text.isNotBlank() }.map { line ->
+            when (line.kind) {
+                CvOutline.Kind.NAME -> "# ${line.text}"
+                CvOutline.Kind.SECTION -> "\n## ${line.text}"
+                CvOutline.Kind.TITLE -> "### ${line.text}"
+                CvOutline.Kind.BULLET -> "- ${line.text}"
+                else -> line.text
+            }
+        }
+        return lines.joinToString("\n").trim() + "\n"
+    }
+
     private val EN = mapOf(
         "section.summary" to "Summary", "section.experience" to "Experience", "section.education" to "Education", "section.skills" to "Skills",
         "section.languages" to "Languages", "section.certifications" to "Certifications", "section.projects" to "Projects", "section.courses" to "Courses",

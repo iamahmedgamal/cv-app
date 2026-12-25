@@ -318,50 +318,38 @@ function zipStore(files) {
   return out;
 }
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const HEADINGS = {
-  ar: { summary: 'الملخص', experience: 'الخبرة', education: 'التعليم', skills: 'المهارات', languages: 'اللغات', courses: 'الدورات' },
-  en: { summary: 'Summary', experience: 'Experience', education: 'Education', skills: 'Skills', languages: 'Languages', courses: 'Courses' },
-};
-export function docxBytes(doc, cv) {
-  const locale = cv.locale === 'ar' ? 'ar' : 'en';
-  const rtl = locale === 'ar';
-  const P = doc.profile || {}; const personal = P.personal || {};
+/** Export only the selected, resolved CV. Never read the shared profile here: it contains hidden private fields. */
+export function docxBytes(resolved) {
+  if (!resolved?.header || !Array.isArray(resolved.sections)) throw new Error('A resolved CV is required');
+  const rtl = resolved.dir === 'rtl';
   const paras = [];
   const para = (text, { bold = false, size = 22, heading = false } = {}) => {
     if (!String(text || '').trim()) return;
-    // One w:rPr per run: OOXML allows at most one, and the Arabic path used to emit two (rtl in its own),
-    // which strict Word builds repair or refuse.
     paras.push(`<w:p><w:pPr>${rtl ? '<w:bidi/>' : ''}${heading ? '<w:spacing w:before="240" w:after="80"/>' : ''}</w:pPr>` +
       `<w:r><w:rPr>${rtl ? '<w:rtl/>' : ''}${bold || heading ? '<w:b/>' : ''}<w:sz w:val="${heading ? 26 : size}"/></w:rPr>` +
       `<w:t xml:space="preserve">${esc(text)}</w:t></w:r></w:p>`);
   };
-  para(txt(personal.fullName, locale), { bold: true, size: 36 });
-  para(txt(personal.headline, locale));
-  para([personal.email, personal.phone, txt(personal.city, locale), txt(personal.country, locale),
-    ...((personal.links || []).map(l => l.url).filter(Boolean))].filter(Boolean).join(' | '));
-  const visible = (cv.sections || []).filter(s => s.visible !== false).sort((a, b) => a.order - b.order).map(s => s.kind);
-  for (const kind of visible) {
-    if (kind === 'summary') { para(HEADINGS[locale].summary, { heading: true }); para(txt(P.summary, locale)); }
-    if (kind === 'experience') {
-      para(HEADINGS[locale].experience, { heading: true });
-      for (const e of P.experience || []) {
-        para([txt(e.title, locale), txt(e.company, locale), txt(e.location, locale)].filter(Boolean).join(' — '), { bold: true });
-        para([e.start, e.end].filter(Boolean).join(' – '));
-        for (const b of e.bullets || []) para(`• ${txt(b.text, locale)}`);
+  const text = runs => (runs || []).map(r => r.text).join('').replace(/[\u2066-\u2069]/g, '');
+  para(text(resolved.header.name), { bold: true, size: 36 });
+  para(text(resolved.header.headline));
+  for (const c of resolved.header.contacts) para(text(c.runs));
+  for (const section of resolved.sections) {
+    para(text([section.title]), { heading: true });
+    const tags = section.items.length && section.items.every(i => i.lines.length === 1 && i.lines[0].role === 'tag');
+    if (tags) {
+      const items = section.items.map(i=>i.lines[0]);
+      const ungrouped = items.filter(i=>!i.group);
+      para(ungrouped.map(i=>text(i.runs)).join(' · '));
+      let group = null, names = [];
+      const flush = () => { if (group != null) { para(group+':', {bold:true}); para(names.join(' · ')); } };
+      for (const item of items.filter(i=>i.group)) {
+        const label=text(item.group);
+        if (label !== group) { flush(); group=label; names=[]; }
+        names.push(text(item.runs));
       }
-    }
-    if (kind === 'education') {
-      para(HEADINGS[locale].education, { heading: true });
-      for (const e of P.education || []) {
-        para([txt(e.degree, locale), txt(e.field, locale), txt(e.school, locale)].filter(Boolean).join(' — '), { bold: true });
-        para([[e.start, e.end].filter(Boolean).join(' – '), txt(e.grade, locale)].filter(Boolean).join(' | '));
-      }
-    }
-    if (kind === 'skills') { para(HEADINGS[locale].skills, { heading: true }); para((P.skills || []).map(s => txt(s.name, locale)).filter(Boolean).join('، ')); }
-    if (kind === 'languages') { para(HEADINGS[locale].languages, { heading: true }); para((P.languages || []).map(l => [txt(l.name, locale), l.level].filter(Boolean).join(': ')).filter(Boolean).join(' | ')); }
-    if (kind === 'courses') {
-      para(HEADINGS[locale].courses, { heading: true });
-      for (const c of P.courses || []) para([txt(c.name, locale), txt(c.provider, locale), c.date].filter(Boolean).join(' — '));
+      flush();
+    } else for (const item of section.items) for (const line of item.lines) {
+      para((line.role==='bullet'?'• ':'')+text(line.runs), {bold:line.role==='title'});
     }
   }
   const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +

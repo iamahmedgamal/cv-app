@@ -1,4 +1,10 @@
 {
+  "ui.studio.dateRange": "Full date range",
+  "ui.studio.addressJson": "Full address (JSON Resume only)",
+  "ui.studio.urlJson": "Link (JSON Resume only)",
+  "ui.studio.headerNotice": "Name and headline currently appear when entered. Choose other contact details individually.",
+  "ui.studio.jsonNotice": "JSON Resume is a structured CV, not a backup. Its optional address and project links may differ from the PDF. Hidden fields remain excluded.",
+  "ui.studio.backupPrivacy": "Private backup: includes hidden details and all CV versions. Do not send this file to employers.",
   "ui.studio.versions": "CV versions",
   "ui.studio.workspace": "YOUR CV WORKSPACE",
   "ui.studio.intro": "Make your experience count.",
