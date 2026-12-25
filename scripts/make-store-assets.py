@@ -83,7 +83,7 @@ def feature_arabic(path, names):
         for poly in [[(16,12),(28,12),(28,52),(64,52),(64,64),(16,64)],[(36,12),(64,12),(56,24),(36,24)],[(36,32),(56,32),(48,44),(36,44)]]:
             d.polygon([(x+u*scale,y+v*scale) for u,v in poly],fill=BRAND)
     symbol(891,75,1.15)
-    d.text((876,82),names["name_ar"],font=f(48,True),fill=BRAND,anchor="rt",direction="rtl")
+    d.text((876,82),names["name_ar"],font=f(48,True),fill=BRAND,anchor="rt",direction="ltr")
     d.text((970,195),"اعرض خبرتك",font=f(46,True),fill=INK,anchor="rt",direction="rtl")
     d.text((970,252),"بشكل أوضح.",font=f(46,True),fill=INK,anchor="rt",direction="rtl")
     d.text((970,330),"سيرة ذاتية · بالعربية والإنجليزية",font=f(24),fill=MUTED_TEXT,anchor="rt",direction="rtl")

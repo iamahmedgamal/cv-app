@@ -17,10 +17,10 @@ class BrandIdentityTest {
         assertEquals("CVLineo",ctx.getString(R.string.app_name))
         assertTrue(UiStrings(ctx).get("en","ui.about.p1").contains("CVLineo"))
     }
-    @Test @Config(qualifiers="ar") fun arabicLabelAndAboutUseApprovedTransliteration() {
+    @Test @Config(qualifiers="ar") fun arabicLabelAndAboutUseExactLatinBrand() {
         val ctx=RuntimeEnvironment.getApplication()
-        assertEquals("سي في لينيو",ctx.getString(R.string.app_name))
-        assertTrue(UiStrings(ctx).get("ar","ui.about.p1").contains("سي في لينيو"))
+        assertEquals("CVLineo",ctx.getString(R.string.app_name))
+        assertTrue(UiStrings(ctx).get("ar","ui.about.p1").contains("CVLineo"))
     }
     @Test fun launcherAndUiMarkUseApprovedAdaptiveResources() {
         val ctx=RuntimeEnvironment.getApplication()

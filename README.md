@@ -1,6 +1,6 @@
 # CVLineo — Resume Builder
 
-CVLineo (سي في لينيو) is the bilingual resume builder. This product repository contains the native Android app, browser editor and landing page, shared contracts, and PDF engine. The user-facing name changes independently of the existing technical package, repository, storage and domain identifiers.
+CVLineo is the bilingual resume builder. This product repository contains the native Android app, browser editor and landing page, shared contracts, and PDF engine. The user-facing name changes independently of the existing technical package, repository, storage and domain identifiers.
 
 ## Layout
 

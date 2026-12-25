@@ -1279,7 +1279,7 @@ function shell() {
   app.replaceChildren(
     h('header',{class:'topbar'},
       h('div',{class:'brand-line'},
-        h('a',{class:'brand',href:'./index.html'},h('span',{class:'cv-mark mini-mark','aria-hidden':'true'},h('img',{src:'./brand/mark-forest.svg',alt:''})),h('span',{id:'workspace-brand',class:'mark'},displayBrand(uiLang)),h('span',{class:'tag'},'v'+APP_VERSION)),
+        h('a',{class:'brand',href:'./index.html'},h('span',{class:'cv-mark mini-mark','aria-hidden':'true'},h('img',{src:'./brand/mark-forest.svg',alt:''})),h('span',{id:'workspace-brand',class:'mark',dir:'ltr'},displayBrand(uiLang)),h('span',{class:'tag'},'v'+APP_VERSION)),
         h('div',{class:'account-tools'},h('button',{id:'lang-toggle',class:'ghost',type:'button',onclick:()=>{uiLang=uiLang==='ar'?'en':'ar';persistUiLang();paintChrome();rerender();showView(view);paintSync();schedulePreview();}}),
           h('button',{id:'account',class:'ghost',type:'button',onclick:accountClick}))),
       h('div',{class:'workspace-bar'},

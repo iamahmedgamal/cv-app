@@ -68,7 +68,7 @@ try{
   for(const width of [320,1280]){
    const p=await page(width,width===320?740:900,lang);
    await p.goto(base+'/index.html',{waitUntil:'networkidle0'}); await p.evaluate(()=>document.fonts.ready);
-   assert.equal(await p.$eval('html',el=>el.dir),lang==='ar'?'rtl':'ltr');assert.equal(await p.$eval('#brand-name',el=>el.textContent),lang==='ar'?'سي في لينيو':'CVLineo');assert.match(await p.title(),/CVLineo/);assert.ok(await p.$eval('#brand-lockup',e=>e.complete&&e.naturalWidth>0)); await noOverflow(p,'landing '+lang+' '+width);
+   assert.equal(await p.$eval('html',el=>el.dir),lang==='ar'?'rtl':'ltr');assert.equal(await p.$eval('#brand-name',el=>el.textContent),'CVLineo');assert.match(await p.title(),/CVLineo/);assert.equal(await p.$eval('#brand-name',el=>el.dir),'ltr');assert.ok(await p.$eval('#brand-lockup',e=>e.complete&&e.naturalWidth>0)); await noOverflow(p,'landing '+lang+' '+width);
    assert.equal(await p.$eval('#open-hero',el=>new URL(el.href).searchParams.get('lang')),lang);
    assert.ok((await p.$eval('.sample-sheet',el=>el.getBoundingClientRect().width))>180);
    await shot(p,'landing-'+lang+'-'+width);n++;console.log('ok',n,'landing',lang,width);
@@ -93,12 +93,12 @@ try{
  n++;console.log('ok',n,'real Typst PDF, extracted name/headline and matching',pages,'page(s)');
  // Desktop chrome labels must change too, not only form labels.
  await desktop.click('#lang-toggle');
- assert.equal(await desktop.$eval('html',el=>el.dir),'rtl');assert.equal(await desktop.$eval('#workspace-brand',el=>el.textContent),'سي في لينيو');assert.match(await desktop.$eval('#download',el=>el.textContent),/[\u0600-\u06ff]/);
+ assert.equal(await desktop.$eval('html',el=>el.dir),'rtl');assert.equal(await desktop.$eval('#workspace-brand',el=>el.textContent),'CVLineo');assert.match(await desktop.$eval('#download',el=>el.textContent),/[\u0600-\u06ff]/);
  n++;console.log('ok',n,'language switches whole workspace chrome');
  await desktop.browserContext().close();
  const mobile=await page(320,740,'ar'); await seed(mobile,'ar');
  await mobile.goto(base+'/app.html?lang=ar',{waitUntil:'domcontentloaded'});
- await mobile.waitForSelector('#section-personal');assert.equal(await mobile.$eval('#workspace-brand',el=>el.textContent),'سي في لينيو');await mobile.evaluate(()=>document.fonts.ready);await noOverflow(mobile,'mobile RTL workspace');
+ await mobile.waitForSelector('#section-personal');assert.equal(await mobile.$eval('#workspace-brand',el=>el.textContent),'CVLineo');assert.equal(await mobile.$eval('#workspace-brand',el=>el.dir),'ltr');await mobile.evaluate(()=>document.fonts.ready);await noOverflow(mobile,'mobile RTL workspace');
  await shot(mobile,'editor-ar-320');
  assert.equal(await mobile.$eval('.workspace-intro h1, .work-kicker + h1',el=>el.textContent),'سيرتي');
  await mobile.click('#preview-tab');

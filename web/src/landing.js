@@ -1,7 +1,7 @@
-import { APP_NAME, APP_NAME_AR, APP_VERSION, displayBrand } from './brand.js';
+import { APP_NAME, APP_VERSION, displayBrand } from './brand.js';
 const TEXT = {
   ar:{
-    title:APP_NAME_AR+' — CVLineo | سيرة ذاتية بالعربية والإنجليزية', eyebrow:'سيرة مهنية · بالعربية والإنجليزية',
+    title:APP_NAME+' | سيرة ذاتية بالعربية والإنجليزية', eyebrow:'سيرة مهنية · بالعربية والإنجليزية',
     h1:'قدّم خبرتك في سيرة ذاتية تستحق القراءة.', lede:'أنشئ سيرتك الذاتية من الصفر أو استورد ملفك السابق. تحكّم في الحقول والقالب واللغة، وعاين الملف قبل تنزيله.',
     open:'افتح المحرر',hero:'ابدأ دون حساب',quiet:'مجاني · لا حساب إلزامي · الاستيراد على جهازك',lang:'English',navHow:'كيف يعمل؟',seeHow:'تعرّف على الخطوات',
     stageTitle:'معاينة توضيحية',stageFormat:'A4 · PDF',stageWidget:'قالب بعمود واحد',stageReady:'نص قابل للقراءة',
