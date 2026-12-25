@@ -1,7 +1,7 @@
 //! Exact Kotlin ABI, implemented using public JNI crate API; never unwind across C/JNI.
-use crate::{render, RenderError};
+use crate::{render, render_level_photo, RenderError, PHOTO_LIMIT};
 use jni::objects::{JByteArray, JClass, JObject, JObjectArray, JString, JValue};
-use jni::sys::{jint, jobject};
+use jni::sys::{jdouble, jint, jobject};
 use jni::JNIEnv;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::ptr;
@@ -11,7 +11,13 @@ fn string(env: &mut JNIEnv<'_>, s: &JString<'_>, name: &str) -> Result<String, R
     if s.is_null() { return Err(RenderError(format!("{name} is required"))); }
     Ok(env.get_string(s).map_err(jerr)?.into())
 }
-fn render_inner<'local>(env: &mut JNIEnv<'local>, template: JString<'local>, data: JString<'local>, level: jint, fonts: JObjectArray<'local>, hash: JString<'local>, foot: jint) -> Result<jobject, RenderError> {
+struct PhotoArgs<'local> {
+    bytes: JByteArray<'local>,
+    size_mm: jdouble,
+    shape: JString<'local>,
+}
+
+fn render_inner<'local>(env: &mut JNIEnv<'local>, template: JString<'local>, data: JString<'local>, level: jint, fonts: JObjectArray<'local>, hash: JString<'local>, foot: jint, photo: Option<PhotoArgs<'local>>) -> Result<jobject, RenderError> {
     let template = string(env, &template, "template")?;
     let data = string(env, &data, "resolved CV")?;
     let hash = string(env, &hash, "template hash")?;
@@ -25,13 +31,24 @@ fn render_inner<'local>(env: &mut JNIEnv<'local>, template: JString<'local>, dat
         if n < 1 || n > 886_628 { return Err(RenderError("unexpected PDF font size".into())); }
         bytes.push(env.convert_byte_array(&arr).map_err(jerr)?);
     }
-    let out = render(&template, &data, level, bytes, &hash, foot)?;
+    let out = if let Some(photo) = photo {
+        if photo.bytes.is_null() { return Err(RenderError("photo bytes required".into())); }
+        let len = env.get_array_length(&photo.bytes).map_err(jerr)?;
+        if len < 1 || len as usize > PHOTO_LIMIT {
+            return Err(RenderError("photo size outside supported bounds".into()));
+        }
+        let shape = string(env, &photo.shape, "photo shape")?;
+        let raster = env.convert_byte_array(&photo.bytes).map_err(jerr)?;
+        render_level_photo(&template, &data, level, bytes, &hash, foot, raster, photo.size_mm, &shape)?
+    } else {
+        render(&template, &data, level, bytes, &hash, foot)?
+    };
     let pdf = JObject::from(env.byte_array_from_slice(&out.pdf).map_err(jerr)?);
     let obj = env.new_object("com/cvapp/pdf/RenderOut", "([BI)V", &[JValue::Object(&pdf), JValue::Int(out.page_count as jint)]).map_err(jerr)?;
     Ok(obj.into_raw())
 }
-fn entry<'local>(mut env: JNIEnv<'local>, template: JString<'local>, data: JString<'local>, level: jint, fonts: JObjectArray<'local>, hash: JString<'local>, foot: jint) -> jobject {
-    let result = catch_unwind(AssertUnwindSafe(|| render_inner(&mut env, template, data, level, fonts, hash, foot)));
+fn entry<'local>(mut env: JNIEnv<'local>, template: JString<'local>, data: JString<'local>, level: jint, fonts: JObjectArray<'local>, hash: JString<'local>, foot: jint, photo: Option<PhotoArgs<'local>>) -> jobject {
+    let result = catch_unwind(AssertUnwindSafe(|| render_inner(&mut env, template, data, level, fonts, hash, foot, photo)));
     match result {
         Ok(Ok(obj)) => obj,
         failed => {
@@ -47,10 +64,22 @@ fn entry<'local>(mut env: JNIEnv<'local>, template: JString<'local>, data: JStri
 
 #[no_mangle]
 pub extern "system" fn Java_com_cvapp_pdf_TypstNative_renderLevel<'local>(env: JNIEnv<'local>, _class: JClass<'local>, template: JString<'local>, data: JString<'local>, level: jint, fonts: JObjectArray<'local>, hash: JString<'local>) -> jobject {
-    entry(env, template, data, level, fonts, hash, 0)
+    entry(env, template, data, level, fonts, hash, 0, None)
 }
 
 #[no_mangle]
 pub extern "system" fn Java_com_cvapp_pdf_TypstNative_renderLevelFoot<'local>(env: JNIEnv<'local>, _class: JClass<'local>, template: JString<'local>, data: JString<'local>, level: jint, fonts: JObjectArray<'local>, hash: JString<'local>, foot: jint) -> jobject {
-    entry(env, template, data, level, fonts, hash, foot)
+    entry(env, template, data, level, fonts, hash, foot, None)
+}
+
+/// Additive ABI: old renderLevel/renderLevelFoot remain unchanged. Size is double
+/// because the web accepts fractional millimetres; no implicit fitting here.
+#[no_mangle]
+pub extern "system" fn Java_com_cvapp_pdf_TypstNative_renderLevelPhoto<'local>(
+    env: JNIEnv<'local>, _class: JClass<'local>, template: JString<'local>, data: JString<'local>,
+    level: jint, fonts: JObjectArray<'local>, hash: JString<'local>, foot: jint,
+    photo_bytes: JByteArray<'local>, photo_size_mm: jdouble, photo_shape: JString<'local>,
+) -> jobject {
+    entry(env, template, data, level, fonts, hash, foot,
+        Some(PhotoArgs { bytes: photo_bytes, size_mm: photo_size_mm, shape: photo_shape }))
 }

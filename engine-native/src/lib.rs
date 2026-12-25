@@ -15,6 +15,9 @@ use typst::utils::LazyHash;
 use typst::{Library, LibraryExt, World};
 
 mod jni_bridge;
+mod photo;
+use photo::Photo;
+pub use photo::PHOTO_LIMIT;
 
 // Exact PDF-only font set checked against contracts/fonts.lock.json and Android's FontPack.
 // Accept byte arrays in any order (the wrapper's temp CLI filenames are f0.ttf etc.), but build
@@ -93,19 +96,26 @@ struct MemoryWorld {
     book: LazyHash<FontBook>,
     source: Source,
     raw: Bytes,
+    photo: Option<Bytes>,
     fonts: Vec<Font>,
     now: DateTime<Utc>,
 }
 impl MemoryWorld {
-    fn new(template: &str, data: &str, hash: &str, level: i32, foot: i32, fonts: Vec<Font>, now: DateTime<Utc>) -> Self {
+    fn new(template: &str, data: &str, hash: &str, level: i32, foot: i32, fonts: Vec<Font>, now: DateTime<Utc>, photo: Option<Photo>) -> Self {
         let mut inputs = Dict::new();
         for (key, value) in [("data", data.to_owned()), ("level", level.to_string()), ("foot", foot.to_string()), ("tplhash", hash[..12].to_owned())] {
             inputs.insert(Str::from(key), Value::Str(Str::from(value)));
         }
+        let photo = photo.map(|p| {
+            for (key, value) in [("photo", "1".to_owned()), ("psize", p.size_mm.to_string()), ("pshape", p.shape)] {
+                inputs.insert(Str::from(key), Value::Str(Str::from(value)));
+            }
+            Bytes::new(p.bytes)
+        });
         let library = LazyHash::new(Library::builder().with_inputs(inputs).build());
         let book = LazyHash::new(FontBook::from_fonts(fonts.iter()));
         let id = FileId::new(None, VirtualPath::new("/template.typ"));
-        Self { library, book, source: Source::new(id, template.to_owned()), raw: Bytes::new(template.as_bytes().to_vec()), fonts, now }
+        Self { library, book, source: Source::new(id, template.to_owned()), raw: Bytes::new(template.as_bytes().to_vec()), photo, fonts, now }
     }
 }
 impl World for MemoryWorld {
@@ -116,7 +126,10 @@ impl World for MemoryWorld {
         if id == self.main() { Ok(self.source.clone()) } else { Err(FileError::AccessDenied) }
     }
     fn file(&self, id: FileId) -> FileResult<Bytes> {
-        if id == self.main() { Ok(self.raw.clone()) } else { Err(FileError::AccessDenied) }
+        if id == self.main() { Ok(self.raw.clone()) }
+        else if id == FileId::new(None, VirtualPath::new("/photo.img")) {
+            self.photo.clone().ok_or(FileError::AccessDenied)
+        } else { Err(FileError::AccessDenied) }
     }
     fn font(&self, index: usize) -> Option<Font> { self.fonts.get(index).cloned() }
     fn today(&self, offset: Option<i64>) -> Option<Datetime> {
@@ -146,10 +159,30 @@ fn check_pdf(pdf: &[u8], template_hash: &str) -> Result<(), RenderError> {
 /// `foot=0` is the old JNI behavior. `foot=1` reserves the footer strip through the actual input.
 /// Returns raw upstream PDF: existing Kotlin NativePost patches /Suspects and verifies sanity.
 pub fn render(template: &str, data: &str, level: i32, font_bytes: Vec<Vec<u8>>, tpl_hash: &str, foot: i32) -> Result<Rendered, RenderError> {
+    render_with_photo(template, data, level, font_bytes, tpl_hash, foot, None)
+}
+
+/// One photo candidate at an explicit fit level and footer flag. The caller owns
+/// the no-extra-page policy: first render without photo, then shrink/drop as needed.
+/// No photo data is kept on disk or retained across calls.
+pub fn render_level_photo(template: &str, data: &str, level: i32, font_bytes: Vec<Vec<u8>>, tpl_hash: &str, foot: i32,
+                          photo_bytes: Vec<u8>, photo_size_mm: f64, photo_shape: &str) -> Result<Rendered, RenderError> {
+    let photo = Photo::new(photo_bytes, photo_size_mm, photo_shape)?;
+    render_with_photo(template, data, level, font_bytes, tpl_hash, foot, Some(photo))
+}
+
+fn render_with_photo(template: &str, data: &str, level: i32, font_bytes: Vec<Vec<u8>>, tpl_hash: &str, foot: i32, photo: Option<Photo>) -> Result<Rendered, RenderError> {
     let actual = validate_input(template, data, level, foot, tpl_hash)?;
+    if photo.is_some() {
+        // The resolver decides visibility. Never mount a photo for a hidden/missing ref.
+        let doc: JsonValue = serde_json::from_str(data).map_err(|_| err("resolved CV is not valid JSON"))?;
+        if doc.get("header").and_then(|h| h.get("photo")).and_then(JsonValue::as_str).is_none_or(|r| r.trim().is_empty()) {
+            return Err(err("visible photo reference required"));
+        }
+    }
     let fonts = verified_fonts(font_bytes)?;
     let now = Utc::now();
-    let world = MemoryWorld::new(template, data, &actual, level, foot, fonts, now);
+    let world = MemoryWorld::new(template, data, &actual, level, foot, fonts, now, photo);
     let result = typst::compile::<PagedDocument>(&world);
     // Do not log diagnostics that might contain user-entered names/content. The error remains explicit.
     let document = result.output.map_err(|d| err(format!("Typst compile failed ({} diagnostics)", d.len())))?;
