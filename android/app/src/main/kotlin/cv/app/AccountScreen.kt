@@ -2,6 +2,7 @@ package cv.app
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,9 +32,14 @@ fun AccountScreen(vm: AppViewModel, controller: AccountController, back: () -> U
     // it was not told, and Unknown stays on screen while the app is still asking.
     var state by remember(controller) { mutableStateOf(controller.state()) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var deletionUid by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var deleteError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val currentUid = (state as? AccountState.SignedIn)?.account?.id
+    LaunchedEffect(currentUid, deletionUid) {
+        if (deletionUid != null && currentUid != deletionUid) confirmDelete = false
+    }
     DisposableEffect(controller) {
         val unsubscribe = controller.observe { state = it }
         onDispose { unsubscribe() }
@@ -77,7 +83,7 @@ fun AccountScreen(vm: AppViewModel, controller: AccountController, back: () -> U
                     // Deleting the account lives here and nowhere else: the screen lists what goes before the button,
                     // and the deletion itself is the wipe, then the device, then the account.
                     item {
-                        SecondaryButton(env.t("ui.account.delete"), { deleteError = null; confirmDelete = true }, Modifier.fillMaxWidth())
+                        SecondaryButton(env.t("ui.account.delete"), { if (!busy) { deleteError = null; deletionUid = uid; confirmDelete = true } }, Modifier.fillMaxWidth())
                     }
                 }
 
@@ -90,8 +96,8 @@ fun AccountScreen(vm: AppViewModel, controller: AccountController, back: () -> U
             }
         }
     }
-    if (confirmDelete) {
-        val inventory = remember { vm.deletionInventory() }
+    if (confirmDelete && deletionUid == currentUid && deletionUid != null) {
+        val inventory = remember(deletionUid) { vm.deletionInventory() }
         AlertDialog(
             onDismissRequest = { if (!busy) confirmDelete = false },
             title = { Text(env.t("ui.account.deleteTitle")) },
@@ -107,13 +113,13 @@ fun AccountScreen(vm: AppViewModel, controller: AccountController, back: () -> U
             confirmButton = {
                 TextButton(enabled = !busy, onClick = {
                     busy = true; deleteError = null
-                    val uid = (state as? AccountState.SignedIn)?.account?.id
-                    if (uid == null) { busy = false; confirmDelete = false } else scope.launch {
+                    val uid = deletionUid
+                    if (uid == null || (controller.state() as? AccountState.SignedIn)?.account?.id != uid) { busy = false; confirmDelete = false } else scope.launch {
                         val wiped = runCatching { vm.deleteAccount(uid) }
                         if (wiped.isFailure) { busy = false; deleteError = "ui.account.deleteFailed"; return@launch }
                         val ctl = controller as? GoogleAccountController
                         if (ctl == null) { busy = false; confirmDelete = false; state = controller.state(); return@launch }
-                        ctl.deleteAccount { err ->
+                        ctl.deleteAccount(uid) { err ->
                             busy = false; deleteError = err
                             // The dialog closes on success only. On failure it stays open with the reason, and the
                             // same reason is already on the page behind it for when it is dismissed.

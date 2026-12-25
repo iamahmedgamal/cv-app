@@ -45,20 +45,27 @@ class DeleteAccountScreenTest {
     }
 
     /** The controller is the screen's only source of truth, so the test drives it rather than the screen's state. */
-    private class ShownAccount(private val shown: AccountState) : AccountController {
+    private class ShownAccount(private var shown: AccountState) : AccountController {
+        private var listener: ((AccountState) -> Unit)? = null
+        override fun observe(listener: (AccountState) -> Unit): () -> Unit {
+            this.listener = listener; listener(shown);return { this.listener = null }
+        }
+        fun change(next: AccountState) { shown = next; listener?.invoke(next) }
         override fun state() = shown
         override fun signIn() {}
         override fun signOut() {}
     }
 
-    private fun show(vm: AppViewModel, state: AccountState = AccountState.SignedIn(Account("u1", "ahmed@example.com", "أحمد جمال"))) {
+    private fun show(vm: AppViewModel, state: AccountState = AccountState.SignedIn(Account("u1", "ahmed@example.com", "أحمد جمال"))): ShownAccount {
+        val controller = ShownAccount(state)
         val app = RuntimeEnvironment.getApplication()
         rule.setContent {
             AppTheme(vm, AppFonts(app), "ar", "light") {
-                AccountScreen(vm, ShownAccount(state), {})
+                AccountScreen(vm, controller, {})
             }
         }
         rule.waitForIdle()
+        return controller
     }
 
     @Test fun theDialogIsNotThereUntilTheButtonIsPressed() {
@@ -92,5 +99,18 @@ class DeleteAccountScreenTest {
         rule.onNode(isDialog()).assertDoesNotExist()
         rule.onNode(hasText(vm.t("ui.account.delete"))).assertIsDisplayed()
         rule.onNodeWithText("ahmed@example.com").assertIsDisplayed()
+    }
+
+    @Test fun accountSwitchInvalidatesTheOldDestructiveConfirmation() {
+        val (vm, _) = seeded()
+        val controller = show(vm)
+        rule.onNode(hasText(vm.t("ui.account.delete"))).performClick()
+        rule.waitForIdle()
+        rule.onNode(isDialog()).assertIsDisplayed()
+        rule.runOnIdle { controller.change(AccountState.SignedIn(Account("u2","other@example.com","Other"))) }
+        rule.waitForIdle()
+        rule.onNode(isDialog()).assertDoesNotExist()
+        rule.onNodeWithText("other@example.com").assertIsDisplayed()
+        rule.onNodeWithText(vm.t("ui.account.deleteConfirm")).assertDoesNotExist()
     }
 }

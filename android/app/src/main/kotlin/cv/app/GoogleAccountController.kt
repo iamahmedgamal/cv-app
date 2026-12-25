@@ -22,7 +22,8 @@ class GoogleAccountController(
         .requestEmail().build())
     private var current: AccountState = AccountState.Unknown
     /** Set while a deletion is waiting for the fresh sign-in Firebase demands. */
-    private var afterReauth: ((String?) -> Unit)? = null
+    private data class PendingDeletion(val identity: DeletionIdentity, val onDone: (String?) -> Unit)
+    private var afterReauth: PendingDeletion? = null
     private val listeners = linkedSetOf<(AccountState) -> Unit>()
     private val authListener = FirebaseAuth.AuthStateListener { changed ->
         val u = changed.currentUser
@@ -46,11 +47,11 @@ class GoogleAccountController(
             val account = GoogleSignIn.getSignedInAccountFromIntent(data).result
             val token = account.idToken ?: error("no identity token")
             val credential = GoogleAuthProvider.getCredential(token, null)
-            if (reauth != null) { reauthenticateThenDelete(credential, reauth); return }
+            if (reauth != null) { afterReauth = null; reauthenticateThenDelete(credential, reauth); return }
             auth.signInWithCredential(credential)
                 .addOnFailureListener { update(AccountState.Failed("ui.account.failed")) }
         } catch (_: Exception) {
-            if (reauth != null) { afterReauth = null; reauth("ui.account.deleteFailed"); return }
+            if (reauth != null) { afterReauth = null; reauth.onDone("ui.account.deleteFailed"); return }
             update(AccountState.Failed("ui.account.failed"))
         }
     }
@@ -59,13 +60,15 @@ class GoogleAccountController(
      * Delete the auth account itself, after the data is gone. Firebase requires a fresh sign-in for this; when it asks,
      * the Google flow is launched once and the deletion finishes in [result]. The callback gets an error key or null.
      */
-    fun deleteAccount(onDone: (String?) -> Unit) {
-        val user = auth.currentUser ?: return onDone(null)
+    fun deleteAccount(expectedUid: String, onDone: (String?) -> Unit) {
+        val identity = DeletionIdentity(expectedUid) { auth.currentUser?.uid }
+        val user = identity.match(auth.currentUser) { it.uid } ?: return onDone("ui.account.deleteFailed")
         user.delete().addOnCompleteListener { task ->
             when {
-                task.isSuccessful -> { signOut(); onDone(null) }
+                task.isSuccessful -> { if (identity.mayFinalize()) signOut(); onDone(null) }
                 task.exception is FirebaseAuthRecentLoginRequiredException -> {
-                    afterReauth = onDone
+                    if (!identity.isCurrent()) { onDone("ui.account.deleteFailed"); return@addOnCompleteListener }
+                    afterReauth = PendingDeletion(identity, onDone)
                     launch(google.signInIntent)
                 }
                 else -> onDone("ui.account.deleteFailed")
@@ -73,14 +76,20 @@ class GoogleAccountController(
         }
     }
 
-    private fun reauthenticateThenDelete(credential: com.google.firebase.auth.AuthCredential, onDone: (String?) -> Unit) {
-        val user = auth.currentUser
-        if (user == null) { afterReauth = null; return onDone("ui.account.deleteFailed") }
+    private fun reauthenticateThenDelete(credential: com.google.firebase.auth.AuthCredential, pending: PendingDeletion) {
+        val identity = pending.identity
+        val onDone = pending.onDone
+        val user = identity.match(auth.currentUser) { it.uid } ?: return onDone("ui.account.deleteFailed")
         user.reauthenticate(credential).addOnCompleteListener { reauth ->
-            if (!reauth.isSuccessful) { afterReauth = null; return@addOnCompleteListener onDone("ui.account.deleteFailed") }
+            if (!reauth.isSuccessful || !identity.isCurrent()) {
+                return@addOnCompleteListener onDone("ui.account.deleteFailed")
+            }
+            // Delete the original, captured Firebase user only while that identity is still current.
             user.delete().addOnCompleteListener { del ->
-                afterReauth = null
-                if (del.isSuccessful) { signOut(); onDone(null) } else onDone("ui.account.deleteFailed")
+                if (del.isSuccessful) {
+                    if (identity.mayFinalize()) signOut()
+                    onDone(null)
+                } else onDone("ui.account.deleteFailed")
             }
         }
     }
