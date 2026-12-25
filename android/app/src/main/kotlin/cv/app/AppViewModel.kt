@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import android.util.Base64
+import app.cv.pdf.FontPack
 import cv.core.PhotoMigration
 import cv.core.Backup
 import cv.core.CoverLetter
@@ -625,7 +626,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val layoutSources: Map<String,String> by lazy {
         if(BuildConfig.CV_OFFLINE_LAB) LayoutVersion.hashes.mapValues{(id,hash)->
             getApplication<Application>().assets.open("$id.typ").bufferedReader().use{it.readText()}.also { source ->
-                check(app.cv.pdf.FontPack.sha256(source.toByteArray(Charsets.UTF_8))==hash){"Layout hash mismatch"}
+                check(FontPack.sha256(source.toByteArray(Charsets.UTF_8))==hash){"Layout hash mismatch"}
             }
         } else emptyMap()
     }
