@@ -621,6 +621,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         getApplication<Application>().assets.open("pdf/template.typ").bufferedReader().use { it.readText() }
     }
 
+    private val layoutSources: Map<String,String> by lazy {
+        if(BuildConfig.CV_OFFLINE_LAB) LayoutVersion.hashes.mapValues{(id,hash)->
+            getApplication<Application>().assets.open("$id.typ").bufferedReader().use{it.readText()}.also { source ->
+                check(app.cv.pdf.FontPack.sha256(source.toByteArray(Charsets.UTF_8))==hash){"Layout hash mismatch"}
+            }
+        } else emptyMap()
+    }
+
     private val pageMm: Map<String, Pair<Double, Double>> by lazy {
         val page = kotlinx.serialization.json.Json.parseToJsonElement(tokensJson).jsonObject["page"]?.jsonObject ?: return@lazy emptyMap()
         val out = LinkedHashMap<String, Pair<Double, Double>>()
@@ -641,7 +649,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val selected=route as? LayoutVersion.Route.Selected
         val colours=if(selected!=null)LayoutVersion.colours(selected)else tokens.templateColours
         val accent = styleStr("accent") ?: colours[cv.templateId] ?: "#141414"
-        val source=if(selected!=null)getApplication<Application>().assets.open("${selected.version}.typ").bufferedReader().use{it.readText()}else templateText
+        val source=if(selected!=null)layoutSources.getValue(selected.version)else templateText
         val scale = styleStr("fontSizeScale")?.toDoubleOrNull() ?: 1.0
         return RenderSnapshot.build(
             templateText = source, lookId = cv.templateId, marginsKey = styleStr("margins") ?: "normal",
@@ -658,7 +666,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun applyTemplate(cvId: String, templateId: String) {
         val cv = _doc.value.cvs.firstOrNull { it.id == cvId } ?: return
         val route=if(BuildConfig.CV_OFFLINE_LAB)VersionedResolver.route(cv) as? LayoutVersion.Route.Selected else null
-        if(BuildConfig.CV_OFFLINE_LAB && route==null)return
+        if(BuildConfig.CV_OFFLINE_LAB && route==null){
+            if(templateId in LayoutVersion.templateIds)edit(cvId){d->d.copy(cvs=d.cvs.map{if(it.id==cvId)it.copy(templateId=templateId,render=null,style=layoutStyle(it,"choice-required","a").let{kotlinx.serialization.json.JsonObject(it.filterKeys{k->k!="variant"})})else it})}
+            return
+        }
         val style=if(route!=null) layoutStyle(cv,route.version,route.variant) else cv.style
         val next = cv.copy(templateId = templateId, style=style, render=if(route!=null)null else cv.render)
         val block = snapshotFor(next, RenderSnapshot.levelOf(cv.render) ?: 0)

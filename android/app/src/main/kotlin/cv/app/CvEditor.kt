@@ -466,7 +466,7 @@ private fun DesignTab(vm: AppViewModel, cv: CvView) {
             fun choose(v:String,variant:String){if(selected?.let{it.version==v&&it.variant==variant}==true)return;if(cv.render!=null)pending=v to variant else vm.chooseLayout(id,v,variant)}
             RowTitle(if(ar)"إصدار التصميم" else "Layout version")
             ChipRow(listOf("native-legacy" to (if(ar)"التطبيق السابق" else "Previous Android"),"web-legacy" to (if(ar)"الموقع السابق" else "Previous website"),"ats-v3" to (if(ar)"التصميم الجديد (تجريبي)" else "New layout (test)")),selected?.version?:""){v->choose(v,if(v=="native-legacy")"a" else selected?.variant?:"b")}
-            if(selected==null)Muted(if(ar)"اختر التصميم الأصلي قبل تصدير السيرة." else "Choose the original layout before export.")
+            if(selected==null)Muted(if((route as? LayoutVersion.Route.Blocked)?.reason=="unsupported-template"){if(ar)"اختر قالبًا معروفًا أولاً، ثم إصدار التصميم." else "Choose a supported template first, then its layout version."}else if(ar)"اختر التصميم الأصلي قبل تصدير السيرة." else "Choose the original layout before export.")
             else if(selected.version!="native-legacy")ChipRow(listOf("a" to "A","b" to "B"),selected.variant){v->choose(selected.version,v)}
             pending?.let{(v,variant)->androidx.compose.material3.AlertDialog(
                 onDismissRequest={pending=null},text={Text(if(ar)"سيُعاد حساب التصميم مع الاحتفاظ بالمحتوى." else "Recalculate the layout while keeping your CV content?")},

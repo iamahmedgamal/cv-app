@@ -56,7 +56,7 @@ fun projectForRender(e: kotlinx.serialization.json.JsonElement): kotlinx.seriali
 
 /** Android PdfEngine: Typst compiled to a native library. [template] is lane A's template.typ (all templates, chosen by resolved.templateId). */
 class TypstPdfEngine(private val template: String, private val fonts: List<ByteArray>, private val backend: TypstBackend, private val photoBackend: PhotoTypstBackend? = null) : PdfEngine {
-    private val coverage = cv.core.FontCoverage(fonts)
+    private val coverage by lazy { cv.core.FontCoverage(fonts) }
     /** Characters no bundled PDF font covers (engine v26 definition). A warning only; never blocks an export. */
     fun uncovered(r: ResolvedCv): List<String> = cv.core.Uncovered.find(Codec.resolvedToElement(r) as kotlinx.serialization.json.JsonObject, coverage)
     /**
@@ -201,19 +201,19 @@ object PdfBundle {
             TypstPdfEngine(source, fonts, backend, photos)
         }
         object : PdfEngine {
-            fun selected(r: ResolvedCv): TypstPdfEngine {
+            fun selected(r: ResolvedCv): Pair<TypstPdfEngine,ResolvedCv> {
                 fun field(k:String) = (r.style[k] as? kotlinx.serialization.json.JsonPrimitive)?.content
                 val block=r.render
                 fun blockField(k:String)=(block?.get(k) as? kotlinx.serialization.json.JsonPrimitive)?.content
                 val route=cv.core.LayoutVersion.route(r.templateId,field("layoutVersion"),field("variant"),blockField("templateId"),blockField("templateHash"),block!=null,cv.core.LayoutVersion.Origin.NATIVE_LOCAL)
                 return when(route) {
-                    is cv.core.LayoutVersion.Route.Selected -> families.getValue(route.version)
+                    is cv.core.LayoutVersion.Route.Selected -> families.getValue(route.version) to r.copy(style=kotlinx.serialization.json.JsonObject(r.style+mapOf("layoutVersion" to kotlinx.serialization.json.JsonPrimitive(route.version),"variant" to kotlinx.serialization.json.JsonPrimitive(route.variant))))
                     is cv.core.LayoutVersion.Route.Blocked -> throw PdfUnavailableException(route.reason)
                     cv.core.LayoutVersion.Route.ChoiceRequired -> throw PdfUnavailableException("Choose the original CV layout before exporting")
                 }
             }
-            override fun render(resolved: ResolvedCv, template: String) = selected(resolved).render(resolved,template)
-            override fun renderPdf(resolved: ResolvedCv, opts: PdfOptions) = selected(resolved).renderPdf(resolved,opts)
+            override fun render(resolved: ResolvedCv, template: String): ByteArray { val (engine,input)=selected(resolved);return engine.render(input,template) }
+            override fun renderPdf(resolved: ResolvedCv, opts: PdfOptions): PdfResult { val (engine,input)=selected(resolved);return engine.renderPdf(input,opts) }
         }
     } catch(e:Throwable) { UnavailablePdfEngine(e.message ?: e.javaClass.simpleName) }
 

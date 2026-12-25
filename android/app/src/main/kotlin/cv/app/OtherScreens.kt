@@ -65,12 +65,33 @@ fun ExportScreen(vm: AppViewModel, cvId: String, back: () -> Unit) {
     val cv = doc.cvs.firstOrNull { it.id == cvId } ?: run { back(); return }
     var msg by remember { mutableStateOf<String?>(null) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    fun bytes(): ByteArray = Engines.pdf.renderPdf(vm.resolved(cvId), cv.let { PdfOptions(if (cvId in vm.fitOn.value) "auto" else "none", 1) }).pdf
+    var pdfBusy by remember { mutableStateOf(false) }
+    val fit by vm.fitOn.collectAsState()
+    val measured by vm.measure.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(doc,fit) { if(BuildConfig.CV_OFFLINE_LAB)vm.measure(cvId) }
+    fun omitted(reason:String?):String = if(reason=="legacy-layout") {
+        if(env.lang=="ar")"هذا التصميم السابق لا يدعم الصورة." else "This previous layout has no photo slot."
+    } else if(env.lang=="ar")"لم تُدرج الصورة حتى لا تزيد عدد الصفحات." else "Photo omitted to avoid adding a page."
+    suspend fun result(resolved: cv.core.ResolvedCv,opts:PdfOptions) = withContext(Dispatchers.Default){Engines.pdf.renderPdf(resolved,opts)}
+    fun opts()=PdfOptions(if(cvId in vm.fitOn.value)"auto"else"none",1)
+    fun doneText(r:cv.core.PdfResult)=env.t("ui.export.saved")+(if(r.photoDropped)" · "+omitted(r.photoDroppedReason)else"")
+
     val fileName = (cv.name.ifBlank { "cv" }.replace(Regex("[^\\p{L}\\p{N}_-]+"), "_")) + ".pdf"
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
-        if (uri != null) try {
-            ctx.contentResolver.openOutputStream(uri)?.use { it.write(bytes()) }; msg = env.t("ui.export.saved")
-        } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (t: Throwable) { msg = env.t("ui.export.failed") }
+        if(uri!=null&&!pdfBusy){
+            val resolved=vm.resolved(cvId);val options=opts();pdfBusy=true
+            scope.launch {
+                try {
+                    val r=result(resolved,options)
+                    withContext(Dispatchers.IO){
+                        val stream=ctx.contentResolver.openOutputStream(uri)?:error("No output stream")
+                        stream.use{it.write(r.pdf)}
+                    }
+                    msg=doneText(r)
+                }catch(c:kotlinx.coroutines.CancellationException){throw c}catch(t:Throwable){msg=env.t("ui.export.failed")}
+                finally{pdfBusy=false}
+            }
+        }
     }
     @Composable fun saver(mime: String, make: () -> String) = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(mime)) { uri: Uri? ->
         if (uri != null) try {
@@ -107,35 +128,47 @@ fun ExportScreen(vm: AppViewModel, cvId: String, back: () -> Unit) {
                 val noSections = remember(doc) { vm.resolved(cvId).sections.isEmpty() }
                 fun guard(go: () -> Unit) { if (noSections) msg = env.t("ui.export.needsSection") else go() }
                 if (noSections) Muted(env.t("ui.export.needsSection"))
-                UncoveredNote(remember(doc) { Engines.uncovered(vm.resolved(cvId)) })
+                val measurement=measured[cvId] as? AppViewModel.MeasureState.Done
+                if(measurement?.photoDropped==true)Muted(omitted(measurement.photoDroppedReason))
+                UncoveredNote(if(BuildConfig.CV_OFFLINE_LAB)measurement?.uncovered?:emptyList()else remember(doc) { Engines.uncovered(vm.resolved(cvId)) })
                 // contracts 1.0.63: the PDF text layer carries the unmarked form (the renderer projects harakat out), so the
                 // export says so whenever this CV carries marks. The model keeps them; only the delivered text layer differs.
                 val hasMarks = remember(doc) {
                     vm.resolved(cvId).sections.any { sec -> sec.items.any { it.lines.any { ln -> ln.runs.any { r -> r.text.any { c -> c.code in 0x064B..0x065F || c.code == 0x0670 } } } } }
                 }
-                if (hasMarks) Muted(env.t("ui.export.marks"))
-                PrimaryButton(env.t("ui.export.savePdf"), { guard { if (!unavailable) save.launch(fileName) } }, Modifier.fillMaxWidth(), enabled = !noSections)
+                if (hasMarks && vm.resolved(cvId).style["layoutVersion"]?.let{(it as? kotlinx.serialization.json.JsonPrimitive)?.content}!="web-legacy") Muted(env.t("ui.export.marks"))
+                PrimaryButton(env.t("ui.export.savePdf"), { guard { if (!unavailable&&!pdfBusy) save.launch(fileName) } }, Modifier.fillMaxWidth(), enabled = !noSections&&!pdfBusy&&!unavailable)
                 SecondaryButton(env.t("ui.export.share"), {
                     if (noSections) { msg = env.t("ui.export.needsSection"); return@SecondaryButton }
                     if (unavailable) { msg = env.t("ui.export.engineUnavailable"); return@SecondaryButton }
-                    try {
-                        val dir = File(ctx.cacheDir, "share").apply { mkdirs() }
-                        val f = File(dir, fileName).apply { writeBytes(bytes()) }
-                        val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
-                        val send = Intent(Intent.ACTION_SEND).apply { type = "application/pdf"; putExtra(Intent.EXTRA_STREAM, uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-                        ctx.startActivity(Intent.createChooser(send, env.t("ui.export.share")))
-                    } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (t: Throwable) { msg = env.t("ui.export.failed") }
-                }, Modifier.fillMaxWidth(), enabled = !noSections)
+                    if(pdfBusy)return@SecondaryButton
+                    val resolved=vm.resolved(cvId);val options=opts();pdfBusy=true
+                    scope.launch{
+                        try{
+                            val r=result(resolved,options)
+                            val f=withContext(Dispatchers.IO){
+                                val dir=File(ctx.cacheDir,"share/"+java.util.UUID.randomUUID()).apply{mkdirs()}
+                                File(dir,fileName).apply{writeBytes(r.pdf)}
+                            }
+                            val uri=FileProvider.getUriForFile(ctx,ctx.packageName+".files",f)
+                            val send=Intent(Intent.ACTION_SEND).apply{type="application/pdf";putExtra(Intent.EXTRA_STREAM,uri);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)}
+                            if(r.photoDropped)msg=omitted(r.photoDroppedReason)
+                            ctx.startActivity(Intent.createChooser(send,env.t("ui.export.share")))
+                        }catch(c:kotlinx.coroutines.CancellationException){throw c}catch(t:Throwable){msg=env.t("ui.export.failed")}
+                        finally{pdfBusy=false}
+                    }
+                }, Modifier.fillMaxWidth(), enabled = !noSections&&!pdfBusy&&!unavailable)
                 val other = doc.cvs.firstOrNull { it.id != cvId && it.locale != cv.locale }
                 if (other == null) Muted(env.t("ui.export.bothNeedTwo"))
                 SecondaryButton(env.t("ui.export.bothLanguages"), {
-                    if (unavailable || other == null) return@SecondaryButton
+                    if (unavailable || other == null || pdfBusy) return@SecondaryButton
                     val opts = PdfOptions(if (cvId in vm.fitOn.value) "auto" else "none", 1)
                     val a = vm.resolved(cvId); val b = vm.resolved(other.id)
+                    pdfBusy=true
                     scope.launch {
                         try {
                             val out = withContext(Dispatchers.Default) { Engines.pdf.renderPair(linkedMapOf(cv.locale to a, other.locale to b), opts) }
-                            val dir = File(ctx.cacheDir, "share").apply { mkdirs() }
+                            val dir = File(ctx.cacheDir, "share/"+java.util.UUID.randomUUID()).apply { mkdirs() }
                             val uris = ArrayList<Uri>()
                             for ((loc, r) in out) {
                                 val base = (if (loc == cv.locale) cv.name else other.name).ifBlank { "cv" }.replace(Regex("[^\\p{L}\\p{N}_-]+"), "_")
@@ -143,10 +176,12 @@ fun ExportScreen(vm: AppViewModel, cvId: String, back: () -> Unit) {
                                 uris.add(FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f))
                             }
                             val send = Intent(Intent.ACTION_SEND_MULTIPLE).apply { type = "application/pdf"; putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                            out.values.firstOrNull{it.photoDropped}?.let{msg=omitted(it.photoDroppedReason)}
                             ctx.startActivity(Intent.createChooser(send, env.t("ui.export.bothLanguages")))
                         } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (t: Throwable) { msg = env.t("ui.export.failed") }
+                        finally{pdfBusy=false}
                     }
-                }, Modifier.fillMaxWidth(), enabled = !noSections && !unavailable && other != null)
+                }, Modifier.fillMaxWidth(), enabled = !noSections && !unavailable && other != null&&!pdfBusy)
                 SecondaryButton(env.t("ui.export.docx"), { guard { saveDocx.launch("$baseName.docx") } }, Modifier.fillMaxWidth(), enabled = !noSections)
                 SecondaryButton(env.t("ui.export.markdown"), { guard { saveMd.launch("$baseName.md") } }, Modifier.fillMaxWidth(), enabled = !noSections)
                 SecondaryButton(env.t("ui.export.jsonResume"), { guard { saveJson.launch("$baseName.json") } }, Modifier.fillMaxWidth(), enabled = !noSections)
