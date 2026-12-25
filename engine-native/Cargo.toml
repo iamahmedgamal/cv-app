@@ -1,0 +1,41 @@
+[package]
+name = "cvtypst"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.89"
+publish = false
+description = "Clean Typst 0.14.2 CV renderer (isolated WIP)"
+
+[lib]
+name = "cvtypst"
+crate-type = ["rlib", "cdylib"]
+
+[[bin]]
+name = "cvrender"
+path = "src/bin/cvrender.rs"
+
+[dependencies]
+typst = "=0.14.2"
+typst-pdf = "=0.14.2"
+jni = "=0.21.1"
+sha2 = "=0.10.9"
+serde_json = "=1.0.138"
+regex = "=1.11.1"
+chrono = { version = "=0.4.39", default-features = false, features = ["clock", "std"] }
+
+[profile.dev]
+debug = 0
+incremental = false
+
+[profile.release]
+# Link one target at a time; keep unwind support at the JNI boundary.
+opt-level = 2
+debug = 0
+incremental = false
+lto = false
+codegen-units = 16
+panic = "unwind"
+strip = "debuginfo"
+
+[workspace]
+resolver = "3"
