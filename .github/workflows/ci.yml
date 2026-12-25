@@ -43,11 +43,11 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '11'
+          java-version: '17'
 
       - uses: gradle/actions/setup-gradle@v3
         with:
-          gradle-version: '7.6.4'
+          gradle-version: '8.11.1'
 
       - name: Test :core
         working-directory: android
@@ -99,14 +99,14 @@ jobs:
           # "tools", so that default fails with "Failed to find package 'tools'".
           packages: platform-tools
 
-      - name: Install SDK 33
+      - name: Install SDK 36
         run: |
           yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-33" "build-tools;33.0.0" "platform-tools"
+          sdkmanager "platforms;android-36" "build-tools;35.0.0" "platform-tools"
 
       - uses: gradle/actions/setup-gradle@v3
         with:
-          gradle-version: '7.6.4'
+          gradle-version: '8.11.1'
 
       - name: Compile :app and its unit-test sources
         working-directory: android

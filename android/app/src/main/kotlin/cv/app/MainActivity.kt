@@ -1,6 +1,17 @@
 package cv.app
 
 import android.os.Bundle
+import android.os.Build
+import androidx.core.view.WindowCompat
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.Modifier
 import androidx.activity.result.contract.ActivityResultContracts
 import cv.core.AccountController
 import cv.core.AccountState
@@ -26,6 +37,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // API 35+ draws edge-to-edge. Opt in on earlier devices too, and consume safe drawing
+        // insets exactly once at the Root wrapper so tappable UI is not under system bars/IME.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        if (Build.VERSION.SDK_INT < 35) {
+            @Suppress("DEPRECATION")
+            window.statusBarColor = android.graphics.Color.TRANSPARENT
+            @Suppress("DEPRECATION")
+            window.navigationBarColor = if (Build.VERSION.SDK_INT >= 26) android.graphics.Color.TRANSPARENT else android.graphics.Color.BLACK
+        }
         // The engine is loaded once here. If the native library cannot load on this device, the app must still open:
         // every engine call site reads the placeholder as "engine unavailable" and says so, instead of dying at launch.
         Engines.pdf = try {
@@ -53,7 +73,21 @@ class MainActivity : ComponentActivity() {
         setContent {
             val lang by vm.uiLang.collectAsState()
             val theme by vm.theme.collectAsState()
-            AppTheme(vm, fonts, lang, theme) { Root(vm, accountController) }
+            AppTheme(vm, fonts, lang, theme) {
+                val dark = LocalEnv.current.dark
+                SideEffect {
+                    WindowCompat.getInsetsController(window, window.decorView).apply {
+                        isAppearanceLightStatusBars = !dark
+                        if (Build.VERSION.SDK_INT >= 26) isAppearanceLightNavigationBars = !dark
+                    }
+                }
+                // windowInsetsPadding consumes the insets for nested Material3 Scaffold/TopAppBar;
+                // no extra status/nav padding on individual screen roots.
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)) {
+                    Root(vm, accountController)
+                }
+            }
         }
     }
 }
