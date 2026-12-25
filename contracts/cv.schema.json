@@ -598,6 +598,13 @@
    "type": "object",
    "additionalProperties": false,
    "properties": {
+    "variant": {
+     "enum": [
+      "a",
+      "b"
+     ],
+     "description": "Explicit look selection: a (first) or b (second). Optional for saved documents; schema validation never rewrites an absent value."
+    },
     "fontScript": {
      "type": "string"
     },

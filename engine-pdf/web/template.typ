@@ -208,7 +208,7 @@
   let above = if ab != none { ab } else if wrapped { 0pt } else { (calc.max(P.secgap * gap, floor) + bl) * sg }
   if vb and tpl == "clean-1" {
     return block(above: above, below: 5pt * gap, breakable: false, sticky: true, width: 100%)[
-      #text(size: sz, weight: "bold", fill: accent, tracking: if isr { 0pt } else { 0.12em })[#if isr { t } else { upper(t) }]
+      #text(size: sz, weight: "bold", fill: accent, tracking: if isr { 0pt } else { 0.04em })[#if isr { t } else { smallcaps(t) }]
       #v(2.5pt)
       #line(length: 100%, stroke: 0.7pt + accent)
     ]
@@ -216,27 +216,27 @@
   if vb and tpl == "classic-1" {
     return block(above: above, below: 5pt * gap, breakable: false, sticky: true, width: 100%)[
       #align(center)[#underline(stroke: 0.7pt + accent, offset: 4pt)[
-        #text(size: sz, weight: "bold", fill: ink, tracking: if isr { 0pt } else { 0.16em })[#if isr { t } else { upper(t) }]
+        #text(size: sz, weight: "bold", fill: ink, tracking: if isr { 0pt } else { 0.04em })[#if isr { t } else { smallcaps(t) }]
       ]]
     ]
   }
   if vb and tpl == "minimal-1" {
     return block(above: above, below: 4pt * gap, breakable: false, sticky: true, width: 100%)[
-      #text(size: sz - 1pt, weight: "bold", fill: accent, tracking: if isr { 0pt } else { 0.22em })[#if isr { t } else { upper(t) }]
+      #text(size: sz - 1pt, weight: "bold", fill: accent, tracking: if isr { 0pt } else { 0.04em })[#if isr { t } else { smallcaps(t) }]
     ]
   }
   if vb and tpl == "executive-1" {
     return block(above: above, below: 5pt * gap, breakable: false, sticky: true, width: 100%)[
       #grid(columns: (auto, auto, 1fr), column-gutter: 7pt, align: horizon,
         block(width: 7pt, height: 7pt, fill: accent),
-        text(size: sz, weight: "bold", fill: accent, tracking: if isr { 0pt } else { 0.1em })[#if isr { t } else { upper(t) }],
+        text(size: sz, weight: "bold", fill: accent, tracking: if isr { 0pt } else { 0.04em })[#if isr { t } else { smallcaps(t) }],
         line(length: 100%, stroke: 0.5pt + hair))
     ]
   }
   if vb and tpl == "creative-1" {
     return block(above: above, below: 6pt * gap, breakable: false, sticky: true, width: 100%)[
       #box(fill: accent, inset: (x: 5pt, y: 2.6pt))[
-        #text(size: sz, weight: "bold", fill: white, tracking: if isr { 0pt } else { 0.1em })[#if isr { t } else { upper(t) }]]
+        #text(size: sz, weight: "bold", fill: white, tracking: if isr { 0pt } else { 0.04em })[#if isr { t } else { smallcaps(t) }]]
     ]
   }
   if tpl == "classic-1" {
@@ -499,7 +499,7 @@
   #v(6pt)
   #line(length: 100%, stroke: 0.8pt + accent)
 ] else if vb and tpl == "minimal-1" [
-  #text(size: L(P.name), weight: "regular", fill: ink, tracking: if isr { 0pt } else { 0.22em })[#if isr { runstr(data.header.name) } else { upper(runstr(data.header.name)) }]
+  #text(size: L(P.name), weight: "regular", fill: ink, tracking: if isr { 0pt } else { 0.04em })[#if isr { runstr(data.header.name) } else { smallcaps(runstr(data.header.name)) }]
   #if "headline" in data.header [
     #v(3pt)
     #text(size: L(P.role), fill: muted)[#runstr(data.header.headline)]
