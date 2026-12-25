@@ -27,3 +27,14 @@ export function markAmbiguousLayouts(doc) {
   }
   return doc;
 }
+
+
+// Only an explicit user edit that changes page geometry releases a previously saved snapshot.
+// Preserve the exact family/variant first so removing the snapshot cannot silently switch renderers.
+export function releaseSnapshotForEdit(cv,origin='web-local'){
+  if(cv.render==null)return true;
+  const route=layoutRoute(cv,origin);
+  if(route.status!=='ok')return false;
+  cv.style=cv.style||{};cv.style.layoutVersion=route.version;cv.style.variant=route.variant;
+  delete cv.render;return true;
+}

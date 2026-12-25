@@ -58,6 +58,18 @@ async function run(lang,version,variant,showPhoto,template="clean-1",expectPhoto
   if(lang==='en'){assert.ok(text.includes('Sara Amin')&&text.includes('Example Works'),text);}
   if(lang==='ar'&&version.startsWith('ats-v')){assert.ok(!/[\u064B-\u065F\u0670]/u.test(text));assert.ok(text.includes('حسابا'),text);}
   console.log('ok',++n,lang,version,variant,template,'photo',showPhoto,'images',images,'pages',canvasCount);
+  if(snapshot){
+   await p.waitForFunction(()=>!document.querySelector('#download').disabled);
+   await p.evaluate(()=>{const selector=[...document.querySelectorAll('#section-design select')].find(s=>[...s.options].some(o=>o.value==='Letter'));if(!selector)throw Error('Paper size control missing');selector.value='Letter';selector.dispatchEvent(new Event('change',{bubbles:true}));});
+   await p.waitForFunction(()=>{const c=JSON.parse(localStorage.getItem('cv-studio.document.v1')).cvs[0];return c.page==='Letter'&&!c.render&&c.style.layoutVersion==='native-legacy'});
+   await p.waitForFunction(()=>!document.querySelector('#download').disabled&&document.querySelectorAll('#pages canvas').length>0);
+   await p.evaluate(()=>window.__pdfs=[]);await p.click('#download');await p.waitForFunction(()=>window.__pdfs.length===1);
+   const changed=await p.evaluate(async()=>{const b=new Uint8Array(await window.__pdfs[0].arrayBuffer());let s='';for(const v of b)s+=String.fromCharCode(v);return btoa(s)});
+   const next=f.replace('.pdf','-letter.pdf');fs.writeFileSync(next,Buffer.from(changed,'base64'));
+   const info2=execFileSync('pdfinfo',[next],{encoding:'utf8'});assert.match(info2,/Page size:\s+612 x 792 pts/);assert.ok(info2.includes('tpl-'+manifest.versions['native-legacy'].sha256.slice(0,12)));
+   const stored=await p.evaluate(()=>JSON.parse(localStorage.getItem('cv-studio.document.v1')).cvs[0]);assert.equal(stored.templateId,template);
+   console.log('ok',++n,lang,'explicit paper edit preserved native legacy template',template,'and rendered Letter');
+  }
  } catch(e) { console.error('status',await p.$eval('#status',e=>e.textContent).catch(()=>''));throw e; } finally{await c.close();}
 }
 try{

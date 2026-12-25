@@ -1,4 +1,5 @@
 import { persistableDocument } from './document-state.js';
+import {layoutRoute} from '../../contracts/layout-versions/route.mjs';
 // Pure product logic for the six-template studio: which looks ship, what an ATS can and cannot read, how a CV is
 // copied for another job or the other language, which imported fields start ticked, and the DOCX / JSON exports.
 // No DOM and no network, so scripts/studio-check.mjs can prove every rule in Node.
@@ -162,6 +163,12 @@ export function languageTwin(doc, sourceId) {
   const copy = clone(src);
   copy.id = newId('cv');
   copy.locale = other;
+  if(copy.render!=null){
+    const route=layoutRoute(copy,'web-local');
+    copy.style={...copy.style,layoutVersion:route.status==='ok'?route.version:'choice-required'};
+    if(route.status==='ok')copy.style.variant=route.variant;else delete copy.style.variant;
+    delete copy.render;
+  }
   copy.name = other === 'ar' ? `${src.name} — عربي` : `${src.name} — English`;
   copy.pairCvId = src.id;
   copy.updatedAtMillis = Date.now();

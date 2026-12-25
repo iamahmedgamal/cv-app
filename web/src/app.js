@@ -5,7 +5,7 @@ import { APP_NAME, APP_VERSION, displayBrand } from './brand.js';
 import { loadDoc, saveDoc, blankDoc, currentCv, SECTION_KINDS, uid, watchSaveState, clearLocalDoc, normalizeDoc } from './doc.js';
 import { SIX_TEMPLATES, templateMeta, atsCheck, keywordMatch, duplicateCv, languageTwin, deleteCv, importStartsTicked, arrangeImportedSection, mergeImportedSection, jsonBackup, parseBackup, docxBytes } from './studio.js';
 import { resolve, PRESETS as PRESET_DEFAULTS } from './resolve.generated.js';
-import { resolveVersioned, markAmbiguousLayouts } from './layout-resolve.js';
+import { resolveVersioned, markAmbiguousLayouts, releaseSnapshotForEdit } from './layout-resolve.js';
 import { layoutRoute } from '../../contracts/layout-versions/route.mjs';
 import { preview, pdf, warmUp } from './engine.js';
 import { watchAuth, signIn, signOutNow, loadRemote, saveRemote, watchRemote, finishRedirect, deleteAccountData } from './firebase.js';
@@ -460,7 +460,7 @@ function strRow(label, obj, key, { type = 'text', placeholder = '' } = {}) {
 function fitRow(label) {
   const c = cv();
   const sel = h('select', { class: 'field-input' }, [1, 2, 9].map(n => h('option', { value: String(n), selected: Number(c.style.fitTarget || 1) === n }, n === 9 ? (uiLang === 'ar' ? 'دون ضغط' : 'no squeezing') : n === 1 ? (uiLang === 'ar' ? 'صفحة واحدة' : 'one page') : (uiLang === 'ar' ? 'صفحتين' : 'two pages'))));
-  sel.addEventListener('change', () => { c.style.fitTarget = Number(sel.value); touch(false); schedulePreview(); });
+  sel.addEventListener('change', () => { if(!releaseSnapshotForEdit(c)){rerender();return;} c.style.fitTarget = Number(sel.value); touch(false); schedulePreview(); });
   return h('label', { class: 'field' }, h('span', { class: 'field-label' }, label), sel);
 }
 
@@ -521,7 +521,7 @@ function templatePicker() {
     !TEMPLATES.some(t=>t.id===c.templateId)?h('p',{class:'import-hint'},(ar?'القالب السابق المحفوظ: ':'Saved previous template: ')+templateLabel(c.templateId)):null,
     h('div', { class: 'tpl-grid' }, TEMPLATES.map(tpl => {
       const on = c.templateId === tpl.id;
-      return h('button', { class: `tpl${on ? ' on' : ''}`, 'aria-pressed': String(on), title: tpl.note[uiLang] || tpl.note.en, onclick: () => { if(c.templateId===tpl.id)return; if(c.render&&!window.confirm(ar?'هل تريد تغيير تصميم النسخة المحفوظة؟':'Change the saved CV layout?'))return; c.templateId = tpl.id;delete c.render; touch(false); rerender(); } },
+      return h('button', { class: `tpl${on ? ' on' : ''}`, 'aria-pressed': String(on), title: tpl.note[uiLang] || tpl.note.en, onclick: () => { if(c.templateId===tpl.id)return; if(c.render&&!window.confirm(ar?'هل تريد تغيير تصميم النسخة المحفوظة؟':'Change the saved CV layout?'))return; if(!releaseSnapshotForEdit(c)){delete c.render;c.style.layoutVersion='choice-required';delete c.style.variant;} c.templateId = tpl.id; touch(false); rerender(); } },
         h('span', { class: `mini-cv mini-${tpl.kind}`, style: `--look:${tpl.colour}`, 'aria-hidden':'true' }, h('i',{}),h('i',{}),h('i',{})),
         h('span', { class: 'tpl-name' }, tpl.name[uiLang] || tpl.name.en),
         h('span', { class: `ats-badge ${tpl.ats}` }, tpl.ats === 'safe' ? 'ATS ✓' : tpl.ats === 'caution' ? 'ATS !' : 'ATS ✕'));
@@ -530,7 +530,7 @@ function templatePicker() {
       h('span', { class: 'field-label' }, uiLang === 'ar' ? 'الشكل' : 'Look'),
       ...[['a', uiLang === 'ar' ? 'أ — الأساسي' : 'A — original'], ['b', uiLang === 'ar' ? 'ب — التاني' : 'B — second']].map(([v, label]) => {
         const on = route.status==='ok'&&route.variant===v;
-        return h('button', { class: `variant${on ? ' on' : ''}`, disabled:route.status!=='ok'||(route.version==='native-legacy'&&v==='b'),onclick: () => { if(route.variant===v)return;if(c.render&&!window.confirm(ar?'هل تريد تغيير تصميم النسخة المحفوظة؟':'Change the saved CV layout?'))return;c.style.variant=v;delete c.render;touch(false); rerender(); schedulePreview(); } }, label);
+        return h('button', { class: `variant${on ? ' on' : ''}`, disabled:route.status!=='ok'||(route.version==='native-legacy'&&v==='b'),onclick: () => { if(route.variant===v)return;if(c.render&&!window.confirm(ar?'هل تريد تغيير تصميم النسخة المحفوظة؟':'Change the saved CV layout?'))return;if(!releaseSnapshotForEdit(c))return;c.style.variant=v;touch(false); rerender(); schedulePreview(); } }, label);
       })),
     h('p', { class: `tpl-note${meta.ats !== 'safe' ? ' warn' : ''}` }, meta.note[uiLang] || meta.note.en));
 }
@@ -660,7 +660,7 @@ function selectRow(label, obj, key, options, group, profileChanged = true) {
   const sel = h('select', { class: 'field-input' },
     options.map(o => h('option', { value: o.value, selected: (obj[key] ?? '') === o.value },
       group && o.value ? word(group, o.value) : o.label)));
-  sel.addEventListener('change', () => { obj[key] = sel.value; touch(profileChanged); rerender(); });
+  sel.addEventListener('change', () => { const c=cv();if(((obj===c&&['locale','page'].includes(key))||(obj===c.style&&['margins','dateFormat','digits','photoShape'].includes(key)))&&!releaseSnapshotForEdit(c)){rerender();return;} obj[key]=sel.value; touch(profileChanged); rerender(); });
   return h('label', { class: 'field' }, h('span', { class: 'field-label' }, label), sel);
 }
 
@@ -847,13 +847,14 @@ function editor() {
         { value: 'latin', label: '0123456789' }, { value: 'arabic-indic', label: '٠١٢٣٤٥٦٧٨٩' }], undefined, false),
       selectRow(ar?'حجم الورق':'Paper size',c,'page',[{value:'A4',label:'A4'},{value:'Letter',label:'Letter'}],undefined,false),
       selectRow(ar?'هوامش الصفحة':'Page margins',c.style,'margins',[{value:'compact',label:ar?'مدمجة':'Compact'},{value:'normal',label:ar?'عادية':'Normal'},{value:'relaxed',label:ar?'واسعة':'Relaxed'}],undefined,false),
+      selectRow(ar?'شكل الصورة':'Photo shape',c.style,'photoShape',[{value:'round',label:ar?'دائرية':'Round'},{value:'square',label:ar?'مربعة':'Square'}],undefined,false),
       fitRow(uiLang === 'ar' ? 'تثبيت عدد الصفحات' : 'Fit to pages'),
       selectRow(t('dateFormat'), c.style, 'dateFormat', [
         { value: 'MMM YYYY', label: 'Jan 2024' }, { value: 'MM/YYYY', label: '01/2024' }, { value: 'YYYY', label: '2024' }], 'dateFormat', false),
       h('label', { class: 'field' }, h('span', { class: 'field-label' }, t('fontScale')),
         (() => {
           const r = h('input', { type: 'range', min: '0.85', max: '1.15', step: '0.05', value: String(c.style.fontSizeScale ?? 1) });
-          r.addEventListener('input', () => { c.style.fontSizeScale = Number(r.value); touch(false); });
+          r.addEventListener('input', () => { if(!releaseSnapshotForEdit(c)){rerender();return;} c.style.fontSizeScale = Number(r.value); touch(false); });
           return r;
         })())),
     ratingCard(),
@@ -974,7 +975,7 @@ function paintLangHint(resolved, empty) {
     : `Your text is in the ${name(other)} fields, so the page comes out blank.`;
   const btn = box.querySelector('button');
   btn.textContent = uiLang === 'ar' ? `حوّل السيرة لـ${name(other)}` : `Switch this CV to ${name(other)}`;
-  btn.onclick = () => { cv().locale = other; touch(false); rerender(); };
+  btn.onclick = () => { if(!releaseSnapshotForEdit(cv()))return; cv().locale=other; touch(false); rerender(); };
 }
 
 function schedulePreview() {
