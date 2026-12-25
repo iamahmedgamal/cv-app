@@ -38,4 +38,15 @@ class LayoutVersionTest {
         assertEquals(Route.Blocked("unknown-snapshot-hash"), LayoutVersion.route("clean-1",snapshotTemplateId="clean-1",snapshotHash="000000000000",hasSnapshot=true))
         assertEquals(Route.Blocked("variant-required"), LayoutVersion.route("clean-1","ats-v2"))
     }
+    @Test fun nativeLocalCreationPinsProvenanceButUnknownRestoreStaysUnresolved() {
+        val doc=Edit.emptyDocument("ar","A CV")
+        val pinned=VersionedResolver.pinNativeLocal(doc)
+        assertEquals("native-legacy",pinned.cvs[0].style?.get("layoutVersion")?.jsonPrimitive?.content)
+        assertEquals("a",pinned.cvs[0].style?.get("variant")?.jsonPrimitive?.content)
+        assertEquals(doc.profile,pinned.profile)
+        val unknown=VersionedResolver.markUnknown(doc)
+        assertEquals("choice-required",unknown.cvs[0].style?.get("layoutVersion")?.jsonPrimitive?.content)
+        assertEquals(unknown,VersionedResolver.pinNativeLocal(unknown))
+    }
+
 }

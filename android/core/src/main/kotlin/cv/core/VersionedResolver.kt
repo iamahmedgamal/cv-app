@@ -22,6 +22,15 @@ object VersionedResolver {
         val patched=doc.copy(cvs=doc.cvs.map { if(it.id==cvId)it.copy(style=style)else it })
         return Resolver.resolve(patched,cvId,locales,catalogs,templateColours=colours)
     }
+    /** Pin the already-known local appearance for newly created/native-local views, before backup or transfer. */
+    fun pinNativeLocal(doc:CvDocument):CvDocument = doc.copy(cvs=doc.cvs.map { cv ->
+        if(cv.style?.containsKey("layoutVersion")==true)cv else {
+            val route=route(cv)
+            if(route is LayoutVersion.Route.Selected)
+                cv.copy(style=JsonObject((cv.style?:JsonObject(emptyMap()))+mapOf("layoutVersion" to JsonPrimitive(route.version),"variant" to JsonPrimitive(route.variant))))
+            else cv
+        }
+    })
     fun markUnknown(cv:CvView):CvView =
         if(route(cv,LayoutVersion.Origin.UNKNOWN)==LayoutVersion.Route.ChoiceRequired)
             cv.copy(style=JsonObject((cv.style?:JsonObject(emptyMap()))+("layoutVersion" to JsonPrimitive("choice-required"))))

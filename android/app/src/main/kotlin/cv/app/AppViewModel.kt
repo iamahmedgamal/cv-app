@@ -63,7 +63,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val coverStore: CoverLetterStore get() = collections.covers
     val photos: PhotoStore get() = collections.photos
 
-    private val _doc = MutableStateFlow(store.load() ?: Edit.emptyDocument(settings.uiLang, strings.get(settings.uiLang, "ui.home.firstCvName")))
+    private fun knownNativeLayouts(d:CvDocument)=if(BuildConfig.CV_OFFLINE_LAB)VersionedResolver.pinNativeLocal(d)else d
+    private val _doc = MutableStateFlow(knownNativeLayouts(store.load() ?: Edit.emptyDocument(settings.uiLang, strings.get(settings.uiLang, "ui.home.firstCvName"))))
     val doc: StateFlow<CvDocument> = _doc.asStateFlow()
     private val _save = MutableStateFlow(SaveState.IDLE)
     val saveState: StateFlow<SaveState> = _save.asStateFlow()
@@ -299,7 +300,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (snapRevision > 0) atomicWrite(snapFile, HistoryCodec.encodeSnapshots(_snaps.value))
             }
             draftRevision = 0; persistedRevision = 0; trashRevision = 0; snapRevision = 0; coverRevision = 0
-            _doc.value = store.load() ?: Edit.emptyDocument(settings.uiLang, strings.get(settings.uiLang, "ui.home.firstCvName"))
+            _doc.value = knownNativeLayouts(store.load() ?: Edit.emptyDocument(settings.uiLang, strings.get(settings.uiLang, "ui.home.firstCvName")))
             cv.core.Draft.recover(root, store.load())?.let { _doc.value = it; store.save(it, null) }
             _covers.value = coverStore.load()
             _trash.value = runCatching { if (trashFile.exists()) HistoryCodec.purge(HistoryCodec.decodeTrash(trashFile.readText()), System.currentTimeMillis()) else emptyList() }.getOrDefault(emptyList())
@@ -312,7 +313,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun edit(changedCv: String? = null, f: (CvDocument) -> CvDocument): Unit = synchronized(persistenceLock) {
         val before = _doc.value
-        val next = f(before)
+        val next = knownNativeLayouts(f(before))
         val now = System.currentTimeMillis()
         if (now - lastEditAt > 1200) undo.push(next) else undo.replaceCurrent(next)
         lastEditAt = now; undoFlags()
@@ -539,7 +540,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 check(target.deleteRecursively()) { "Could not remove local account data" }
                 deletionRecovery.dataWiped(uid)
                 collections.switchTo(null) { }
-                _doc.value = store.load() ?: Edit.emptyDocument(settings.uiLang, strings.get(settings.uiLang, "ui.home.firstCvName"))
+                _doc.value = knownNativeLayouts(store.load() ?: Edit.emptyDocument(settings.uiLang, strings.get(settings.uiLang, "ui.home.firstCvName")))
                 _covers.value = coverStore.load()
                 _trash.value = runCatching { if (trashFile.exists()) HistoryCodec.decodeTrash(trashFile.readText()) else emptyList() }.getOrDefault(emptyList())
                 _snaps.value = runCatching { if (snapFile.exists()) HistoryCodec.decodeSnapshots(snapFile.readText()) else emptyList() }.getOrDefault(emptyList())
