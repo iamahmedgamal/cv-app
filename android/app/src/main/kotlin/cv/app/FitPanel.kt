@@ -62,7 +62,7 @@ fun FitPanel(vm: AppViewModel, cvId: String) {
         Muted(env.t("ui.fit.d"))
         when (m) {
             is AppViewModel.MeasureState.Busy -> Muted("\u2026")
-            is AppViewModel.MeasureState.Unavailable -> Muted(env.t("ui.export.engineUnavailable"))
+            is AppViewModel.MeasureState.Unavailable -> Muted(unavailablePdfLabel(env,m.why))
             is AppViewModel.MeasureState.Failed -> Muted(env.t("ui.export.failed"))
             is AppViewModel.MeasureState.Done -> {
                 val r = m
@@ -147,4 +147,15 @@ fun PageMeasure(vm: AppViewModel, cvId: String) {
         kotlinx.coroutines.delay(900)
         vm.measure(cvId)
     }
+}
+
+
+/** User-actionable candidate failures, without exposing native parser text or internal paths. */
+internal fun unavailablePdfLabel(env: Env, reason: String): String {
+    val ar=env.lang=="ar"
+    return if(BuildConfig.CV_OFFLINE_LAB && (reason.contains("layout",ignoreCase=true)||reason.contains("snapshot",ignoreCase=true)||reason.contains("variant",ignoreCase=true)||reason.contains("template",ignoreCase=true))) {
+        if(ar)"اختر إصدار تصميم صالحًا من إعدادات السيرة قبل تصديرها." else "Choose a supported layout version in CV settings before exporting."
+    } else if(BuildConfig.CV_OFFLINE_LAB && reason.contains("photo",ignoreCase=true)) {
+        if(ar)"الصورة غير صالحة للتصدير. اختر صورة أخرى أو أخفها." else "The photo cannot be exported. Choose another photo or hide it."
+    } else env.t("ui.export.engineUnavailable")
 }

@@ -68,6 +68,7 @@ fun ExportScreen(vm: AppViewModel, cvId: String, back: () -> Unit) {
     var pdfBusy by remember { mutableStateOf(false) }
     val fit by vm.fitOn.collectAsState()
     val measured by vm.measure.collectAsState()
+    val checking=BuildConfig.CV_OFFLINE_LAB&&(measured[cvId]==null||measured[cvId] is AppViewModel.MeasureState.Busy)
     androidx.compose.runtime.LaunchedEffect(doc,fit) { if(BuildConfig.CV_OFFLINE_LAB)vm.measure(cvId) }
     fun omitted(reason:String?):String = if(reason=="legacy-layout") {
         if(env.lang=="ar")"هذا التصميم السابق لا يدعم الصورة." else "This previous layout has no photo slot."
@@ -129,6 +130,8 @@ fun ExportScreen(vm: AppViewModel, cvId: String, back: () -> Unit) {
                 fun guard(go: () -> Unit) { if (noSections) msg = env.t("ui.export.needsSection") else go() }
                 if (noSections) Muted(env.t("ui.export.needsSection"))
                 val measurement=measured[cvId] as? AppViewModel.MeasureState.Done
+                if(checking)Muted(if(env.lang=="ar")"جارٍ تجهيز ملف PDF…" else "Preparing PDF…")
+                (measured[cvId] as? AppViewModel.MeasureState.Unavailable)?.let{Muted(unavailablePdfLabel(env,it.why))}
                 if(measurement?.photoDropped==true)Muted(omitted(measurement.photoDroppedReason))
                 UncoveredNote(if(BuildConfig.CV_OFFLINE_LAB)measurement?.uncovered?:emptyList()else remember(doc) { Engines.uncovered(vm.resolved(cvId)) })
                 // contracts 1.0.63: the PDF text layer carries the unmarked form (the renderer projects harakat out), so the
@@ -137,7 +140,7 @@ fun ExportScreen(vm: AppViewModel, cvId: String, back: () -> Unit) {
                     vm.resolved(cvId).sections.any { sec -> sec.items.any { it.lines.any { ln -> ln.runs.any { r -> r.text.any { c -> c.code in 0x064B..0x065F || c.code == 0x0670 } } } } }
                 }
                 if (hasMarks && vm.resolved(cvId).style["layoutVersion"]?.let{(it as? kotlinx.serialization.json.JsonPrimitive)?.content}!="web-legacy") Muted(env.t("ui.export.marks"))
-                PrimaryButton(env.t("ui.export.savePdf"), { guard { if (!unavailable&&!pdfBusy) save.launch(fileName) } }, Modifier.fillMaxWidth(), enabled = !noSections&&!pdfBusy&&!unavailable)
+                PrimaryButton(env.t("ui.export.savePdf"), { guard { if (!unavailable&&!pdfBusy) save.launch(fileName) } }, Modifier.fillMaxWidth(), enabled = !noSections&&!pdfBusy&&!unavailable&&!checking)
                 SecondaryButton(env.t("ui.export.share"), {
                     if (noSections) { msg = env.t("ui.export.needsSection"); return@SecondaryButton }
                     if (unavailable) { msg = env.t("ui.export.engineUnavailable"); return@SecondaryButton }
@@ -157,7 +160,7 @@ fun ExportScreen(vm: AppViewModel, cvId: String, back: () -> Unit) {
                         }catch(c:kotlinx.coroutines.CancellationException){throw c}catch(t:Throwable){msg=env.t("ui.export.failed")}
                         finally{pdfBusy=false}
                     }
-                }, Modifier.fillMaxWidth(), enabled = !noSections&&!pdfBusy&&!unavailable)
+                }, Modifier.fillMaxWidth(), enabled = !noSections&&!pdfBusy&&!unavailable&&!checking)
                 val other = doc.cvs.firstOrNull { it.id != cvId && it.locale != cv.locale }
                 if (other == null) Muted(env.t("ui.export.bothNeedTwo"))
                 SecondaryButton(env.t("ui.export.bothLanguages"), {
@@ -181,7 +184,7 @@ fun ExportScreen(vm: AppViewModel, cvId: String, back: () -> Unit) {
                         } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (t: Throwable) { msg = env.t("ui.export.failed") }
                         finally{pdfBusy=false}
                     }
-                }, Modifier.fillMaxWidth(), enabled = !noSections && !unavailable && other != null&&!pdfBusy)
+                }, Modifier.fillMaxWidth(), enabled = !noSections && !unavailable && other != null&&!pdfBusy&&!checking)
                 SecondaryButton(env.t("ui.export.docx"), { guard { saveDocx.launch("$baseName.docx") } }, Modifier.fillMaxWidth(), enabled = !noSections)
                 SecondaryButton(env.t("ui.export.markdown"), { guard { saveMd.launch("$baseName.md") } }, Modifier.fillMaxWidth(), enabled = !noSections)
                 SecondaryButton(env.t("ui.export.jsonResume"), { guard { saveJson.launch("$baseName.json") } }, Modifier.fillMaxWidth(), enabled = !noSections)

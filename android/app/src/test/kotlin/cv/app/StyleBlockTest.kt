@@ -2,6 +2,7 @@ package cv.app
 
 import cv.core.Codec
 import cv.core.Edit
+import cv.core.LayoutVersion
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Test
@@ -126,4 +127,17 @@ class StyleBlockTest {
             "the block derived for the style gesture was written into the newer undo step",
         )
     }
+    @Test fun candidateLayoutChoiceWritesMatchingHashVariantAndKeepsProfile() {
+        org.junit.Assume.assumeTrue(BuildConfig.CV_OFFLINE_LAB)
+        val (vm,id)=vmAndCv()
+        val original=vm.doc.value.profile
+        vm.chooseLayout(id,"ats-v3","b")
+        val cv=vm.doc.value.cvs.first{it.id==id}
+        assertEquals(original,vm.doc.value.profile)
+        assertEquals("ats-v3",(cv.style?.get("layoutVersion") as JsonPrimitive).content)
+        assertEquals("b",(cv.style?.get("variant") as JsonPrimitive).content)
+        assertEquals(LayoutVersion.hashes.getValue("ats-v3").take(12),str(cv.render,"templateHash"))
+        assertEquals("#1F3A5F",vm.resolved(id).style["accent"]?.let{(it as JsonPrimitive).content})
+    }
+
 }
