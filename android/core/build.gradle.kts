@@ -7,7 +7,14 @@ dependencies {
     implementation("net.sf.kxml:kxml2:2.3.0")
     testImplementation(kotlin("test"))
 }
-kotlin { jvmToolchain(11) }
+java {
+    sourceCompatibility = JavaVersion.VERSION_11
+    targetCompatibility = JavaVersion.VERSION_11
+}
+kotlin {
+    jvmToolchain(17)
+    compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11) }
+}
 tasks.test {
     useJUnitPlatform()
     // Frozen contracts folder (read only). Override with -PcontractsDir=/path

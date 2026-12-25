@@ -3,15 +3,16 @@ plugins {
     id("com.android.application")
     kotlin("android")
     kotlin("plugin.serialization")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 android {
     namespace = "cv.app"
-    compileSdk = 33
+    compileSdk = 36
     defaultConfig {
         applicationId = (project.findProperty("cvPackageId") as String?) ?: "app.cvbuilder.local"
         minSdk = 24
-        targetSdk = 33
+        targetSdk = 36
         versionCode = 2
         versionName = "0.1.1-local"
     }
@@ -28,16 +29,20 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
-    kotlinOptions { jvmTarget = "11" }
     testOptions { unitTests { isIncludeAndroidResources = true } }
     buildFeatures { compose = true }
-    composeOptions { kotlinCompilerExtensionVersion = "1.5.10" }
-    packagingOptions {
+    packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
-        jniLibs { useLegacyPackaging = true }
+        // AGP 8.5.1+ supports 16KiB page-aligned, uncompressed libraries in APKs derived from an AAB.
+        jniLibs { useLegacyPackaging = false }
     }
     defaultConfig { ndk { abiFilters += "arm64-v8a" } }
     lint { abortOnError = false; checkReleaseBuilds = false }
+}
+
+kotlin {
+    jvmToolchain(17)
+    compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11) }
 }
 
 dependencies {
