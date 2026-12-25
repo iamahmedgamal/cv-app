@@ -8,10 +8,7 @@ object Draft {
     const val CORRUPT = "draft.corrupt.json"
 
     fun write(dir: File, doc: CvDocument) {
-        dir.mkdirs()
-        val f = File(dir, FILE); val tmp = File(dir, "$FILE.tmp")
-        tmp.writeText(Codec.encodeDocument(doc), Charsets.UTF_8)
-        if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
+        AtomicText.write(File(dir, FILE), Codec.encodeDocument(doc))
     }
 
     /** Called at start. Returns the draft when it differs from [stored] (caller saves it), else null. A corrupt draft is kept as draft.corrupt.json. The draft file is removed either way. */
