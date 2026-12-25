@@ -54,6 +54,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val settings = Settings.of(app)
     /** Which local collection is being read, and the order a session change happens in. Guest until a session says otherwise. */
     private val collections = SessionCollections(LocalCollectionRouter(app.filesDir))
+    private val deletionRecovery = DeletionRecovery(app.filesDir)
+    @Volatile private var verifiedSessionUid: String? = null
     private val root: File get() = collections.root
     val store: FileCvStore get() = collections.cvs
     private val coverStore: CoverLetterStore get() = collections.covers
@@ -276,12 +278,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
 
     fun onSession(verifiedUid: String?) {
-        if (verifiedUid == collections.uid) return
-        saveJob?.cancel()
-        syncScope?.cancel(); syncScope = null
         synchronized(persistenceLock) {
+            verifiedSessionUid = verifiedUid
+            // While the verified account is awaiting auth deletion, never open its wiped collection again.
+            val routeUid = verifiedUid?.takeUnless { deletionRecovery.pending(it) }
+            if (routeUid == collections.uid) return
+            saveJob?.cancel()
+            syncScope?.cancel(); syncScope = null
             sessionEpoch++
-            collections.switchTo(verifiedUid) { left ->
+            collections.switchTo(routeUid) { left ->
                 // Flush the old collection, including any app-only history queued on the IO dispatcher.
                 if (left.load() != null || draftRevision > 0) {
                     left.save(_doc.value, null)
@@ -508,9 +513,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * the device. Throws when the network is gone, before anything is destroyed, because a deletion that only half
      * happened is worse than one that did not start. The auth account itself is the controller's job, after this.
      */
+    fun deletionPending(uid: String): Boolean = deletionRecovery.pending(uid)
+    fun finishAuthDeletion(uid: String, success: Boolean) = deletionRecovery.authFinished(uid, success)
+
     suspend fun deleteAccount(uid: String): cv.core.WipeResult {
-        require(collections.uid == uid) { "Account session changed" }
-        val target = root; val epoch = sessionEpoch
+        val (target, epoch) = synchronized(persistenceLock) {
+            require(verifiedSessionUid == uid) { "Account session changed" }
+            // The destructive cloud + local phase already completed. Retrying is auth-only.
+            if (deletionRecovery.pending(uid)) return cv.core.WipeResult(0, 0)
+            require(collections.uid == uid) { "Account collection changed" }
+            root to sessionEpoch
+        }
         val result = withContext(Dispatchers.IO) {
             val factory = remoteFor ?: error("this build has no remote transport")
             val wipe = factory(uid) as? cv.core.AccountWipe ?: error("the transport cannot delete")
@@ -522,6 +535,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 saveJob?.cancel(); syncScope?.cancel(); syncScope = null
                 sessionEpoch++
                 check(target.deleteRecursively()) { "Could not remove local account data" }
+                deletionRecovery.dataWiped(uid)
                 collections.switchTo(null) { }
                 _doc.value = store.load() ?: Edit.emptyDocument(settings.uiLang, strings.get(settings.uiLang, "ui.home.firstCvName"))
                 _covers.value = coverStore.load()
@@ -533,6 +547,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 _save.value = SaveState.SAVED
             } else {
                 check(target != root && target.deleteRecursively()) { "Could not remove the deleted account's local data" }
+                deletionRecovery.dataWiped(uid)
             }
         }
         return result

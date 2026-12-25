@@ -72,9 +72,10 @@ fun AccountScreen(vm: AppViewModel, controller: AccountController, back: () -> U
                     }
                     // A claimed collection may be uploaded; until the person says yes here, nothing leaves the phone.
                     val uid = s.account.id
-                    val claimed = syncClaimedNow || vm.maySync(uid)
-                    item { Muted(env.t(if (claimed) "ui.account.syncOn" else "ui.account.syncNote")) }
-                    if (!claimed) {
+                    val pendingAuthDeletion = vm.deletionPending(uid)
+                    val claimed = !pendingAuthDeletion && (syncClaimedNow || vm.maySync(uid))
+                    item { Muted(env.t(if (pendingAuthDeletion) "ui.account.deleteAuthPending" else if (claimed) "ui.account.syncOn" else "ui.account.syncNote")) }
+                    if (!claimed && !pendingAuthDeletion) {
                         item {
                             PrimaryButton(env.t("ui.account.syncEnable"), {
                                 syncClaimedNow = vm.enableSync(uid)
@@ -89,7 +90,7 @@ fun AccountScreen(vm: AppViewModel, controller: AccountController, back: () -> U
                     // Deleting the account lives here and nowhere else: the screen lists what goes before the button,
                     // and the deletion itself is the wipe, then the device, then the account.
                     item {
-                        SecondaryButton(env.t("ui.account.delete"), { if (!busy) { deleteError = null; deletionUid = uid; confirmDelete = true } }, Modifier.fillMaxWidth())
+                        SecondaryButton(env.t(if (pendingAuthDeletion) "ui.account.deleteAuthRetry" else "ui.account.delete"), { if (!busy) { deleteError = null; deletionUid = uid; confirmDelete = true } }, Modifier.fillMaxWidth())
                     }
                 }
 
@@ -103,15 +104,20 @@ fun AccountScreen(vm: AppViewModel, controller: AccountController, back: () -> U
         }
     }
     if (confirmDelete && deletionUid == currentUid && deletionUid != null) {
-        val inventory = remember(deletionUid) { vm.deletionInventory() }
+        val pendingAuth = vm.deletionPending(checkNotNull(deletionUid))
+        val inventory = if (pendingAuth) null else remember(deletionUid) { vm.deletionInventory() }
         AlertDialog(
             onDismissRequest = { if (!busy) confirmDelete = false },
             title = { Text(env.t("ui.account.deleteTitle")) },
             text = {
                 Column {
-                    Text(env.t("ui.account.deleteBody"))
-                    Text(env.t("ui.account.deleteList", "cvs" to inventory.cvTitles.size, "versions" to inventory.versionCount))
-                    if (inventory.cvTitles.isNotEmpty()) Text(inventory.cvTitles.joinToString(" · "))
+                    if (inventory == null) {
+                        Text(env.t("ui.account.deleteAuthPending"))
+                    } else {
+                        Text(env.t("ui.account.deleteBody"))
+                        Text(env.t("ui.account.deleteList", "cvs" to inventory.cvTitles.size, "versions" to inventory.versionCount))
+                        if (inventory.cvTitles.isNotEmpty()) Text(inventory.cvTitles.joinToString(" · "))
+                    }
                     if (busy) Text(env.t("ui.account.deleting"))
                     deleteError?.let { Text(env.t(it)) }
                 }
@@ -126,14 +132,15 @@ fun AccountScreen(vm: AppViewModel, controller: AccountController, back: () -> U
                         val ctl = controller as? GoogleAccountController
                         if (ctl == null) { busy = false; confirmDelete = false; state = controller.state(); return@launch }
                         ctl.deleteAccount(uid) { err ->
-                            busy = false; deleteError = err
+                            vm.finishAuthDeletion(uid, err == null)
+                            busy = false; deleteError = if (err == null) null else "ui.account.deleteAuthPending"
                             // The dialog closes on success only. On failure it stays open with the reason, and the
                             // same reason is already on the page behind it for when it is dismissed.
                             if (err == null) confirmDelete = false
                             state = controller.state()
                         }
                     }
-                }) { Text(env.t("ui.account.deleteConfirm")) }
+                }) { Text(env.t(if (pendingAuth) "ui.account.deleteAuthRetry" else "ui.account.deleteConfirm")) }
             },
             dismissButton = {
                 TextButton(enabled = !busy, onClick = { confirmDelete = false }) { Text(env.t("ui.account.cancel")) }

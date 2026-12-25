@@ -17,15 +17,20 @@ first-run screen with nothing left behind. Anything still in Firestore after a d
    clear so nothing writes during it.
 6. **The auth account itself**: `FirebaseUser.delete()`. On `FirebaseAuthRecentLoginRequiredException`, re-authenticate
    with a fresh Google ID token and retry once. If that fails, the data is gone and the account could not be removed
-   yet; the app says exactly that and stays signed out. It never claims success it did not get.
+   yet; the app says exactly that, retains the verified UID-bound recovery checkpoint and offers an auth-only retry. It never claims success it did not get.
 7. **Sign out** both Firebase and Google Sign-In, so no token keeps trying to sync.
 8. **Land on first-run**: signed out, empty, no crash, no retry loop.
 
 ## If it is cut short
 
-The marker is already written, so the account reads as deleted everywhere. The resume pass runs on the next launch:
-load throws `AccountDeletedException`, the app calls `AccountDeletion.wipe` again and signs out. The wipe is
-idempotent, so a second pass on a finished deletion deletes nothing and rewrites the same marker.
+The cloud marker is already written, so the account reads as deleted everywhere. If data deletion was interrupted,
+the person can sign in to the same account and explicitly retry its idempotent wipe. If **both** the cloud and local
+data wipes completed, Android preserves a minimal private per-UID hashed checkpoint outside the erased account
+folder. A verified matching account receives “Finish account deletion” and retries the auth-only phase, even after a
+process restart. Cancelling or failing reauthentication keeps that checkpoint; it never repeats the data wipe or
+uses a different account. A corrupt checkpoint does not authorize skipping the wipe. Auth success clears the
+checkpoint. Guest data and other account collections are not part of this deletion. A partial cloud wipe still
+requires an explicit retry; it is not claimed as automatically resumed.
 
 ## Rules side
 

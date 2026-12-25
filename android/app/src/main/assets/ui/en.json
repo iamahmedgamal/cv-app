@@ -265,5 +265,7 @@
   "ui.account.deleteConfirm": "Delete everything",
   "ui.account.cancel": "Cancel",
   "ui.account.deleting": "Deleting…",
-  "ui.account.deleteFailed": "The deletion did not finish. Nothing changed on the server. Check the connection and try again."
+  "ui.account.deleteFailed": "Deletion did not finish. Some data may already have been erased. Check the connection and try again.",
+  "ui.account.deleteAuthPending": "Your account data has been erased, but your sign-in account is not deleted yet. Finish account deletion without erasing data again.",
+  "ui.account.deleteAuthRetry": "Finish account deletion"
 }

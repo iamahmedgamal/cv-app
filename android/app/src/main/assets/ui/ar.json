@@ -287,5 +287,7 @@
   "ui.account.deleteConfirm": "امسح كل حاجة",
   "ui.account.cancel": "إلغاء",
   "ui.account.deleting": "بيحذف…",
-  "ui.account.deleteFailed": "الحذف ما كملش. مفيش حاجة اتغيرت على السيرفر. اتأكد من الاتصال وجرّب تاني."
+  "ui.account.deleteFailed": "الحذف ما كملش. ممكن بعض البيانات تكون اتمسحت. اتأكد من الاتصال وجرّب تاني.",
+  "ui.account.deleteAuthPending": "بيانات الحساب اتمسحت. حساب تسجيل الدخول نفسه لسه ما اتحذفش. كمّل حذف الحساب، ومش هنعيد مسح بياناتك.",
+  "ui.account.deleteAuthRetry": "كمّل حذف الحساب"
 }
