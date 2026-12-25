@@ -20,8 +20,21 @@ class NativePhotoLabRenderTest {
         val doc=Codec.parseDocument(File(contracts,"corpus/cases/"+(if(lang=="ar")"05-ar-minimal.json" else "02-en-experienced.json")).readText())
         val cv=doc.cvs[0]
         val style=JsonObject((cv.style?:JsonObject(emptyMap()))+mapOf("layoutVersion" to JsonPrimitive(version),"variant" to JsonPrimitive(variant),"photoShape" to JsonPrimitive(shape)))
-        val profile=doc.profile.copy(personal=doc.profile.personal.copy(photo=synthetic),experience=doc.profile.experience.take(1).map{it.copy(bullets=it.bullets.take(1))},education=doc.profile.education.take(1),skills=doc.profile.skills.take(2),languages=doc.profile.languages.take(1))
-        val d=doc.copy(profile=profile,cvs=listOf(cv.copy(templateId=look,style=style,render=null,fields=cv.fields+("personal.photo" to FieldView(visible=visible)))))
+        // Strictly fictional profile for render artifacts; never use a real person's name, contacts or employers.
+        fun lt(ar:String,en:String):LText=mapOf("ar" to ar,"en" to en)
+        val profile=Profile(
+            personal=Personal(fullName=lt("سارة نموذجية","Sara Example"),headline=lt("محللة أعمال","Business analyst"),email="sara@example.invalid",city=lt("القاهرة","Cairo"),photo=synthetic),
+            summary=lt("تحليل البيانات وتحسين العمليات ودعم اتخاذ القرار.","Business analysis, process improvement and decision support."),
+            experience=listOf(
+                Experience("e1",lt("محللة أعمال","Business analyst"),mapOf("und" to "Example Studio"),start="2022-01",end="2025-12",bullets=listOf(Bullet("b1",lt("حللت مؤشرات الأداء وطورت التقارير.","Analysed performance metrics and improved reporting.")))),
+                Experience("e2",lt("منسقة عمليات","Operations coordinator"),mapOf("und" to "Example Works"),start="2020-01",end="2021-12",bullets=listOf(Bullet("b2",lt("نظمت سير العمل اليومي.","Coordinated daily workflows."))))
+            ),
+            education=listOf(Education("ed1",lt("بكالوريوس","Bachelor degree"),lt("إدارة الأعمال","Business administration"),lt("جامعة نموذجية","Example University"),start="2016-09",end="2020-06")),
+            skills=listOf(Skill("s1",mapOf("und" to "Excel")),Skill("s2",mapOf("und" to "SQL")),Skill("s3",mapOf("und" to "Power BI"))),
+            languages=listOf(Language("l1",lt("العربية","Arabic"),level="native"),Language("l2",lt("الإنجليزية","English"),level="fluent"))
+        )
+        val sections=listOf("summary","experience","education","skills","languages").mapIndexed{i,k->SectionView(k,k,true,i)}
+        val d=doc.copy(profile=profile,cvs=listOf(cv.copy(name="Synthetic layout proof",locale=lang,templateId=look,style=style,render=null,sections=sections,fields=mapOf("personal.photo" to FieldView(visible=visible)),overrides=emptyMap())))
         return VersionedResolver.resolve(d,cv.id,locales,catalogs,LayoutVersion.nativeA)
     }
     private fun images(f:File):Int {
@@ -43,6 +56,8 @@ class NativePhotoLabRenderTest {
     }
     @Test fun actualPhotosHiddenPhotosAndLegacySlotsAcrossBilingualLayouts(){
         assumeTrue(BuildConfig.CV_OFFLINE_LAB)
+        val host=assertNotNull(System.getProperty("java.library.path").orEmpty().split(File.pathSeparator).map{File(it,"libcvtypst.so")}.firstOrNull{it.isFile},"Verified candidate host JNI missing")
+        assertEquals("a4dc71715074f6cd7d11033208b8542f3bb0b2c7c4db3b9f4c48d8757ef952a4",FontPack.sha256(host.readBytes()))
         output.mkdirs()
         output.listFiles{f->f.name.endsWith(".native.pdf")||f.name.endsWith(".input.json")}?.forEach{it.delete()}
         val engine=engine();assertFalse(engine is UnavailablePdfEngine)

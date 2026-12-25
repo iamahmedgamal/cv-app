@@ -41,9 +41,9 @@ class NativeLabRenderTest {
     @Test fun actualCandidateProducesEnglishAndArabicPdfAndUsesFooterSecondPassForMultipage() {
         assumeTrue(BuildConfig.CV_OFFLINE_LAB)
         // AGP appends debug/native-test search paths; the JVM loads the first matching library.
-        val host = assertNotNull(System.getProperty("java.library.path").split(File.pathSeparator)
+        val host = assertNotNull(System.getProperty("java.library.path").orEmpty().split(File.pathSeparator)
             .map { File(it, "libcvtypst.so") }.firstOrNull { it.isFile }, "candidate host JNI library missing from search path")
-        assertEquals("2e9d5ba38028d40345c3ce8579077affd8bf28800225891c258513f141df0c4a",FontPack.sha256(host.readBytes()))
+        assertEquals("a4dc71715074f6cd7d11033208b8542f3bb0b2c7c4db3b9f4c48d8757ef952a4",FontPack.sha256(host.readBytes()))
         val (en,enTrace)=render("02-en-experienced.json")
         assertEquals(listOf(0),enTrace.map{it.first})
         assertTrue(extract(en).contains(Regex("[A-Za-z]{4,}")))
