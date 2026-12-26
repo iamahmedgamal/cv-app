@@ -14,6 +14,7 @@ sealed class Screen {
     data class Snapshots(val cvId: String) : Screen()
     object Trash : Screen()
     object Settings : Screen()
+    object AiPolicyLab : Screen()
     object Privacy : Screen()
     object About : Screen()
     object Backup : Screen()

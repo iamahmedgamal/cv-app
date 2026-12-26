@@ -113,6 +113,7 @@ fun Root(vm: AppViewModel, accounts: AccountController) {
         is Screen.Snapshots -> SnapshotsScreen(vm, s.cvId, ::back)
         Screen.Trash -> TrashScreen(vm, ::back)
         Screen.Settings -> SettingsScreen(vm, ::go, ::back)
+        Screen.AiPolicyLab -> if (BuildConfig.CV_AI_POLICY_LAB) AiPolicyPreviewScreen(::back) else SettingsScreen(vm, ::go, ::back)
         Screen.Privacy -> TextPage("ui.privacy.title", listOf("ui.privacy.p1", "ui.privacy.p2", "ui.privacy.p3", "ui.privacy.p4"), ::back)
         Screen.About -> TextPage("ui.about.title", listOf("ui.about.p1", "ui.about.p2"), ::back)
         Screen.Backup -> BackupScreen(vm, ::back)

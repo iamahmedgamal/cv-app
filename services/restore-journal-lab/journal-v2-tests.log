@@ -1,0 +1,14 @@
+PASS commit replaces four files preserving absent draft
+PASS IOException after file 0 restores exact original bytes
+PASS process-crash simulation after file 0 startup rollback
+PASS IOException after file 1 restores exact original bytes
+PASS process-crash simulation after file 1 startup rollback
+PASS IOException after file 2 restores exact original bytes
+PASS process-crash simulation after file 2 startup rollback
+PASS IOException after file 3 restores exact original bytes
+PASS process-crash simulation after file 3 startup rollback
+PASS missing original journal payload fails closed before changing any current target
+PASS tampered saved payload fails closed before mutation
+PASS rollback failure retains pending; retry restores complete original
+PASS incomplete stage rejected before any change
+13/13 host journal tests passed (not device or app lifecycle proof)

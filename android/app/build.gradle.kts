@@ -10,6 +10,8 @@ plugins {
 
 // A deliberately offline, debug-only engine lab; never substitute the main library or signing identity.
 val offlineLab = providers.gradleProperty("cvOfflineLab").orNull == "true"
+val aiPolicyLab = providers.gradleProperty("cvAiPolicyLab").orNull == "true"
+check(!aiPolicyLab || offlineLab) { "AI policy preview is isolated to the offline debug lab" }
 val labNativeDir = if (offlineLab) file(requireNotNull(providers.gradleProperty("cvLabNativeDir").orNull) {
     "cvOfflineLab requires a separately materialized candidate native directory"
 }) else null
@@ -26,6 +28,7 @@ android {
     defaultConfig {
         applicationId = ((project.findProperty("cvPackageId") as String?) ?: "app.cvbuilder.local") + if (offlineLab) ".lab" else ""
         buildConfigField("boolean", "CV_OFFLINE_LAB", offlineLab.toString())
+        buildConfigField("boolean", "CV_AI_POLICY_LAB", aiPolicyLab.toString())
         minSdk = 24
         targetSdk = 36
         versionCode = 2
@@ -51,6 +54,7 @@ android {
         sourceSets.getByName("debug").manifest.srcFile("src/offlineLab/AndroidManifest.xml")
         sourceSets.getByName("debug").res.srcDir("src/offlineLab/res")
         sourceSets.getByName("debug").assets.srcDir(file("../../contracts/layout-versions"))
+        if (aiPolicyLab) sourceSets.getByName("debug").assets.srcDir("src/aiPolicyLab/assets")
     }
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
