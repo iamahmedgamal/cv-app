@@ -123,4 +123,11 @@ test('official SDK loopback: identity, owner paths, conflict behavior and offlin
     assert.equal(fixture.profile.personal.fullName.en,'Synthetic Name');
   });
 });
-test.after(async()=>{for(const c of instances){try{await enableNetwork(c.db);await terminate(c.db)}finally{await deleteApp(c.app)}}});
+// Test-only bounded cleanup: all assertions unchanged, stop indefinite SDK teardown.
+test.after(async()=>{
+ for(const [i,c] of instances.entries()){
+  let timer; const cleanup=(async()=>{await terminate(c.db);await deleteApp(c.app);return 'done';})();
+  const result=await Promise.race([cleanup.catch(e=>'error:'+e.code),new Promise(r=>{timer=setTimeout(()=>r('timeout'),1500)})]);clearTimeout(timer);
+  if(result!=='done')console.log(`Synthetic client cleanup ${i}: ${result}; emulator CLI handles final shutdown`);
+ }
+});
