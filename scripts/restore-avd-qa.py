@@ -1,6 +1,6 @@
 """Explicit synthetic-only restore crash matrix. No install, data clear or real account; exact AVD lab package."""
 import argparse, hashlib, json, pathlib, re, subprocess, time, xml.etree.ElementTree as ET
-P=argparse.ArgumentParser();P.add_argument('--adb',required=True);P.add_argument('--serial',required=True);P.add_argument('--repo',required=True);P.add_argument('--out',required=True);P.add_argument('--synthetic-fault-test',action='store_true',required=True);P.add_argument('--resume',action='store_true');a=P.parse_args()
+P=argparse.ArgumentParser();P.add_argument('--adb',required=True);P.add_argument('--serial',required=True);P.add_argument('--repo',required=True);P.add_argument('--out',required=True);P.add_argument('--synthetic-fault-test',action='store_true',required=True);P.add_argument('--resume',action='store_true');P.add_argument('--faults-only',action='store_true');a=P.parse_args()
 APP='app.cvbuilder.local.lab.restore';PK='com.google.android.documentsui';ROOT='files/cv';PENDING='.cv-restore-pending';NAMES=('document.json','versions.json','sync.json','draft.json')
 D=pathlib.Path(a.out);D.mkdir(parents=True,exist_ok=True);R=pathlib.Path(a.repo)
 def adb(*x,binary=False,check=True):
@@ -26,13 +26,17 @@ def pid():return adb('shell','pidof',APP,check=False).strip()
 def launch():
  adb('shell','am','start','-n',APP+'/cv.app.MainActivity');time.sleep(.8)
 def stop():adb('shell','am','force-stop',APP)
+last_dump=None
+def capture(tag):
+ assert last_dump is not None
+ (D/(tag+'.xml')).write_bytes(last_dump);(D/(tag+'.png')).write_bytes(adb('exec-out','screencap','-p',binary=True))
 def state(tag=None,picker=False):
+ global last_dump
  dest='/sdcard/Download/CVLineo-QA/restore-lab-ui.xml'
  adb('shell','uiautomator','dump',dest)
- raw=adb('exec-out','cat',dest,binary=True)
+ raw=adb('exec-out','cat',dest,binary=True);last_dump=raw
  r=ET.fromstring(raw);assert any(n.attrib.get('package') in ([APP,PK] if picker else [APP]) for n in r.iter('node')), 'not intended QA screen'
- if tag:
-  (D/(tag+'.xml')).write_bytes(raw);(D/(tag+'.png')).write_bytes(adb('exec-out','screencap','-p',binary=True))
+ if tag:capture(tag)
  return r
 def find(r,text,pkg=APP,attr='text'):
  nodes=[n for n in r.iter('node') if n.get('package')==pkg and n.get(attr)==text]
@@ -46,7 +50,9 @@ def wait(name,tag=None,pkg=APP,n=6):
  for _ in range(n):
   try:r=state(picker=pkg==PK)
   except (AssertionError,ET.ParseError,subprocess.CalledProcessError):time.sleep(.5);continue
-  if name in visible(r,pkg):return state(tag,picker=pkg==PK) if tag else r
+  if name in visible(r,pkg):
+   if tag:capture(tag)
+   return r
   time.sleep(.4)
  raise AssertionError(('missing',name,pkg))
 def open_backup():
@@ -56,7 +62,7 @@ def pick(r,filename,tag):
  tap(find(r,'Restore from a backup file'));r=state(tag+'-picker',picker=True)
  def rows(tree):return [n for n in tree.iter('node') if n.get('package')==PK and n.get('text')==filename and n.get('class')=='android.widget.TextView']
  # DocumentsUI Downloads provider omits newly pushed JSON; internal storage shows the physical QA folder.
- if not rows(r) and 'CVLineo-QA' not in visible(r,PK):
+ if not rows(r) and not any(n.get('class')=='android.widget.AutoCompleteTextView' for n in r.iter('node')) and ('CVLineo-QA' not in visible(r,PK) or 'sdk_gphone64_x86_64' not in visible(r,PK)):
   roots=[n for n in r.iter('node') if n.get('package')==PK and n.get('content-desc') in ('Show roots','Open navigation drawer')]
   if roots:
    assert len(roots)==1;tap(roots[0]);r=state(picker=True)
@@ -125,6 +131,9 @@ for i in range(4):
  launch();wait('QA original restore 1','fault-'+str(i)+'-recovered')
  assert read(PENDING+'/.manifest') is None
  sha_evidence('fault-'+str(i)+'-recovered',original)
+if a.faults_only:
+ print('PASS actual all four kill points; additional pending/damaged/success cases not run',flush=True)
+ raise SystemExit(0)
 # Synthetic pending editor draft reaches the fourth replacement (draft deletion).
 # The private file is explicitly injected to exercise the real startup recovery path.
 r=open_backup();r=pick(r,good,'pending-draft')
