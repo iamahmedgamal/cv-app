@@ -63,6 +63,7 @@ let adopting = false;
 let view = 'editor';
 let localSave = { state: 'saved', at: 0 };
 let syncConflict = null;
+const explicitRemoteDeletes=new Set();
 // Signing in must never push this device's CV into an account on its own. When the account is empty and this device
 // already holds a CV, the person chooses: upload it, or keep it on the device. 'pending' waits for that answer,
 // 'device' means the account is signed in but this CV stays here until they say otherwise.
@@ -135,7 +136,9 @@ async function saveCurrentToAccount(uid,epoch) {
     return structuredClone(persistableDocument(doc));
   });
   if(!snapshot||epoch!==authEpoch||user?.uid!==uid){if(epoch===authEpoch&&user?.uid===uid){syncState='error';paintSync();}return false;}
-  const result=await saveRemote(uid,snapshot);
+  const deletes=[...explicitRemoteDeletes];
+  const result=await saveRemote(uid,snapshot,deletes);
+  if(epoch===authEpoch&&user?.uid===uid){for(const id of deletes)explicitRemoteDeletes.delete(id);}
   const outcome=survivingCvs(doc,snapshot,result?.dropped,sent,{uid:user?.uid,epoch:authEpoch});
   if(!outcome.current)return false;
   if(outcome.changed){
@@ -159,7 +162,7 @@ function queueRemote() {
   clearTimeout(remoteTimer);
   if (!user) return;
   // Nothing is uploaded while the person has not chosen, or while they chose to keep this CV on the device.
-  if (uploadChoice !== 'uploaded') return;
+  if (uploadChoice !== 'uploaded'||syncState==='conflict') return;
   const uid = user.uid;
   syncState = 'saving';
   paintSync();
@@ -172,7 +175,7 @@ function queueRemote() {
       try {
         if (await saveCurrentToAccount(uid,epoch)) syncState = 'synced';
       } catch (err) {
-        if (epoch === authEpoch && user?.uid === uid) syncState = 'error';
+        if (epoch === authEpoch && user?.uid === uid) syncState = err.code==='cv-sync-conflict'?'conflict':'error';
         console.warn('sync failed', err.message);
       }
       paintSync();
@@ -244,13 +247,14 @@ function paintSync() {
     : (uiLang === 'ar' ? `محفوظ على الجهاز${time ? ' ' + time : ''}` : `saved on device${time ? ' ' + time : ''}`);
   const who = user && user.email ? ` · ${user.email}` : '';
   const syncLabel = !user ? (uiLang === 'ar' ? 'بدون حساب — المزامنة اختيارية' : 'no account — sync is optional')
+    : syncState === 'conflict' ? (uiLang==='ar'?'تعارض: نسخة الجهاز والحساب محفوظتان. صدّر نسخة احتياطية قبل المراجعة.':'Conflict: both copies preserved. Export a backup before review.')
     : uploadChoice === 'pending' ? (uiLang === 'ar' ? `داخل بحسابك${who} — اختر مصير سيرتك` : `signed in${who} — choose what happens to this CV`)
     : uploadChoice === 'device' ? (uiLang === 'ar' ? `سيرتك على الجهاز — غير مرفوعة إلى الحساب${who}` : `on this device — not uploaded${who}`)
     : syncState === 'synced' ? (uiLang === 'ar' ? `متزامن مع حسابك${who}` : `synced to your account${who}`)
     : syncState === 'error' ? (uiLang === 'ar' ? 'المزامنة فشلت، والنسخة المحلية محفوظة' : 'sync failed, local copy is safe')
     : (uiLang === 'ar' ? 'بيزامن…' : 'syncing…');
   el.textContent = `${localLabel} · ${syncLabel}`;
-  el.dataset.kind = (localSave.state === 'error' || syncState === 'error') ? 'error' : (user && syncState === 'synced') ? 'ok' : '';
+  el.dataset.kind = (localSave.state === 'error' || syncState === 'error' || syncState==='conflict') ? 'error' : (user && syncState === 'synced') ? 'ok' : '';
   const btn = document.getElementById('account');
   if (btn) btn.textContent = user ? (uiLang === 'ar' ? 'خروج' : 'Sign out') : (uiLang === 'ar' ? 'دخول للمزامنة' : 'Sign in to sync');
   paintConflict();
@@ -261,10 +265,18 @@ function paintSync() {
 function paintChoice() {
   const box = document.getElementById('sync-choice');
   if (!box) return;
-  box.hidden = !user || uploadChoice === 'uploaded' || uploadChoice === null;
+  box.hidden = !user || (uploadChoice === 'uploaded' && syncState!=='conflict') || (uploadChoice === null && syncState!=='conflict');
   if (box.hidden) return;
   const ar = uiLang === 'ar';
   const who = user && user.email ? user.email : '';
+  if(syncState==='conflict'){
+    box.replaceChildren(
+      h('strong',{},ar?'المزامنة موقوفة لحماية النسختين':'Sync paused to protect both copies'),
+      h('span',{},ar?'اتغيرت بيانات الحساب أو الجهاز. مفيش نسخة اتكتبت فوق التانية. احتفظ بنسخة JSON محلية قبل أي مراجعة أو استرجاع.':'Account or device data changed. Neither copy was overwritten. Keep a private JSON backup before review or restore.'),
+      h('button',{class:'ghost',type:'button',onclick:downloadJson},ar?'نزّل نسخة الجهاز':'Download device backup')
+    );return;
+  }
+
   const upload = h('button', { class: 'primary', type: 'button', onclick: async () => {
     const uid = user?.uid;
     const epoch = authEpoch;
@@ -274,7 +286,9 @@ function paintChoice() {
     try {
       if (pendingRemote) {
         const merged = mergeOnSignIn(doc, pendingRemote);
-        syncConflict = (merged.conflict || merged.cvConflicts?.length) ? { profile: merged.conflict || null, cvs: merged.cvConflicts || [] } : null;
+        if(merged.conflict||merged.cvConflicts?.length){
+          uploadChoice='device';syncState='conflict';paintSync();return;
+        }
         adoptRemote(merged);
         pendingRemote = null;
       }
@@ -282,7 +296,7 @@ function paintChoice() {
       rememberAccount(uid);
       syncState = 'synced'; startWatch(uid);
     }
-    catch (err) { if(epoch===authEpoch&&user?.uid===uid) syncState='error'; console.warn('upload failed', err.message); }
+    catch (err) { if(epoch===authEpoch&&user?.uid===uid) syncState=err.code==='cv-sync-conflict'?'conflict':'error'; console.warn('upload failed', err.message); }
     paintSync(); paintChoice();
   } }, pendingRemote ? (ar ? 'ادمج بياناتي مع الحساب' : 'Merge with my account') : (ar ? 'ارفع سيرتي لحسابي' : 'Upload my CV to my account'));
   const keep = h('button', { class: 'ghost', type: 'button', onclick: () => { uploadChoice = 'device'; paintSync(); paintChoice(); } },
@@ -307,17 +321,20 @@ function paintChoice() {
 
 function startWatch(uid) {
   if (stopWatch) { stopWatch(); stopWatch = null; }
-  stopWatch = watchRemote(uid, (remote) => {
-    if (user?.uid !== uid || uploadChoice !== 'uploaded' || adopting || !remote || remote.deleted) return;
-    // CV-specific edits do not change the profile stamp. Compare both independently.
-    if (!hasNewRemoteChanges(doc, remote)) return;
-    const merged = mergeOnSignIn(doc, remote);
-    syncConflict = (merged.conflict || (merged.cvConflicts && merged.cvConflicts.length))
-      ? { profile: merged.conflict || null, cvs: merged.cvConflicts || [] } : null;
-    adoptRemote(merged);
-    saveDoc(doc);
-    syncState = 'synced';
-    paintSync();
+  stopWatch=watchRemote(uid,(remote,context)=>{
+    if(user?.uid!==uid||uploadChoice!=='uploaded'||adopting||!remote)return;
+    if(remote.deleted){
+      clearTimeout(remoteTimer);deletionInProgress=true;deletionGateError=true;
+      syncState='error';paintAuthGate();paintSync();return;
+    }
+    if(!localDocumentCurrent()||!context?.canAdopt(doc,[...explicitRemoteDeletes]))return;
+    // A server-confirmed empty account after tombstones is not permission to re-create those CVs.
+    const blank=blankDoc(uiLang);
+    if(!remote.profile)remote={...remote,profile:blank.profile};
+    if(!remote.cvs?.length){blank.cvs[0].id=uidForNewCv();remote={...remote,cvs:blank.cvs};}
+    adoptRemote(remote);
+    if(!flushPendingDoc()){syncState='error';paintSync();return;}
+    context.accept();syncState='synced';paintSync();
   });
 }
 
@@ -380,7 +397,14 @@ function adoptRemote(remote) {
   schedulePreview();
 }
 
-function initAuth() { watchAuth(handleAuth); }
+function initAuth() {
+  watchAuth(handleAuth);
+  window.addEventListener('online',()=>{
+    if(!user||syncState!=='error'||deletionInProgress)return;
+    if(uploadChoice==='uploaded')queueRemote();
+    else if(uploadChoice===null)void handleAuth(user);
+  });
+}
 async function handleAuth(u) {
     const epoch = ++authEpoch;
     clearTimeout(remoteTimer);
@@ -388,6 +412,7 @@ async function handleAuth(u) {
     uploadChoice = null;
     pendingRemote = null;
     syncConflict = null;
+    explicitRemoteDeletes.clear();
     remoteSaveTail = Promise.resolve();
     user = u;
     authReady = true; deletionInProgress = false; deletionGateError=false; authGateError = false; localOwnerError=false;
@@ -422,9 +447,10 @@ async function handleAuth(u) {
       if (remote && (remote.profile || remote.cvs?.length)) {
         // Signing in merges rather than replaces: a CV written here while signed out must not vanish because the account
         // already held one, and an older copy on the account must not overwrite a newer edit made on this device.
-        const merged = mergeOnSignIn(doc, remote);
-        syncConflict = (merged.conflict || (merged.cvConflicts && merged.cvConflicts.length))
-          ? { profile: merged.conflict || null, cvs: merged.cvConflicts || [] } : null;
+        const fresh=blankDoc(uiLang);
+        if(!hasLocalWork()&&!remote.cvs?.length){fresh.cvs[0].id=uidForNewCv();}
+        const merged=hasLocalWork()?mergeOnSignIn(doc,remote):{...remote,profile:remote.profile||fresh.profile,cvs:remote.cvs?.length?remote.cvs:fresh.cvs};
+        if(merged.conflict||merged.cvConflicts?.length){pendingRemote=remote;uploadChoice='device';syncState='conflict';paintSync();return;}
         adoptRemote(merged);
         uploadChoice = 'uploaded';
         if(!await saveCurrentToAccount(u.uid,epoch))return;
@@ -446,7 +472,7 @@ async function handleAuth(u) {
       }
     } catch (err) {
       if (epoch !== authEpoch) return;
-      syncState = 'error';
+      syncState = err.code==='cv-sync-conflict'?'conflict':'error';
       if(deletionInProgress)deletionGateError=true;
       console.warn('load failed', err.message);
     }
@@ -634,6 +660,7 @@ function versionsCard() {
       } }, ar ? 'النسخة الإنجليزية/العربية' : 'Arabic/English twin'),
       doc.cvs.length > 1 ? h('button', { class: 'ghost danger', onclick: () => {
         if (!confirm(ar ? `حذف نسخة «${cv().name}»؟ البيانات الأساسية تفضل.` : `Delete version "${cv().name}"? The shared profile stays.`)) return;
+        if(user&&uploadChoice==='uploaded')explicitRemoteDeletes.add(cvId);
         deleteCv(doc, cvId); cvId = doc.activeCvId; touch(false); rerender(); schedulePreview();
       } }, ar ? 'حذف هذه النسخة' : 'Delete this version') : null));
 }
@@ -1164,7 +1191,7 @@ function openBackup() {
       try { restored=markAmbiguousLayouts(normalizeDoc(parseBackup(await file.text()))); }
       catch {setStatus(ar?'النسخة تالفة أو غير متوافقة. مفيش حاجة اتغيّرت.':'The backup is damaged or incompatible. Nothing was changed.','error');return;}
       if(!current()){fail('stale');return;}
-      if(!confirm(ar?'الاسترجاع هيستبدل بيانات وسير وإصدارات الجهاز، وقد يزامن التغييرات مع حسابك. صدّر نسخة حالية الأول لو عايز تحتفظ بالاتنين. تكمل؟':'Restoring replaces your profile and CVs and may sync the changes. Export your current backup first if you want to keep both. Continue?'))return;
+      if(!confirm(ar?'الاسترجاع هيستبدل بيانات وسير وإصدارات الجهاز، وقد يزامن التغييرات مع حسابك، لكن مش هيمسح النسخ الناقصة من الحساب تلقائيًا. صدّر نسخة حالية الأول لو عايز تحتفظ بالاتنين. تكمل؟':'Restoring replaces this device profile and CVs and may sync changes; missing CVs are not automatically deleted from the account. Export your current backup first if you want to keep both. Continue?'))return;
       const pending=remoteSaveTail;await pending.catch(()=>{});
       if(!current()||pending!==remoteSaveTail){fail('stale');return;}
       // Existing restore intent stamps the profile and active CV as changed, but never updates UI until storage succeeds.
@@ -1356,11 +1383,14 @@ function openImport() {
 // That needs its own explicit confirmation naming the cloud, separate from the local clear confirm:
 // cancelling it leaves everything untouched, and only the explicit yes lets the blank sync.
 function resetClick() {
+  if(syncState==='conflict'){setStatus(uiLang==='ar'?'المزامنة موقوفة: احتفظ بنسخة الجهاز أولًا.':'Sync paused: keep a device backup first.','error');return;}
   if (!confirm(t('confirmReset'))) return;
   if (user && uploadChoice==='uploaded' && !confirm(uiLang === 'ar'
     ? 'أنت مسجّل الدخول: البدء من جديد يمحو سيرتك من السحابة أيضًا، وستجد كل أجهزتك فارغة. هل تريد محو النسخة السحابية؟'
     : 'You are signed in: starting over also erases your CV from the cloud, and every device will find it empty. Erase the cloud copy too?')) return;
   const fresh = blankDoc(uiLang);
+  fresh.cvs[0].id=uidForNewCv();fresh.activeCvId=fresh.cvs[0].id;
+  if(user&&uploadChoice==='uploaded')for(const c of doc.cvs)explicitRemoteDeletes.add(c.id);
   if(uploadChoice!=='uploaded')forgetAccount();
   replaceDocument(doc,fresh);
   cvId = doc.cvs[0].id;
