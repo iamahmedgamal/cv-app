@@ -26,6 +26,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -154,6 +156,8 @@ fun LabeledField(
     OutlinedTextField(
         value = value, onValueChange = onChange, label = { Text(label) }, modifier = modifier.fillMaxWidth(),
         minLines = if (multiline) 3 else 1, singleLine = !multiline,
+        // The field's content has its own direction; keep the surrounding label and layout RTL.
+        textStyle = if (ltr) LocalTextStyle.current.copy(textDirection = TextDirection.Ltr) else LocalTextStyle.current,
         supportingText = if (hint != null) ({ Text(hint) }) else null,
     )
 }

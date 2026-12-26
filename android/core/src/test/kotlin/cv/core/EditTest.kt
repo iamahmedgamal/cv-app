@@ -32,6 +32,40 @@ class EditTest {
         assertTrue(r.warnings.none { it.code == "missing_text" || it.code == "min_content" })
     }
 
+    @Test fun personalLinksCanBeEditedWithoutChangingOtherFieldsOrVisibility() {
+        var d = Edit.emptyDocument("en", "one")
+        val first = d.cvs.single().id
+        d = Edit.setPersonalString(d, "email", "qa@example.invalid")
+        d = Edit.addPersonalLink(d, " https://example.invalid/original ")
+        val link = d.profile.personal.links.last()
+        assertEquals("https://example.invalid/original", link.url)
+        val (two, second) = Edit.addCv(d, "two", "ar")
+        d = Edit.setFieldVisible(two, second, "personal.links.${link.id}", false)
+        d = Edit.setFieldVisible(d, second, "personal.email", false)
+        // Preserve localized labels imported through the locked data model.
+        d = d.copy(profile = d.profile.copy(personal = d.profile.personal.copy(links =
+            d.profile.personal.links.map { if (it.id == link.id) it.copy(label = mapOf("ar" to "Portfolio", "en" to "Work")) else it })))
+        val before = d
+        assertEquals(before, Edit.setPersonalLink(before, link.id, " "))
+        assertEquals(before, Edit.setPersonalLink(before, "absent", "https://example.invalid/"))
+        assertEquals(before, Edit.addPersonalLink(before, " "))
+        d = Edit.setPersonalLink(d, link.id, " https://example.invalid/edited ")
+        assertEquals(before.cvs, d.cvs)
+        assertEquals(before.profile.personal.email, d.profile.personal.email)
+        assertEquals(link.id, d.profile.personal.links.last().id)
+        assertEquals("https://example.invalid/edited", d.profile.personal.links.last().url)
+        assertEquals(before.profile.personal.links.last().label, d.profile.personal.links.last().label)
+        assertTrue(Resolver.expectedLines(Resolver.resolve(d, first, locales, catalogs)).any { it.contains("example.invalid/edited") })
+        assertTrue(Resolver.expectedLines(Resolver.resolve(d, second, locales, catalogs)).none { it.contains("example.invalid/edited") })
+        d = Edit.removePersonalLink(d, link.id)
+        assertTrue(d.profile.personal.links.none { it.id == link.id })
+        assertTrue(d.cvs.none { "personal.links.${link.id}" in it.fields })
+        assertEquals(false, d.cvs.first { it.id == second }.fields["personal.email"]?.visible)
+        assertEquals(d, Edit.removePersonalLink(d, link.id))
+        d = Edit.addPersonalLink(d, "https://example.invalid/next")
+        assertNotEquals(link.id, d.profile.personal.links.last().id)
+    }
+
     @Test fun moveAndToggleSections() {
         var d = Edit.emptyDocument("en", "x")
         // ids are per-install now, so the test reads the one this document actually got

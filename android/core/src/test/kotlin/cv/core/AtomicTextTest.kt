@@ -6,6 +6,17 @@ import kotlin.concurrent.thread
 import kotlin.test.*
 
 class AtomicTextTest {
+    @Test fun sequentialReplacementOfExistingFileKeepsOnlyNewestBytes() {
+        val dir = createTempDir()
+        try {
+            val f = File(dir, "document.json")
+            AtomicText.write(f, "old")
+            AtomicText.write(f, "new")
+            assertEquals("new", f.readText())
+            assertEquals(listOf("document.json"), dir.list()!!.toList())
+        } finally { dir.deleteRecursively() }
+    }
+
     @Test fun replaceAndConcurrentWritersNeverLeavePartialFile() {
         val dir = createTempDir()
         try {

@@ -15,7 +15,11 @@ object AtomicText {
                 out.write(text.toByteArray(Charsets.UTF_8))
                 out.fd.sync()
             }
-            if (!tmp.renameTo(file.absoluteFile)) throw IOException("Cannot replace ${file.name}")
+            // File.renameTo uses POSIX replacement on Android (including API 24/25). On desktop Windows it can fail
+            // when the target already exists; use the JVM provider's atomic replacement, never delete-first or fallback.
+            if (System.getProperty("java.vm.name") == "Dalvik" || System.getProperty("java.runtime.name")?.contains("Android") == true) {
+                if (!tmp.renameTo(file.absoluteFile)) throw IOException("Cannot replace ${file.name}")
+            } else JvmAtomicReplace.move(tmp, file.absoluteFile)
         } finally {
             tmp.delete()
         }

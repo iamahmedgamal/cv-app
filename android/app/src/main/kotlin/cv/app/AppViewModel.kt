@@ -97,6 +97,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val measure: StateFlow<Map<String, MeasureState>> = _measure.asStateFlow()
     private val measureKey = HashMap<String, String>()
     private val measureLock = Mutex()
+    private val preparedPdf = PreparedPdfSlot()
+    internal fun pdfExportStamp(cvId: String) = PdfExportStamp(cvId, sessionEpoch, draftRevision, cvId in _fitOn.value)
+    internal fun stagePdf(stamp: PdfExportStamp, rendered: cv.core.PdfResult) = preparedPdf.stage(stamp, pdfExportStamp(stamp.cvId), rendered)
+    internal fun hasPreparedPdf(cvId: String) = preparedPdf.hasPending(pdfExportStamp(cvId))
+    internal fun takePreparedPdf(cvId: String) = preparedPdf.take(pdfExportStamp(cvId))
+    internal fun cancelPreparedPdf() = preparedPdf.clear()
+
 
     /**
      * Measure [cvId] once per (document, fit switch) and share the answer: the preview's FitPanel and the hidden-pane

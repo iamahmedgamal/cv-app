@@ -51,7 +51,7 @@ class IcuCatalogPluralTest {
                 assertEquals(ns.size, out.toSet().size, "$code $k: two counts rendered the same: ${out.joinToString(" | ")}")
             }
         }
-        File("/tmp/icu-plural-out.txt").writeText(dump.toString(), Charsets.UTF_8)
+        File(System.getProperty("java.io.tmpdir"), "icu-plural-out.txt").writeText(dump.toString(), Charsets.UTF_8)
     }
 
     /** Every key in every shipped locale formats without leaving braces when given a number, so no plural syntax is unhandled. */

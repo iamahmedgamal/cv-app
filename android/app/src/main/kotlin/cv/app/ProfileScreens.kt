@@ -20,6 +20,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,6 +28,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.material.icons.filled.Edit as EditIcon
 import cv.core.CvDocument
 import cv.core.Edit
 import cv.core.FieldSpec
@@ -137,6 +143,10 @@ fun PersonalEditor(vm: AppViewModel, back: () -> Unit) {
     val save by vm.saveState.collectAsState()
     var loc by remember { mutableStateOf(vm.uiLang.value) }
     val p = personalJson(doc)
+    var linkEditorOpen by rememberSaveable { mutableStateOf(false) }
+    var editingLinkId by rememberSaveable { mutableStateOf<String?>(null) }
+    var linkDraft by rememberSaveable { mutableStateOf("") }
+    var deletingLinkId by rememberSaveable { mutableStateOf<String?>(null) }
     val ctx = LocalContext.current
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
         if (uri != null) {
@@ -164,6 +174,33 @@ fun PersonalEditor(vm: AppViewModel, back: () -> Unit) {
             }
             item {
                 SectionCard {
+                    RowTitle(env.t("ui.profile.links"))
+                    Muted(env.t("ui.profile.linksHint"))
+                    for (link in doc.profile.personal.links) {
+                        androidx.compose.runtime.key(link.id) {
+                            Hairline()
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(link.url.ifBlank { env.t("ui.profile.untitled") },
+                                    modifier = Modifier.weight(1f),
+                                    style = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr))
+                                AppIconButton(Icons.Default.EditIcon, env.t("ui.common.edit"), {
+                                    editingLinkId = link.id
+                                    linkDraft = link.url
+                                    linkEditorOpen = true
+                                })
+                                AppIconButton(Icons.Default.Delete, env.t("ui.common.delete"), { deletingLinkId = link.id })
+                            }
+                        }
+                    }
+                    SecondaryButton(env.t("ui.common.add"), {
+                        editingLinkId = null
+                        linkDraft = ""
+                        linkEditorOpen = true
+                    }, Modifier.fillMaxWidth())
+                }
+            }
+            item {
+                SectionCard {
                     RowTitle(env.t("ui.field.photo"))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SecondaryButton(env.t("ui.profile.choosePhoto"), { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) })
@@ -172,6 +209,35 @@ fun PersonalEditor(vm: AppViewModel, back: () -> Unit) {
                 }
             }
         }
+    }
+    if (linkEditorOpen) {
+        AlertDialog(
+            onDismissRequest = { linkEditorOpen = false },
+            title = { Text(env.t("ui.profile.links")) },
+            text = { LabeledField(env.t("ui.profile.linkUrl"), linkDraft, { linkDraft = it }, ltr = true) },
+            confirmButton = {
+                TextButton(enabled = linkDraft.isNotBlank(), onClick = {
+                    val id = editingLinkId
+                    val value = linkDraft
+                    vm.edit(null) { d -> if (id == null) Edit.addPersonalLink(d, value) else Edit.setPersonalLink(d, id, value) }
+                    linkEditorOpen = false
+                }) { Text(env.t("ui.common.save")) }
+            },
+            dismissButton = { TextButton(onClick = { linkEditorOpen = false }) { Text(env.t("ui.common.cancel")) } },
+        )
+    }
+    deletingLinkId?.let { id ->
+        AlertDialog(
+            onDismissRequest = { deletingLinkId = null },
+            title = { Text(env.t("ui.common.delete")) },
+            text = { Text(env.t("ui.profile.linkDeleteConfirm")) },
+            confirmButton = {
+                TextButton(onClick = { vm.edit(null) { Edit.removePersonalLink(it, id) }; deletingLinkId = null }) {
+                    Text(env.t("ui.common.delete"))
+                }
+            },
+            dismissButton = { TextButton(onClick = { deletingLinkId = null }) { Text(env.t("ui.common.cancel")) } },
+        )
     }
 }
 
