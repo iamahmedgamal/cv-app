@@ -53,7 +53,11 @@
     "server_read": "Loopback lab server · verified synthetic account · shared balance",
     "mock_run": "Run mock request",
     "mock_committed": "Mock request committed; refreshed server balance. No AI output or payment.",
-    "mock_released": "Mock request not committed; refreshed balance. No production charge."
+    "mock_released": "Mock request not committed; refreshed balance. No production charge.",
+    "theme_light": "Light",
+    "theme_dark": "Dark",
+    "mock_signin": "Sign in to synthetic test account",
+    "workspace": "Continue to local workspace"
   },
   "ar": {
     "title": "رصيد الذكاء الاصطناعي",
@@ -109,6 +113,10 @@
     "server_read": "خادم تجريبي محلي · حساب افتراضي مؤكّد · رصيد مشترك",
     "mock_run": "تنفيذ طلب تجريبي",
     "mock_committed": "تم تنفيذ الطلب التجريبي وتحديث رصيد الخادم. لا يوجد محتوى مولّد أو دفع حقيقي.",
-    "mock_released": "لم يُنفّذ الطلب التجريبي؛ تم تحديث الرصيد. لا خصم حقيقي."
+    "mock_released": "لم يُنفّذ الطلب التجريبي؛ تم تحديث الرصيد. لا خصم حقيقي.",
+    "theme_light": "فاتح",
+    "theme_dark": "داكن",
+    "mock_signin": "تسجيل الدخول إلى الحساب التجريبي",
+    "workspace": "المتابعة إلى مساحة العمل المحلية"
   }
 }

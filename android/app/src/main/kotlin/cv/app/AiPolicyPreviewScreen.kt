@@ -11,13 +11,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /** Explicit isolated lab only. No auth launch, IO to server, ads, billing, provider or local credit mutation. */
 @Composable
-fun AiPolicyPreviewScreen(back: () -> Unit) {
+fun AiPolicyPreviewScreen(back: () -> Unit, onWorkspace: () -> Unit = back) {
     val env = LocalEnv.current
     val ctx = LocalContext.current
     val strings = remember { runCatching { Json.parseToJsonElement(ctx.assets.open("ai-policy/strings.json").bufferedReader().use { it.readText() }).jsonObject }.getOrNull() }
@@ -25,11 +28,35 @@ fun AiPolicyPreviewScreen(back: () -> Unit) {
     fun t(k: String) = strings?.get(env.lang)?.jsonObject?.get(k)?.jsonPrimitive?.content
         ?: strings?.get("en")?.jsonObject?.get(k)?.jsonPrimitive?.content ?: k
     val states = listOf("sign_in", "loading", "offline", "ready", "low", "off", "legacy")
-    var state by rememberSaveable { mutableStateOf("off") }
+    val connected = BuildConfig.CV_AI_CONNECTED_LAB
+    // This separate test package stores only a non-secret lab marker, never bearer tokens or credit authority.
+    val prefs = remember { if (connected) ctx.getSharedPreferences("synthetic_policy_lab", 0) else null }
+    var previousMockLogin by remember { mutableStateOf(prefs?.getBoolean("verified_once", false) == true) }
+    var state by rememberSaveable { mutableStateOf(if (connected && !previousMockLogin) "sign_in" else if (connected) "loading" else "off") }
     var note by rememberSaveable { mutableStateOf("") }
-    val verified = state !in listOf("sign_in", "legacy", "loading")
-    val fresh = state !in listOf("offline", "loading")
-    val model = source?.let { s -> when (state) {
+    val client = remember { if (connected) AiPolicyLoopbackClient() else null }
+    val scope = rememberCoroutineScope()
+    var serverStatus by remember { mutableStateOf<AiPolicyStatus?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    suspend fun refreshMock() {
+        busy = true
+        if (!previousMockLogin) state = "loading"
+        val s = withContext(Dispatchers.IO) { client?.load() }
+        serverStatus = s
+        if (s != null) {
+            previousMockLogin = true
+            prefs?.edit()?.putBoolean("verified_once", true)?.apply()
+            state = if (s.provider.available) "ready" else "off"
+        } else {
+            state = if (previousMockLogin) "offline" else "sign_in"
+            note = "no_data"
+        }
+        busy = false
+    }
+    LaunchedEffect(connected) { if (connected && previousMockLogin) refreshMock() }
+    val verified = if (connected) previousMockLogin && state != "loading" else state !in listOf("sign_in", "legacy", "loading")
+    val fresh = if (connected) serverStatus != null && state != "offline" && !busy else state !in listOf("offline", "loading")
+    val model = if (connected) serverStatus else source?.let { s -> when (state) {
         "ready" -> s.copy(balance = 8, provider = AiProvider(true))
         "low" -> s.copy(balance = 1, provider = AiProvider(true))
         else -> s
@@ -39,8 +66,17 @@ fun AiPolicyPreviewScreen(back: () -> Unit) {
         ListPage(pad) {
             item {
                 Muted(t("preview"))
-                RowTitle(t("scenario"))
-                ChipRow(states.map { it to t(it) }, state) { state = it; note = "" }
+                if (connected) {
+                    if (previousMockLogin && serverStatus != null) Muted(t("server_read"))
+                    if (note.isNotBlank()) StatusText(t(note))
+                    if (previousMockLogin) {
+                        SecondaryButton(t("retry"), { if (!busy) scope.launch { refreshMock() } }, Modifier.fillMaxWidth(), enabled = !busy)
+                        SecondaryButton(t("workspace"), onWorkspace, Modifier.fillMaxWidth())
+                    }
+                } else {
+                    RowTitle(t("scenario"))
+                    ChipRow(states.map { it to t(it) }, state) { state = it; note = "" }
+                }
             }
             if (!verified) {
                 item {
@@ -48,12 +84,17 @@ fun AiPolicyPreviewScreen(back: () -> Unit) {
                         RowTitle(t(state))
                         if (state == "loading") {
                             StatusText(t("loading"))
-                            SecondaryButton(t("retry"), { note = "loading" }, Modifier.fillMaxWidth())
+                            SecondaryButton(t("retry"), { if (connected && !busy) scope.launch { refreshMock() } else note = "loading" }, Modifier.fillMaxWidth(), enabled = !busy)
                         } else {
                             Muted(t(if (state == "legacy") "legacy_hint" else "sign_in_hint"))
-                            SecondaryButton(t("google"), {}, Modifier.fillMaxWidth(), enabled = false)
-                            SecondaryButton(t("linkedin"), {}, Modifier.fillMaxWidth(), enabled = false)
-                            Muted(t("not_configured"))
+                            if (connected) SecondaryButton(t("mock_signin"), {
+                                if (!busy) scope.launch { refreshMock() }
+                            }, Modifier.fillMaxWidth(), enabled = !busy)
+                            else {
+                                SecondaryButton(t("google"), {}, Modifier.fillMaxWidth(), enabled = false)
+                                SecondaryButton(t("linkedin"), {}, Modifier.fillMaxWidth(), enabled = false)
+                                Muted(t("not_configured"))
+                            }
                             if (state == "legacy") Muted(t("migration"))
                         }
                     }
@@ -88,7 +129,17 @@ fun AiPolicyPreviewScreen(back: () -> Unit) {
                             else -> "disabled"
                         }
                         Muted(t(hint))
-                        if (eligibility == AiEligibility.ELIGIBLE) SecondaryButton(t(id), { note = "eligible" }, Modifier.fillMaxWidth())
+                        if (eligibility == AiEligibility.ELIGIBLE) SecondaryButton(if (connected) t("mock_run") else t(id), {
+                            if (connected) {
+                                if (!busy) scope.launch {
+                                    busy = true
+                                    val committed = withContext(Dispatchers.IO) { client?.runMock(id) == true }
+                                    note = if (committed) "mock_committed" else "mock_released"
+                                    // Never decrement optimistically. Re-read verified server state.
+                                    refreshMock()
+                                }
+                            } else note = "eligible"
+                        }, Modifier.fillMaxWidth(), enabled = !busy)
                     }
                     Hairline()
                 }

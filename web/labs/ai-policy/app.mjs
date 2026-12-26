@@ -29,8 +29,8 @@ function credit(n){return n+' '+t(n===1?'credit_one':'credit_many')}
 function render(){
  document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
  document.documentElement.dataset.theme=dark?'dark':'light';
- el('locale').textContent=lang==='ar'?'English':'العربية';el('theme').textContent=dark?'Light':'Dark';
- el('locale').setAttribute('aria-label',lang==='ar'?'English':'العربية');el('theme').setAttribute('aria-label',dark?'Light':'Dark');
+ el('locale').textContent=lang==='ar'?'English':'العربية';el('theme').textContent=t(dark?'theme_light':'theme_dark');
+ el('locale').setAttribute('aria-label',lang==='ar'?'English':'العربية');el('theme').setAttribute('aria-label',t(dark?'theme_light':'theme_dark'));
  el('title').textContent=t('title');el('notice').textContent=t('preview');el('scene-label').textContent=t('scenario');el('footer-note').textContent=t('working');
  const select=el('scene');select.replaceChildren();for(const s of ['sign_in','loading','offline','ready','low','off','legacy']){let o=dom('option','',t(s));o.value=s;select.append(o)}select.value=scene;
  const {verified,fresh,status:s}=apiMode?{verified:apiVerified,fresh:apiFresh,status}:scenario(status,scene), c=el('content');c.replaceChildren();
@@ -59,7 +59,7 @@ function render(){
  if(note)c.append(dom('p','lab-message',t(note)));
  if(requestResult)c.append(dom('p','lab-message',t(requestResult)));
  document.documentElement.dataset.qaReady='true';
- requestAnimationFrame(()=>{document.documentElement.dataset.qaOverflow=String(document.documentElement.scrollWidth>innerWidth+1);document.documentElement.dataset.qaBalance=apiMode&&apiFresh&&status?String(status.balance):'fixture'});
+ document.documentElement.dataset.qaWidth=String(innerWidth);document.documentElement.dataset.qaOverflow=String(document.documentElement.scrollWidth>innerWidth+1);document.documentElement.dataset.qaBalance=apiMode&&apiFresh&&status?String(status.balance):'fixture';
 }
 el('locale').onclick=()=>{lang=lang==='ar'?'en':'ar';render()};el('theme').onclick=()=>{dark=!dark;render()};
 el('scene').onchange=e=>{scene=e.target.value;note='';render()};

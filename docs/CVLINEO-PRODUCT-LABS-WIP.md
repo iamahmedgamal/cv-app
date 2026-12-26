@@ -7,3 +7,11 @@ Exact public project: iamahmedgamal/cv-app. Base 2952308727a5107e7b22e5b69e15f97
 - Current user direction: new Free/Pro onboarding requires configured sign-in; returning signed-in offline continues local work; existing guest CVs retained for explicit migration/recovery. No real provider configured in lab, no production guest behavior changed until verified adapter.
 - v2 lab policy accounting is separate from frozen worker v1 one call/one action; do not silently change the locked contract. One-time trial, verified reward, cost map and visible pricing hypotheses only. No client flags trusted, no CV text persisted/logged.
 - No secrets, user documents, real accounts, generated model binaries or signed release artifacts committed. Do not merge/deploy/release without lifecycle, privacy and production auth/entitlement validation.
+
+## Verified 2026-12-26 connected mock checkpoint
+- Dedicated opt-in debug package app.cvbuilder.local.lab.ai only (min24/target36); synthetic ephemeral backend. Cleartext permission limited to loopback 127.0.0.1 and required explicit adb reverse. Default and ordinary offline package remain unchanged.
+- Build passed 8/8 focused unit tests; 48 Gradle tasks. Ordinary no-network lab preserved.
+- Actual Android emulator first setup blocked workspace and mock request until synthetic authentication. Online balance 11, one mock paragraph committed exactly once, Android balance 10, independent Chrome web refresh 10 with no web action. Canonical synthetic account shared. No AI output, payment, real identity or CV transfer.
+- Actual reverse removed, Wi-Fi/mobile stayed disabled; process restarted (28121 to 28358), balance unavailable, no mock action enabled, cached synthetic returning session opened the local CV workspace offline. This is NOT production sign-in or durable provider session validation.
+- Browser V3 actual desktop/headless views and AR/EN authenticated admin dashboard; no claim of every screen, all viewport/device coverage or production readiness.
+- Release HOLD: real secure auth/UID mapping, entitlement/provider/reward integration, sync adapter, crash-safe restoration and real-device QA remain. Existing local features must stay free and preserve legacy CVs.

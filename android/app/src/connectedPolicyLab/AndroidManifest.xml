@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- Distinct debug-only package for loopback synthetic service. No cloud init or auth. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <application android:allowBackup="false" android:networkSecurityConfig="@xml/ai_policy_lab_network_security">
+        <provider android:name="com.google.firebase.provider.FirebaseInitProvider" tools:node="remove" />
+    </application>
+</manifest>

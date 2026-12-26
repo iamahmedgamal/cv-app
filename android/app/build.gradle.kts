@@ -12,6 +12,14 @@ plugins {
 val offlineLab = providers.gradleProperty("cvOfflineLab").orNull == "true"
 val aiPolicyLab = providers.gradleProperty("cvAiPolicyLab").orNull == "true"
 check(!aiPolicyLab || offlineLab) { "AI policy preview is isolated to the offline debug lab" }
+val aiConnectedLab = providers.gradleProperty("cvAiConnectedPolicyLab").orNull == "true"
+check(!aiConnectedLab || (offlineLab && aiPolicyLab)) { "Connected mock must be explicitly isolated" }
+val aiLabPort = if (aiConnectedLab) requireNotNull(providers.gradleProperty("cvAiPolicyLabPort").orNull?.toIntOrNull()).also {
+    check(it in 1024..65535) { "Connected mock endpoint must use an explicit ephemeral lab port" }
+} else 0
+check(!aiConnectedLab || (project.findProperty("cvPackageId") == null || project.findProperty("cvPackageId") == "app.cvbuilder.local")) {
+    "Connected mock has one dedicated package"
+}
 val labNativeDir = if (offlineLab) file(requireNotNull(providers.gradleProperty("cvLabNativeDir").orNull) {
     "cvOfflineLab requires a separately materialized candidate native directory"
 }) else null
@@ -26,9 +34,11 @@ android {
     namespace = "cv.app"
     compileSdk = 36
     defaultConfig {
-        applicationId = ((project.findProperty("cvPackageId") as String?) ?: "app.cvbuilder.local") + if (offlineLab) ".lab" else ""
+        applicationId = ((project.findProperty("cvPackageId") as String?) ?: "app.cvbuilder.local") + if (aiConnectedLab) ".lab.ai" else if (offlineLab) ".lab" else ""
         buildConfigField("boolean", "CV_OFFLINE_LAB", offlineLab.toString())
         buildConfigField("boolean", "CV_AI_POLICY_LAB", aiPolicyLab.toString())
+        buildConfigField("boolean", "CV_AI_CONNECTED_LAB", aiConnectedLab.toString())
+        buildConfigField("int", "CV_AI_LAB_PORT", aiLabPort.toString())
         minSdk = 24
         targetSdk = 36
         versionCode = 2
@@ -51,8 +61,8 @@ android {
     buildFeatures { compose = true; buildConfig = true }
     if (offlineLab) {
         sourceSets.getByName("main").jniLibs.setSrcDirs(listOf(requireNotNull(labNativeDir)))
-        sourceSets.getByName("debug").manifest.srcFile("src/offlineLab/AndroidManifest.xml")
-        sourceSets.getByName("debug").res.srcDir("src/offlineLab/res")
+        sourceSets.getByName("debug").manifest.srcFile(if (aiConnectedLab) "src/connectedPolicyLab/AndroidManifest.xml" else "src/offlineLab/AndroidManifest.xml")
+        sourceSets.getByName("debug").res.srcDir(if (aiConnectedLab) "src/connectedPolicyLab/res" else "src/offlineLab/res")
         sourceSets.getByName("debug").assets.srcDir(file("../../contracts/layout-versions"))
         if (aiPolicyLab) sourceSets.getByName("debug").assets.srcDir("src/aiPolicyLab/assets")
     }

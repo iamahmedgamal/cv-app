@@ -13,7 +13,7 @@ import kotlin.test.*
 @Config(sdk=[33])
 class OfflineLabIsolationTest {
     @Test fun labUsesItsOwnPackageAndHasNoCloudPermissionOrProvider() {
-        assumeTrue(BuildConfig.CV_OFFLINE_LAB)
+        assumeTrue(BuildConfig.CV_OFFLINE_LAB && !BuildConfig.CV_AI_CONNECTED_LAB)
         val ctx = RuntimeEnvironment.getApplication()
         val pm = ctx.packageManager
         assertEquals("app.cvbuilder.local.lab", ctx.packageName)
