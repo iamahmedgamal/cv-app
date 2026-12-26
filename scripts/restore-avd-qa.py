@@ -12,6 +12,8 @@ assert adb('shell','settings','get','global','wifi_on').strip()=='0' and adb('sh
 assert not adb('reverse','--list').strip()
 # Private isolated package paths only; raw values are never printed or put in evidence.
 def read(name):
+ probe=subprocess.run([a.adb,'-s',a.serial,'shell','run-as',APP,'test','-f',ROOT+'/'+name],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+ if probe.returncode!=0:return None
  p=subprocess.run([a.adb,'-s',a.serial,'exec-out','run-as',APP,'cat',ROOT+'/'+name],stdout=subprocess.PIPE,stderr=subprocess.PIPE)
  return p.stdout if p.returncode==0 else None
 def write(name,b):
@@ -52,17 +54,33 @@ def open_backup():
  tap(find(r,'Settings',attr='content-desc'));r=wait('Backup and restore');tap(find(r,'Backup and restore'));return wait('Restore from a backup file')
 def pick(r,filename,tag):
  tap(find(r,'Restore from a backup file'));r=state(tag+'-picker',picker=True)
- # Picker may retain the previous QA folder. Accept only exact known filename, otherwise navigate the visible Downloads root.
- if filename not in visible(r,PK):
+ def rows(tree):return [n for n in tree.iter('node') if n.get('package')==PK and n.get('text')==filename and n.get('class')=='android.widget.TextView']
+ # DocumentsUI Downloads provider omits newly pushed JSON; internal storage shows the physical QA folder.
+ if not rows(r) and 'CVLineo-QA' not in visible(r,PK):
   roots=[n for n in r.iter('node') if n.get('package')==PK and n.get('content-desc') in ('Show roots','Open navigation drawer')]
   if roots:
    assert len(roots)==1;tap(roots[0]);r=state(picker=True)
-  if 'Downloads' in visible(r,PK):
+  if 'sdk_gphone64_x86_64' in visible(r,PK):
+   tap(find(r,'sdk_gphone64_x86_64',PK));r=state(picker=True);tap(find(r,'Download',PK));r=state(picker=True)
+  elif 'Downloads' in visible(r,PK):
    tap(find(r,'Downloads',PK));r=state(picker=True)
-  if 'CVLineo-QA' in visible(r,PK):
-   tap(find(r,'CVLineo-QA',PK));r=state(picker=True)
- tap(find(r,filename,PK));r=wait('Replace current CVs?',tag+'-confirm')
- return r
+  if 'CVLineo-QA' in visible(r,PK):tap(find(r,'CVLineo-QA',PK));r=state(picker=True)
+ if not rows(r):
+  search=[n for n in r.iter('node') if n.get('package')==PK and n.get('content-desc')=='Search']
+  if search:assert len(search)==1;tap(search[0]);r=state(picker=True)
+  fields=[n for n in r.iter('node') if n.get('package')==PK and n.get('class') in ('android.widget.AutoCompleteTextView','android.widget.EditText')]
+  assert len(fields)==1,'Expected one focused internal search input'
+  if fields[0].get('focused')!='true':tap(fields[0])
+  old=fields[0].get('text') or ''
+  if old and old not in ('Search…','Search'):
+   adb('shell','input','keyevent','123',*(['67']*len(old)))
+  adb('shell','input','text',filename);adb('shell','input','keyevent','66')
+  for _ in range(4):
+   r=state(picker=True)
+   if rows(r):break
+   time.sleep(.4)
+ assert len(rows(r))==1,(filename,visible(r,PK))
+ tap(rows(r)[0]);return wait('Replace current CVs?',tag+'-confirm')
 def kill_after(r,index,tag):
  write('.cv-test-crash-after',str(index).encode());before=pid();assert before
  tap(find(r,'Restore from a backup file'))
@@ -99,7 +117,7 @@ else:
  assert a.resume and (D/'original-hashes.json').is_file(),'Refusing to overwrite existing collection, use a fresh dedicated QA package'
  original=json.loads((D/'original-hashes.json').read_text())
  assert read(PENDING+'/.manifest') is None and hashes()==original,'Resume only from exact original fixture, not a partial or changed restore'
-launch();wait('QA original restore 1','00-original-home')
+adb('shell','am','start','-f','0x10008000','-n',APP+'/cv.app.MainActivity');wait('QA original restore 1','00-original-home')
 for i in range(4):
  if a.resume and (D/('fault-'+str(i)+'-recovered-hashes.json')).is_file():
   assert json.loads((D/('fault-'+str(i)+'-recovered-hashes.json')).read_text())==original;continue
