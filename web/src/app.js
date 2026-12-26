@@ -3,7 +3,7 @@
 // PDF shown in the preview and handed to the user on download.
 import { APP_NAME, APP_VERSION, displayBrand } from './brand.js';
 import { onboardingDestination } from './onboarding-gate.js';
-import { loadDoc, saveDoc, blankDoc, currentCv, SECTION_KINDS, uid, watchSaveState, clearLocalDoc, normalizeDoc } from './doc.js';
+import { loadDoc, saveDoc, blankDoc, currentCv, SECTION_KINDS, uid, watchSaveState, clearLocalDoc, normalizeDoc, beginLocalRestore, commitLocalRestore, withLocalDocumentLock } from './doc.js';
 import { SIX_TEMPLATES, templateMeta, atsCheck, keywordMatch, duplicateCv, languageTwin, deleteCv, importStartsTicked, arrangeImportedSection, mergeImportedSection, jsonBackup, parseBackup, docxBytes } from './studio.js';
 import { resolve, PRESETS as PRESET_DEFAULTS } from './resolve.generated.js';
 import { resolveVersioned, markAmbiguousLayouts, releaseSnapshotForEdit } from './layout-resolve.js';
@@ -1144,24 +1144,36 @@ function downloadDocx() {
 function downloadJson() { if (!confirm(uiLang === 'ar' ? 'النسخة الاحتياطية تشمل كل بياناتك، حتى البيانات المخفية. احتفظ بها لنفسك ولا ترسلها لجهة التوظيف.' : 'This personal backup includes all profile data, even hidden fields. Keep it private; do not send it to employers.')) return; saveBlob(jsonBackup(doc), 'application/json', 'json','CVLineo-backup'); }
 function openBackup() {
   if(!workspaceAllowed())return;
-  const epoch=authEpoch;
+  const base=beginLocalRestore(),ar=uiLang==='ar';
+  const fail=reason=>setStatus(reason==='stale'?(ar?'البيانات أو الحساب اتغيّروا. اختار النسخة من جديد.':'The document or account changed. Pick the backup again.'):(ar?'الاسترجاع ما اكتملش. بياناتك القديمة زي ما هي.':'Restore did not complete. Your previous data is unchanged.'),'error');
+  if(!base.ok){fail(base.reason);return;}
+  const session={epoch:authEpoch,uid:user?.uid,doc:JSON.stringify(persistableDocument(doc))};
+  const current=()=>workspaceAllowed()&&authEpoch===session.epoch&&user?.uid===session.uid&&JSON.stringify(persistableDocument(doc))===session.doc;
   const input = h('input', { type: 'file', accept: '.json,application/json', class: 'file-input' });
   input.addEventListener('change', async () => {
-    const file = input.files && input.files[0];
-    if (!file) return;
-    if(epoch!==authEpoch||!workspaceAllowed())return;
+    const file=input.files?.[0];if(!file)return;
+    if(!current()){fail('stale');return;}
     try {
-      const restored = markAmbiguousLayouts(normalizeDoc(parseBackup(await file.text())));
-      if(epoch!==authEpoch){setStatus(uiLang==='ar'?'تغيّر الحساب أثناء استعادة الملف. حاول مجددًا.':'Account changed during restore. Try again.','error');return;}
-      if (hasLocalWork() && !confirm(uiLang === 'ar'
-        ? 'ستحل النسخة الاحتياطية محل ملفك الحالي وكل نسخه، وقد تُزامن التغييرات مع حسابك. هل تريد المتابعة؟'
-        : 'Restoring replaces your current profile and versions and may sync those changes to your account. Continue?')) return;
-      replaceDocument(doc,restored);
-      syncConflict=null;
-      cvId = doc.activeCvId || doc.cvs[0].id;
-      touch(); rerender(); showView(view); schedulePreview();
-      setStatus(uiLang === 'ar' ? 'استرجعت النسخة الاحتياطية' : 'Backup restored', 'ok');
-    } catch (err) { setStatus(String(err.message || err), 'error'); }
+      if(file.size>64*1024*1024)throw Error('too large');
+      const restored=markAmbiguousLayouts(normalizeDoc(parseBackup(await file.text())));
+      if(!current()){fail('stale');return;}
+      if(!confirm(ar?'الاسترجاع هيستبدل بيانات وسير وإصدارات الجهاز، وقد يزامن التغييرات مع حسابك. صدّر نسخة حالية الأول لو عايز تحتفظ بالاتنين. تكمل؟':'Restoring replaces your profile and CVs and may sync the changes. Export your current backup first if you want to keep both. Continue?'))return;
+      const pending=remoteSaveTail;await pending.catch(()=>{});
+      if(!current()||pending!==remoteSaveTail){fail('stale');return;}
+      // Existing restore intent stamps the profile and active CV as changed, but never updates UI until storage succeeds.
+      const active=restored.activeCvId||restored.cvs[0].id,now=Date.now();
+      restored.profileUpdatedAtMillis=now;currentCv(restored,active).updatedAtMillis=now;
+      await withLocalDocumentLock(()=>{
+        // Lock acquisition is async; recheck account and exact document inside it before disk/UI mutation.
+        if(!current()||pending!==remoteSaveTail){fail('stale');return;}
+        const committed=commitLocalRestore(restored,base);
+        if(!committed.ok){fail(committed.reason);return;}
+        replaceDocument(doc,restored);syncConflict=null;cvId=active;lastPdfText=null;
+        if(user&&!adopting)queueRemote();
+        rerender();showView(view);schedulePreview();
+        setStatus(ar?'استرجعت النسخة الاحتياطية':'Backup restored','ok');
+      });
+    } catch {fail('storage_failed');}
   });
   input.click();
 }

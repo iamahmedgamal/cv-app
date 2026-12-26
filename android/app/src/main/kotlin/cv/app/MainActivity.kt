@@ -99,6 +99,10 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun Root(vm: AppViewModel, accounts: AccountController) {
+    val recovery by vm.recoveryRequired.collectAsState()
+    if(recovery) {
+        StorageRecoveryScreen(vm,accounts);return
+    }
     if (BuildConfig.CV_OFFLINE_LAB && !BuildConfig.CV_ONBOARDING_LAB) {
         WorkspaceRoot(vm, accounts)
         return

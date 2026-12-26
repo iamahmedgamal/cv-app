@@ -24,7 +24,13 @@ import kotlinx.serialization.builtins.ListSerializer
 fun atomicWrite(f: File, text: String) = AtomicText.write(f, text)
 
 /** Files in the app's private storage: document.json (profile + CVs) and versions.json (10 per CV). */
-class FileCvStore(private val dir: File, private val clock: () -> Long = { System.currentTimeMillis() }) : CvStore {
+class FileCvStore(private val dir: File, private val blocked: Boolean = false, private val clock: () -> Long = { System.currentTimeMillis() }) : CvStore {
+    private val generation=CollectionWriteGate.generation(dir)
+    internal fun assertCurrent() = synchronized(CollectionWriteGate.lock) {
+        if (blocked || File(dir, RestoreJournalV2.PENDING).exists() || generation != CollectionWriteGate.generation(dir))
+            throw java.io.IOException("Restore recovery required or stale collection handle")
+    }
+    private fun requireAccessible()=assertCurrent()
     private val docFile = File(dir, "document.json")
     private val verFile = File(dir, "versions.json")
     private val metaFile = File(dir, "sync.json")
@@ -32,33 +38,37 @@ class FileCvStore(private val dir: File, private val clock: () -> Long = { Syste
     /** What the files hold right now, so a save can tell what changed without re-reading them. */
     private var lastDoc: CvDocument? = null
 
-    init {
-        if (verFile.exists()) try {
+    init { synchronized(CollectionWriteGate.lock) {
+        if (!blocked && !File(dir, RestoreJournalV2.PENDING).exists() && verFile.exists()) try {
             val list = Codec.json.decodeFromString(ListSerializer(Backup.VersionEntry.serializer()), verFile.readText())
             log.load(list.map { CvVersion(it.id, it.cvId, it.savedAtMillis, it.cv, it.reason) })
         } catch (_: Exception) { /* corrupt history is dropped, never the document */ }
-    }
+    } }
 
-    override fun load(): CvDocument? {
+    override fun load(): CvDocument? = synchronized(CollectionWriteGate.lock) {
+        requireAccessible()
         val d = if (!docFile.exists()) null else try { Codec.parseDocument(docFile.readText()) } catch (_: Exception) {
             // keep the unreadable file for recovery and start fresh rather than crash
             docFile.renameTo(File(dir, "document.corrupt.${clock()}.json")); null
         }
         lastDoc = d
-        return d
+        d
     }
 
     /** When the profile last changed and which CVs were deleted, and when. Read by sync, written by [save]. */
-    fun syncMeta(): SyncMeta = if (!metaFile.exists()) SyncMeta() else try {
+    fun syncMeta(): SyncMeta = synchronized(CollectionWriteGate.lock) {
+        requireAccessible()
+        if (!metaFile.exists()) SyncMeta() else try {
         SyncMetaCodec.decode(metaFile.readText())
     } catch (_: Exception) {
         SyncMeta() // a corrupt meta file must not take the documents with it; the merge falls back to no history
+        }
     }
 
-    private fun writeMeta(m: SyncMeta) = atomicWrite(metaFile, SyncMetaCodec.encode(m))
+    private fun writeMeta(m: SyncMeta) { requireAccessible(); atomicWrite(metaFile, SyncMetaCodec.encode(m)) }
 
     /** The merge writes back what both sides now agree on, so the next tick can tell an edit from a stale copy. */
-    fun replaceSyncMeta(m: SyncMeta) = writeMeta(m)
+    fun replaceSyncMeta(m: SyncMeta) = synchronized(CollectionWriteGate.lock) { writeMeta(m) }
 
     /**
      * Apply a merge result exactly as the merge decided it. [save] stamps every CV whose content changed, which is
@@ -66,14 +76,16 @@ class FileCvStore(private val dir: File, private val clock: () -> Long = { Syste
      * this device's clock, and the next tick would push it straight back. This writes the merged document with the
      * timestamps it arrived with, plus the versions and the base the merge produced.
      */
-    fun applyMerged(merged: SyncState) {
+    fun applyMerged(merged: SyncState) = synchronized(CollectionWriteGate.lock) {
+        requireAccessible()
         atomicWrite(docFile, Codec.encodeDocument(merged.document))
         lastDoc = merged.document
         replaceVersions(merged.versions)
         replaceSyncMeta(SyncMeta(merged.profileChangedAt, merged.deletedAt, merged.base))
     }
 
-    override fun save(doc: CvDocument, changedCvId: String?) {
+    override fun save(doc: CvDocument, changedCvId: String?):Unit = synchronized(CollectionWriteGate.lock) {
+        requireAccessible()
         val now = clock()
         // changedCvId requests a VERSION, not the complete set of changed CVs. Ordinary autosave passes null.
         // Compare content with disk, ignoring timestamps absent from the view model's editing snapshot.
@@ -110,20 +122,54 @@ class FileCvStore(private val dir: File, private val clock: () -> Long = { Syste
     }
 
     private fun writeVersions() {
+        requireAccessible()
         val entries = log.all().map { Backup.VersionEntry(it.id, it.cvId, it.savedAtMillis, it.cv, it.reason) }
         atomicWrite(verFile, Codec.stringify(Codec.json.encodeToJsonElement(ListSerializer(Backup.VersionEntry.serializer()), entries), 1))
     }
 
-    override fun versions(cvId: String) = log.list(cvId)
-    fun allVersions() = log.all()
-    fun replaceVersions(v: List<CvVersion>) { log.load(v); writeVersions() }
+    override fun versions(cvId: String): List<CvVersion> = synchronized(CollectionWriteGate.lock) { requireAccessible(); log.list(cvId) }
+    fun allVersions(): List<CvVersion> = synchronized(CollectionWriteGate.lock) { requireAccessible(); log.all() }
+    fun replaceVersions(v: List<CvVersion>) = synchronized(CollectionWriteGate.lock) { requireAccessible(); log.load(v); writeVersions() }
 
-    override fun restore(cvId: String, versionId: Long): CvDocument? {
-        val d = load() ?: return null
-        val v = log.get(cvId, versionId) ?: return null
+    /** All four backup files change together; caller holds the collection/writer lock.
+     * No current store memory mutation until the journal commits. Caller reopens this store after success. */
+    internal fun restoreTransaction(doc: CvDocument, versions: List<CvVersion>, fault: RestoreJournalV2.Fault = RestoreJournalV2.NONE) = synchronized(CollectionWriteGate.lock) {
+        requireAccessible()
+        if (!dir.isDirectory && !dir.mkdirs()) throw java.io.IOException("Cannot open collection")
+        val stage = File(dir, ".cv-restore-stage-" + java.util.UUID.randomUUID())
+        if (!stage.mkdir()) throw java.io.IOException("Cannot stage restore")
+        try {
+            for (name in RestoreJournalV2.FILES.filter { it != cv.core.Draft.FILE }) {
+                val from = File(dir, name)
+                if (from.exists()) {
+                    if (!from.isFile) throw java.io.IOException("Invalid collection file")
+                    from.copyTo(File(stage, name), overwrite = false)
+                }
+            }
+            // Refuse malformed old sync metadata rather than silently discarding deletion/timestamp history.
+            val originalMeta=File(stage,"sync.json")
+            if(originalMeta.exists()) try { SyncMetaCodec.decode(originalMeta.readText()) } catch(e:Exception) { throw java.io.IOException("Invalid sync metadata",e) }
+            val staging = FileCvStore(stage, clock = clock)
+            staging.save(doc, null) // existing stamp/metadata semantics, but only in staging
+            staging.replaceVersions(versions)
+            val persisted = staging.load() ?: throw java.io.IOException("Stage unreadable")
+            if (persisted.cvs.map { it.id } != doc.cvs.map { it.id } || persisted.profile != doc.profile)
+                throw java.io.IOException("Stage validation failed")
+            RestoreJournalV2.commit(dir, stage, fault)
+            CollectionWriteGate.invalidate(dir)
+        } finally {
+            // Exact generated flat directory; each file belongs only to this attempt.
+            stage.listFiles()?.forEach { if (it.isFile) it.delete() }
+            stage.delete()
+        }
+    }
+
+    override fun restore(cvId: String, versionId: Long): CvDocument? = synchronized(CollectionWriteGate.lock) {
+        val d = load() ?: return@synchronized null
+        val v = log.get(cvId, versionId) ?: return@synchronized null
         val restored = d.copy(cvs = d.cvs.map { if (it.id == cvId) v.cv else it })
         save(restored, cvId)
-        return restored
+        restored
     }
 }
 

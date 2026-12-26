@@ -335,24 +335,67 @@ fun BackupScreen(vm: AppViewModel, back: () -> Unit) {
         }
         catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (t: Throwable) { msg = env.t("ui.export.failed") }
     }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var stamp by remember { mutableStateOf<AppViewModel.BackupRestoreStamp?>(null) }
+    var selected by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    fun local(en:String,ar:String)=if(env.lang=="ar")ar else en
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri != null) {
-            val text = try { ctx.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } } catch (e: Exception) { null }
-            val err = if (text == null) "corrupt" else vm.restoreBackup(text)
-            msg = when (err) {
-                null -> env.t("ui.backup.restored")
-                "not_a_backup" -> env.t("import.error.notBackup") + " " + env.t("import.error.notBackup.action") // contract keys v1.0.43
-                else -> env.t("ui.backup.error.$err")
+        val captured=stamp
+        if(uri!=null && captured!=null) {
+            busy=true
+            scope.launch {
+                selected=try {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        ctx.contentResolver.openInputStream(uri)?.use { input ->
+                            val bytes=java.io.ByteArrayOutputStream();val buf=ByteArray(16384);var n=0
+                            while(input.read(buf).also{n=it}!=-1){
+                                if(bytes.size()+n>64*1024*1024) throw java.io.IOException("too large")
+                                bytes.write(buf,0,n)
+                            }
+                            bytes.toString("UTF-8")
+                        }
+                    }
+                } catch(c:kotlinx.coroutines.CancellationException){throw c} catch(_:Exception){null}
+                if(selected==null) msg=local("Cannot read this backup (missing, inaccessible or too large). Nothing was changed.","مش قادرين نقرأ النسخة (الملف مش متاح أو حجمه كبير). مفيش حاجة اتغيّرت.")
+                busy=false
             }
-        }
+        } else { stamp=null; if(uri!=null) msg=local("Restore session expired. Pick the file again.","جلسة الاسترجاع انتهت. اختار الملف من جديد.") }
+    }
+    selected?.let { text ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest={selected=null;stamp=null},
+            title={Text(local("Replace current CVs?","استبدال السير الحالية؟"))},
+            text={Text(local("This replaces your current CV profile and versions with the backup. Export a current backup first if you want to keep both.","ده هيستبدل بيانات وسير وحفظ الإصدارات بالنسخة الاحتياطية. صدّر نسخة من بياناتك الحالية الأول لو عايز تحتفظ بالاتنين."))},
+            confirmButton={androidx.compose.material3.TextButton(onClick={
+                val captured=stamp;selected=null;stamp=null
+                if(captured==null){msg=local("Restore session expired. Pick the file again.","جلسة الاسترجاع انتهت. اختار الملف من جديد.")}
+                else {busy=true;scope.launch {
+                    val err=vm.restoreBackup(text,captured)
+                    msg=when(err){
+                        null -> env.t("ui.backup.restored")
+                        "not_a_backup" -> env.t("import.error.notBackup")+" "+env.t("import.error.notBackup.action")
+                        "stale" -> local("The account or document changed. Nothing was restored. Pick the backup again.","الحساب أو السيرة اتغيّروا. مفيش حاجة اتسترجعت. اختار النسخة من جديد.")
+                        "storage_failed" -> local("Restore did not complete. Your previous data was kept.","الاسترجاع ما اكتملش. بياناتك القديمة محفوظة.")
+                        "recovery_required" -> local("Storage recovery is required. Do not clear app data.","البيانات محتاجة استرجاع. ما تمسحش بيانات التطبيق.")
+                        else -> env.t("ui.backup.error.$err")
+                    };busy=false
+                }}
+            }){Text(env.t("ui.backup.restore"))}},
+            dismissButton={androidx.compose.material3.TextButton(onClick={selected=null;stamp=null}){Text(env.t("ui.account.cancel"))}}
+        )
     }
     Page(env.t("ui.backup.title"), back) { pad ->
         ListPage(pad) {
             item { SectionCard {
                 Muted(env.t("ui.backup.hint"))
                 Muted(env.t("ui.studio.backupPrivacy"))
-                PrimaryButton(env.t("ui.backup.export"), { export.launch("CVLineo-backup.json") }, Modifier.fillMaxWidth())
-                SecondaryButton(env.t("ui.backup.restore"), { import.launch(arrayOf("application/json", "text/plain", "*/*")) }, Modifier.fillMaxWidth())
+                if(!busy) PrimaryButton(env.t("ui.backup.export"), { export.launch("CVLineo-backup.json") }, Modifier.fillMaxWidth())
+                if(!busy) SecondaryButton(env.t("ui.backup.restore"), {
+                    stamp=vm.backupRestoreStamp()
+                    if(stamp!=null) import.launch(arrayOf("application/json", "text/plain", "*/*"))
+                }, Modifier.fillMaxWidth())
+                else StatusText(local("Preparing restore…","جاري تجهيز الاسترجاع…"))
                 Muted(env.t("ui.backup.restoreWarning"))
                 msg?.let { StatusText(it) }
             } }

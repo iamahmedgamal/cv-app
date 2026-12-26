@@ -57,6 +57,12 @@ export function blankDoc(lang) {
 }
 
 const KEY = 'cv-studio.document.v1';
+let knownRaw; // exact persisted version read/committed by this editor; undefined only before initialization
+export async function withLocalDocumentLock(action) {
+  const locks=globalThis.navigator?.locks;
+  // No fallback on lock acquisition failure: double execution would be unsafe. Unsupported browsers use CAS checks.
+  return locks?.request ? locks.request(KEY,{mode:'exclusive'},action) : action();
+}
 
 // A stored document can predate a field, or come from somewhere that never had one (a corpus case, an import). Every
 // CV gets the objects the editor and the resolver read, so a missing style block is a default, not a crash.
@@ -99,6 +105,7 @@ export function normalizeDoc(doc) {
 export function loadDoc(lang) {
   try {
     const raw = localStorage.getItem(KEY);
+    knownRaw=raw;
     if (!raw) return blankDoc(lang);
     const doc = JSON.parse(raw);
     if (!doc || doc.schemaVersion !== 1 || !doc.cvs || !doc.cvs.length) return blankDoc(lang);
@@ -112,7 +119,7 @@ export function loadDoc(lang) {
       if(route.status==='ok'){cv.style.layoutVersion=route.version;cv.style.variant=route.variant;tagged=true;}
     }
     if(tagged||oldKeys.some(k=>!Object.prototype.hasOwnProperty.call(cleaned,k))){
-      try{localStorage.setItem(KEY,JSON.stringify(persistableDocument(cleaned)));}
+      try{if(localStorage.getItem(KEY)!==raw)throw Error("Local copy changed in another tab");const value=JSON.stringify(persistableDocument(cleaned));localStorage.setItem(KEY,value);knownRaw=value;}
       catch(err){loadRepairError=String(err?.message||err);}
     }
     return cleaned;
@@ -137,7 +144,10 @@ export function flushPendingDoc() {
   clearTimeout(saveTimer);
   if (pendingDoc === null) return true;
   try {
-    localStorage.setItem(KEY, JSON.stringify(persistableDocument(pendingDoc)));
+    const actual=localStorage.getItem(KEY);
+    if(knownRaw!==undefined&&actual!==knownRaw)throw Error("Local copy changed in another tab; export your pending edits and reload");
+    const value=JSON.stringify(persistableDocument(pendingDoc));
+    localStorage.setItem(KEY,value);knownRaw=value;
     pendingDoc = null;
     if (onSaveState) onSaveState({ state: 'saved', at: Date.now() });
     return true;
@@ -146,16 +156,47 @@ export function flushPendingDoc() {
     return false;
   }
 }
+/** Before opening a restore picker, durably flush earlier local edits and capture exact previous bytes. */
+export function beginLocalRestore() {
+  if(!flushPendingDoc())return {ok:false,reason:'storage_failed'};
+  try {
+    const raw=localStorage.getItem(KEY);
+    if(knownRaw!==undefined&&raw!==knownRaw)return {ok:false,reason:"stale"};
+    if(raw!==null) {
+      const previous=JSON.parse(raw);
+      if(previous?.schemaVersion!==1||!Array.isArray(previous.cvs))return {ok:false,reason:'storage_failed'};
+    }
+    return {ok:true,raw};
+  } catch { return {ok:false,reason:'storage_failed'}; }
+}
+/** Same-tab, one-key atomic replacement. A changed key/pending edit cannot be overwritten by a stale picker.
+ * localStorage setItem throws without changing the previous value. No restored state is queued on failure.
+ * Cross-tab read/compare/write is not a distributed lock; an active editor on another tab is a release caveat. */
+export function commitLocalRestore(next,base) {
+  if(!base?.ok||pendingDoc!==null)return {ok:false,reason:'stale'};
+  let raw;
+  try {
+    if(localStorage.getItem(KEY)!==base.raw)return {ok:false,reason:'stale'};
+    raw=JSON.stringify(persistableDocument(next));
+    localStorage.setItem(KEY,raw);knownRaw=raw;
+  } catch(err) {
+    if(onSaveState)onSaveState({state:'error',message:'Restore storage failed'});
+    return {ok:false,reason:'storage_failed'};
+  }
+  clearTimeout(saveTimer);pendingDoc=null;
+  if(onSaveState)onSaveState({state:'saved',at:Date.now()});
+  return {ok:true};
+}
 export function saveDoc(doc) {
   clearTimeout(saveTimer);
   pendingDoc = doc;
   if (onSaveState) onSaveState({ state: 'saving' });
-  saveTimer = setTimeout(flushPendingDoc, 250);
+  saveTimer = setTimeout(()=>{void withLocalDocumentLock(flushPendingDoc).catch(()=>{if(onSaveState)onSaveState({state:"error",message:"Local document lock unavailable"});});}, 250);
 }
 export function clearLocalDoc() {
   clearTimeout(saveTimer);
   pendingDoc = null;
-  try { localStorage.removeItem(KEY); return true; }
+  try { const actual=localStorage.getItem(KEY);if(knownRaw!==undefined&&actual!==knownRaw)throw Error("Local copy changed in another tab");localStorage.removeItem(KEY);knownRaw=null;return true; }
   catch(err){ if(onSaveState)onSaveState({state:'error',message:String(err?.message||err)});return false; }
 }
 if (typeof window !== 'undefined') {
