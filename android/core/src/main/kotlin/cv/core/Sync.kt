@@ -28,6 +28,9 @@ data class SyncState(
      * decides, exactly as before.
      */
     val base: Map<String, Long> = emptyMap(),
+    val explicitDeleteIds: Set<String> = emptySet(),
+    val agreedCvDigests: Map<String,String> = emptyMap(),
+    val agreedProfileDigest: String? = null,
 ) {
     fun cv(id: String): CvView? = document.cvs.firstOrNull { it.id == id }
     fun changedAt(id: String): Long = cv(id)?.updatedAtMillis ?: 0L
@@ -234,6 +237,9 @@ data class SyncMeta(
     val deletedAt: Map<String, Long> = emptyMap(),
     /** cvId -> the change time this device last agreed with the remote on; see [SyncState.base]. */
     val base: Map<String, Long> = emptyMap(),
+    val explicitDeleteIds: Set<String> = emptySet(),
+    val agreedCvDigests: Map<String,String> = emptyMap(),
+    val agreedProfileDigest: String? = null,
 )
 
 object SyncMetaCodec {

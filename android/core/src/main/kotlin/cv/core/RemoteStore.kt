@@ -12,7 +12,13 @@ interface RemoteStore {
 
 object SyncEngine {
     fun tick(local: SyncState, remote: RemoteStore): SyncState {
-        val plan = Sync.merge(local, remote.load())
+        val observed = remote.load()
+        if(remote is DocumentRemoteStore && remote.supportsAtomicGuard){
+            val safe=NativeSyncSafety.plan(local,observed)
+            remote.commitGuarded(safe)
+            return safe.merged
+        }
+        val plan = Sync.merge(local, observed)
         for (action in plan.actions) {
             when (action) {
                 is SyncAction.PushProfile -> remote.pushProfile(plan.merged.document.profile, plan.merged.profileChangedAt)

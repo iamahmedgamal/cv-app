@@ -70,6 +70,14 @@ class FileCvStore(private val dir: File, private val blocked: Boolean = false, p
     /** The merge writes back what both sides now agree on, so the next tick can tell an edit from a stale copy. */
     fun replaceSyncMeta(m: SyncMeta) = synchronized(CollectionWriteGate.lock) { writeMeta(m) }
 
+    /** Persist explicit user intent before editing/removing the CV. Mere omission in a restored/older
+     * document is not authority to delete cloud data. A still-present CV cancels the intent at sync. */
+    fun recordExplicitDelete(cvId:String) = synchronized(CollectionWriteGate.lock) {
+        requireAccessible()
+        val meta=if(metaFile.exists())SyncMetaCodec.decode(metaFile.readText()) else SyncMeta()
+        writeMeta(meta.copy(explicitDeleteIds=meta.explicitDeleteIds+cvId))
+    }
+
     /**
      * Apply a merge result exactly as the merge decided it. [save] stamps every CV whose content changed, which is
      * right for a user edit and wrong here: a copy pulled from another device would come back as a local edit with
@@ -81,7 +89,7 @@ class FileCvStore(private val dir: File, private val blocked: Boolean = false, p
         atomicWrite(docFile, Codec.encodeDocument(merged.document))
         lastDoc = merged.document
         replaceVersions(merged.versions)
-        replaceSyncMeta(SyncMeta(merged.profileChangedAt, merged.deletedAt, merged.base))
+        replaceSyncMeta(SyncMeta(merged.profileChangedAt, merged.deletedAt, merged.base, merged.explicitDeleteIds, merged.agreedCvDigests, merged.agreedProfileDigest))
     }
 
     override fun save(doc: CvDocument, changedCvId: String?):Unit = synchronized(CollectionWriteGate.lock) {
@@ -111,6 +119,7 @@ class FileCvStore(private val dir: File, private val blocked: Boolean = false, p
             val gone = previous.cvs.map { it.id }.toSet() - ids
             if (gone.isNotEmpty()) meta = meta.copy(deletedAt = meta.deletedAt + gone.associateWith { now })
             if (meta.deletedAt.keys.any { it in ids }) meta = meta.copy(deletedAt = meta.deletedAt.filterKeys { it !in ids })
+            if(meta.explicitDeleteIds.any { it in ids })meta=meta.copy(explicitDeleteIds=meta.explicitDeleteIds-ids)
             if (previous.profile != stamped.profile) meta = meta.copy(profileChangedAt = now)
             if (meta != before) writeMeta(meta)
         }

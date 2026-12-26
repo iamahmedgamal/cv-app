@@ -223,9 +223,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         } }
     }
 
-    fun deleteCv(cvId: String) {
+    fun deleteCv(cvId: String): Unit = synchronized(persistenceLock) {
+        if(!currentWriter())return
         val cv = _doc.value.cvs.firstOrNull { it.id == cvId } ?: return
         if (_doc.value.cvs.size <= 1) return
+        try{store.recordExplicitDelete(cvId)}catch(_:Exception){_save.value=SaveState.FAILED;return}
         _trash.value = HistoryCodec.purge(_trash.value, System.currentTimeMillis()) + TrashedCv(cvId, System.currentTimeMillis(), cv)
         persistTrash()
         edit(null) { Edit.deleteCv(it, cvId) }
@@ -233,7 +235,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun restoreFromTrash(cvId: String) {
         val e = HistoryCodec.purge(_trash.value, System.currentTimeMillis()).firstOrNull { it.id == cvId } ?: return
         _trash.value = _trash.value.filter { it.id != cvId }; persistTrash()
-        edit(cvId) { d -> d.copy(cvs = d.cvs.filter { it.id != e.cv.id } + e.cv) }
+        val restored=e.cv.copy(id="cv-"+java.util.UUID.randomUUID().toString())
+        edit(restored.id) { d -> d.copy(cvs = d.cvs + restored) }
     }
     fun takeSnapshot(cvId: String, name: String) {
         val cv = _doc.value.cvs.firstOrNull { it.id == cvId } ?: return
@@ -648,7 +651,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         flushNow()
         return withContext(Dispatchers.IO) {
             val state = synchronized(persistenceLock) {
-                if (epoch != sessionEpoch || revision != draftRevision || !currentWriter()) return@withContext false
+                if (epoch != sessionEpoch || revision != draftRevision || persistedRevision!=revision || !currentWriter()) return@withContext false
                 val meta = target.syncMeta()
                 SyncState(
                 // An empty store is an empty document, not a document with one placeholder CV: a placeholder would
@@ -658,6 +661,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 profileChangedAt = meta.profileChangedAt,
                 deletedAt = meta.deletedAt,
                 base = meta.base,
+                explicitDeleteIds=meta.explicitDeleteIds,
+                agreedCvDigests=meta.agreedCvDigests,
+                agreedProfileDigest=meta.agreedProfileDigest,
                 )
             }
             val merged = SyncEngine.tick(state, remote)
