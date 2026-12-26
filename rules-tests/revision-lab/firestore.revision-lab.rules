@@ -1,0 +1,61 @@
+// EXPERIMENT ONLY: versioned server guard. DO NOT deploy; current clients need adapters and migration.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function owner(uid) { return request.auth != null && request.auth.uid == uid; }
+    function hasDeletion(d) { return d.keys().hasAny(['deletedAtMillis']) && d.deletedAtMillis != null; }
+    function rev(d) {
+      return d.keys().hasAll(['syncSeq','syncRev','syncParentRev'])
+        && d.syncSeq is int && d.syncSeq > 0 && d.syncSeq <= 9007199254740991
+        && d.syncRev is string && d.syncRev.matches('^[a-f0-9]{32}$')
+        && d.syncParentRev is string;
+    }
+    function firstRev(d) { return rev(d) && d.syncSeq == 1 && d.syncParentRev == ''; }
+    function legacyUpgrade() {
+      return !resource.data.keys().hasAny(['syncSeq','syncRev','syncParentRev'])
+        && firstRev(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['syncSeq','syncRev','syncParentRev']);
+    }
+    function nextRev() {
+      return rev(resource.data) && rev(request.resource.data)
+        && request.resource.data.syncSeq == resource.data.syncSeq + 1
+        && request.resource.data.syncParentRev == resource.data.syncRev
+        && request.resource.data.syncRev != resource.data.syncRev;
+    }
+    function marker(d) {
+      return d.keys().hasOnly(['deletedAtMillis','syncSeq','syncRev','syncParentRev'])
+        && d.keys().hasAll(['deletedAtMillis']) && d.deletedAtMillis is int && d.deletedAtMillis > 0 && rev(d);
+    }
+    function liveOrExactMarker(d) { return !hasDeletion(d) || marker(d); }
+    function deletedBefore(uid) {
+      let path = /databases/$(database)/documents/users/$(uid)/meta/profile;
+      return exists(path) && hasDeletion(get(path).data);
+    }
+    function deletedAfter(uid) {
+      let path = /databases/$(database)/documents/users/$(uid)/meta/profile;
+      return existsAfter(path) && hasDeletion(getAfter(path).data);
+    }
+    match /users/{uid}/meta/profile {
+      allow read: if owner(uid);
+      allow create: if owner(uid) && firstRev(request.resource.data) && liveOrExactMarker(request.resource.data);
+      allow update: if owner(uid) && (legacyUpgrade() || (hasDeletion(resource.data) && request.resource.data == resource.data)
+        || (!hasDeletion(resource.data) && nextRev() && liveOrExactMarker(request.resource.data)));
+      allow delete: if false;
+    }
+    match /users/{uid}/cvs/{cvId} {
+      allow read: if owner(uid);
+      allow create: if owner(uid) && !deletedAfter(uid) && firstRev(request.resource.data) && liveOrExactMarker(request.resource.data);
+      allow update: if owner(uid) && !deletedAfter(uid) && (legacyUpgrade() || (hasDeletion(resource.data) && request.resource.data == resource.data)
+        || (!hasDeletion(resource.data) && nextRev() && liveOrExactMarker(request.resource.data)));
+      allow delete: if owner(uid) && deletedBefore(uid);
+    }
+    match /users/{uid}/cvs/{cvId}/versions/{versionId} {
+      allow read: if owner(uid);
+      allow create: if owner(uid) && !deletedAfter(uid) && firstRev(request.resource.data);
+      // Snapshot IDs immutable: legacy metadata-only upgrade or exact no-op only.
+      allow update: if owner(uid) && !deletedAfter(uid) && (legacyUpgrade() || request.resource.data == resource.data);
+      allow delete: if owner(uid) && deletedBefore(uid);
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}
