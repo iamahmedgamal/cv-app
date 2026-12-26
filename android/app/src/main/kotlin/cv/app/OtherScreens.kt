@@ -366,7 +366,7 @@ fun BackupScreen(vm: AppViewModel, back: () -> Unit) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest={selected=null;stamp=null},
             title={Text(local("Replace current CVs?","استبدال السير الحالية؟"))},
-            text={Text(local("This replaces your current CV profile and versions with the backup. Export a current backup first if you want to keep both.","ده هيستبدل بيانات وسير وحفظ الإصدارات بالنسخة الاحتياطية. صدّر نسخة من بياناتك الحالية الأول لو عايز تحتفظ بالاتنين."))},
+            text={Text(local("This replaces your current CV profile and versions and may sync those changes if sync is enabled. Export a current backup first if you want to keep both.","ده هيستبدل بيانات وسير وحفظ الإصدارات بالنسخة الاحتياطية، وممكن يزامن التغييرات لو المزامنة مفعّلة. صدّر نسخة من بياناتك الحالية الأول لو عايز تحتفظ بالاتنين."))},
             confirmButton={androidx.compose.material3.TextButton(onClick={
                 val captured=stamp;selected=null;stamp=null
                 if(captured==null){msg=local("Restore session expired. Pick the file again.","جلسة الاسترجاع انتهت. اختار الملف من جديد.")}

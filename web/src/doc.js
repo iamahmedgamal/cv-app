@@ -157,6 +157,10 @@ export function flushPendingDoc() {
   }
 }
 /** Before opening a restore picker, durably flush earlier local edits and capture exact previous bytes. */
+export function localDocumentCurrent() {
+  try {return pendingDoc===null&&(knownRaw===undefined||localStorage.getItem(KEY)===knownRaw);}
+  catch{return false;}
+}
 export function beginLocalRestore() {
   if(!flushPendingDoc())return {ok:false,reason:'storage_failed'};
   try {

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { blankDoc, loadDoc, normalizeDoc, saveDoc, watchSaveState, flushPendingDoc, clearLocalDoc, beginLocalRestore, commitLocalRestore } from '../src/doc.js';
+import { blankDoc, loadDoc, normalizeDoc, saveDoc, watchSaveState, flushPendingDoc, clearLocalDoc, beginLocalRestore, commitLocalRestore, localDocumentCurrent } from '../src/doc.js';
 import { applyCvImport } from '../src/import/apply.js';
 import { hasNewRemoteChanges } from '../src/shape.js';
 import { serialQueue } from '../src/serial.js';
@@ -64,7 +64,7 @@ ok('older tab autosave refuses to overwrite a changed storage revision',()=>{
   clearLocalDoc();const d=blankDoc();saveDoc(d);assert.equal(flushPendingDoc(),true);
   const fromOther=blankDoc();fromOther.profile.personal.fullName.en='Other tab';localStorage.setItem(key,JSON.stringify(fromOther));
   d.profile.personal.fullName.en='Pending old tab';saveDoc(d);assert.equal(flushPendingDoc(),false);
-  assert.equal(JSON.parse(state.get(key)).profile.personal.fullName.en,'Other tab');
+  assert.equal(JSON.parse(state.get(key)).profile.personal.fullName.en,'Other tab');assert.equal(localDocumentCurrent(),false);
   // Explicit reload/clear of the synthetic fixture, not an automatic overwrite.
   loadDoc();clearLocalDoc();
 });

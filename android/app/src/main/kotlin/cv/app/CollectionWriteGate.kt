@@ -19,5 +19,5 @@ internal object CollectionWriteGate {
             if(current!=null && current!==owner)false else{leases[k]=owner;true}
         }
     }
-    fun release(dir:File,owner:Any?)=synchronized(lock){if(owner!=null&&leases[key(dir)]===owner)leases.remove(key(dir));Unit}
+    fun release(dir:File,owner:Any?)=synchronized(lock){if(owner!=null&&leases[key(dir)]===owner){leases.remove(key(dir));invalidate(dir)};Unit}
 }

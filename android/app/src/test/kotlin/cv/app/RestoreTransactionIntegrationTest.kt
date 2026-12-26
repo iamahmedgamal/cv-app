@@ -74,7 +74,7 @@ class RestoreTransactionIntegrationTest {
         old(root);val a=SessionCollections(router,Any());val b=SessionCollections(router,Any())
         assertFalse(a.recoveryRequired);assertTrue(b.recoveryRequired)
         try {b.cvs.load();fail("lease denied")}catch(_:IOException){}
-        assertFalse(b.reopen());a.close();assertTrue(b.reopen())
+        assertFalse(b.reopen());val oldHandle=a.cvs;a.close();try{oldHandle.save(Edit.emptyDocument("en","Stale closed writer"),null);fail("released writer") }catch(_:IOException){};assertTrue(b.reopen())
         assertEquals("Original CV",b.cvs.load()!!.cvs.single().name);b.close()
     }
     @Test fun restoreStampRejectsChangedAccountRevisionDocumentAndVersions() {

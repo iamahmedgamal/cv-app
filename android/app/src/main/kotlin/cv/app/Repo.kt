@@ -152,8 +152,11 @@ class FileCvStore(private val dir: File, private val blocked: Boolean = false, p
             val staging = FileCvStore(stage, clock = clock)
             staging.save(doc, null) // existing stamp/metadata semantics, but only in staging
             staging.replaceVersions(versions)
-            val persisted = staging.load() ?: throw java.io.IOException("Stage unreadable")
-            if (persisted.cvs.map { it.id } != doc.cvs.map { it.id } || persisted.profile != doc.profile)
+            val verifier=FileCvStore(stage,clock=clock)
+            val persisted = verifier.load() ?: throw java.io.IOException("Stage unreadable")
+            if (persisted.cvs.map { it.copy(updatedAtMillis=null) } != doc.cvs.map { it.copy(updatedAtMillis=null) }
+                || persisted.profile != doc.profile || verifier.allVersions()!=staging.allVersions()
+                || verifier.syncMeta()!=staging.syncMeta())
                 throw java.io.IOException("Stage validation failed")
             RestoreJournalV2.commit(dir, stage, fault)
             CollectionWriteGate.invalidate(dir)

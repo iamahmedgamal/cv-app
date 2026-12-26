@@ -3,7 +3,7 @@
 // PDF shown in the preview and handed to the user on download.
 import { APP_NAME, APP_VERSION, displayBrand } from './brand.js';
 import { onboardingDestination } from './onboarding-gate.js';
-import { loadDoc, saveDoc, blankDoc, currentCv, SECTION_KINDS, uid, watchSaveState, clearLocalDoc, normalizeDoc, beginLocalRestore, commitLocalRestore, withLocalDocumentLock } from './doc.js';
+import { loadDoc, saveDoc, blankDoc, currentCv, SECTION_KINDS, uid, watchSaveState, clearLocalDoc, normalizeDoc, beginLocalRestore, commitLocalRestore, withLocalDocumentLock, flushPendingDoc, localDocumentCurrent } from './doc.js';
 import { SIX_TEMPLATES, templateMeta, atsCheck, keywordMatch, duplicateCv, languageTwin, deleteCv, importStartsTicked, arrangeImportedSection, mergeImportedSection, jsonBackup, parseBackup, docxBytes } from './studio.js';
 import { resolve, PRESETS as PRESET_DEFAULTS } from './resolve.generated.js';
 import { resolveVersioned, markAmbiguousLayouts, releaseSnapshotForEdit } from './layout-resolve.js';
@@ -129,7 +129,12 @@ function touch(profileChanged = true) {
 // ---------------------------------------------------------------- sync
 async function saveCurrentToAccount(uid,epoch) {
   const sent={uid,epoch};
-  const snapshot=structuredClone(persistableDocument(doc));
+  // A stale local editor must not bypass its failed durable save by uploading the stale document.
+  const snapshot=await withLocalDocumentLock(()=>{
+    if(epoch!==authEpoch||user?.uid!==uid||!flushPendingDoc()||!localDocumentCurrent())return null;
+    return structuredClone(persistableDocument(doc));
+  });
+  if(!snapshot||epoch!==authEpoch||user?.uid!==uid){if(epoch===authEpoch&&user?.uid===uid){syncState='error';paintSync();}return false;}
   const result=await saveRemote(uid,snapshot);
   const outcome=survivingCvs(doc,snapshot,result?.dropped,sent,{uid:user?.uid,epoch:authEpoch});
   if(!outcome.current)return false;
@@ -1154,8 +1159,10 @@ function openBackup() {
     const file=input.files?.[0];if(!file)return;
     if(!current()){fail('stale');return;}
     try {
-      if(file.size>64*1024*1024)throw Error('too large');
-      const restored=markAmbiguousLayouts(normalizeDoc(parseBackup(await file.text())));
+      if(file.size>64*1024*1024){setStatus(ar?'حجم النسخة كبير. مفيش حاجة اتغيّرت.':'The backup is too large. Nothing was changed.','error');return;}
+      let restored;
+      try { restored=markAmbiguousLayouts(normalizeDoc(parseBackup(await file.text()))); }
+      catch {setStatus(ar?'النسخة تالفة أو غير متوافقة. مفيش حاجة اتغيّرت.':'The backup is damaged or incompatible. Nothing was changed.','error');return;}
       if(!current()){fail('stale');return;}
       if(!confirm(ar?'الاسترجاع هيستبدل بيانات وسير وإصدارات الجهاز، وقد يزامن التغييرات مع حسابك. صدّر نسخة حالية الأول لو عايز تحتفظ بالاتنين. تكمل؟':'Restoring replaces your profile and CVs and may sync the changes. Export your current backup first if you want to keep both. Continue?'))return;
       const pending=remoteSaveTail;await pending.catch(()=>{});
