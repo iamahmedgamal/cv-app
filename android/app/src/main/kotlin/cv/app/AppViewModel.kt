@@ -167,7 +167,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     @Volatile private var sessionEpoch = 0L
     @Volatile private var draftRevision = 0L
     private var persistedRevision = 0L
-    @Volatile private var trashRevision = 0L
     @Volatile private var snapRevision = 0L
     @Volatile private var coverRevision = 0L
     private val lastSnapshot = HashMap<String, Long>()
@@ -210,12 +209,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val trash: StateFlow<List<TrashedCv>> = _trash.asStateFlow()
     private val _snaps = MutableStateFlow(try { if (!collections.recoveryRequired && snapFile.exists()) HistoryCodec.decodeSnapshots(snapFile.readText()) else emptyList() } catch (_: Exception) { emptyList() })
     val snapshots: StateFlow<List<NamedSnapshot>> = _snaps.asStateFlow()
-    private fun persistTrash() {
-        val l = _trash.value; val target = trashFile; val epoch = sessionEpoch; val rev = ++trashRevision
-        viewModelScope.launch(Dispatchers.IO) { synchronized(persistenceLock) {
-            if (epoch == sessionEpoch && rev == trashRevision && currentWriter()) runCatching { atomicWrite(target, HistoryCodec.encodeTrash(l)) }
-        } }
-    }
     private fun persistSnaps() {
         val l = _snaps.value; val target = snapFile; val epoch = sessionEpoch; val rev = ++snapRevision
         viewModelScope.launch(Dispatchers.IO) { synchronized(persistenceLock) {
@@ -223,20 +216,29 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         } }
     }
 
-    fun deleteCv(cvId: String): Unit = synchronized(persistenceLock) {
+    // No asynchronous trash removal or cloud-delete intent may precede a durable recoverable copy.
+    fun deleteCv(cvId: String) { changeTrash(cvId,false) }
+    fun restoreFromTrash(cvId: String) { changeTrash(cvId,true) }
+    private fun changeTrash(cvId:String,restore:Boolean):Unit=synchronized(persistenceLock) {
         if(!currentWriter())return
-        val cv = _doc.value.cvs.firstOrNull { it.id == cvId } ?: return
-        if (_doc.value.cvs.size <= 1) return
-        try{store.recordExplicitDelete(cvId)}catch(_:Exception){_save.value=SaveState.FAILED;return}
-        _trash.value = HistoryCodec.purge(_trash.value, System.currentTimeMillis()) + TrashedCv(cvId, System.currentTimeMillis(), cv)
-        persistTrash()
-        edit(null) { Edit.deleteCv(it, cvId) }
-    }
-    fun restoreFromTrash(cvId: String) {
-        val e = HistoryCodec.purge(_trash.value, System.currentTimeMillis()).firstOrNull { it.id == cvId } ?: return
-        _trash.value = _trash.value.filter { it.id != cvId }; persistTrash()
-        val restored=e.cv.copy(id="cv-"+java.util.UUID.randomUUID().toString())
-        edit(restored.id) { d -> d.copy(cvs = d.cvs + restored) }
+        if(!restore&&(_doc.value.cvs.size<=1||_doc.value.cvs.none { it.id==cvId }))return
+        if(restore&&HistoryCodec.purge(_trash.value,System.currentTimeMillis()).none { it.id==cvId })return
+        try{
+            // Recovery rolls back to this exact latest draft even if its ordinary autosave has not run.
+            if(needsSessionFlush(draftRevision,persistedRevision))cv.core.Draft.write(root,_doc.value)
+            // The collection generation will change; flush other pending local edits before invalidating callbacks.
+            if(coverRevision>0)coverStore.save(_covers.value)
+            if(snapRevision>0)atomicWrite(snapFile,HistoryCodec.encodeSnapshots(_snaps.value))
+            store.trashTransaction(_doc.value,cvId,restore)
+        }catch(_:Exception){
+            if(File(root,RestoreJournalV2.PENDING).exists())blockStorage() else _save.value=SaveState.FAILED
+            return
+        }
+        // Commit succeeded. Reopen under the same lease; stale editor, sync and draft completions cannot apply.
+        saveJob?.cancel();syncScope?.cancel();syncScope=null;sessionEpoch++
+        if(!collections.reopen()){blockStorage();return}
+        loadCurrentCollection()
+        if(!_recoveryRequired.value)_save.value=SaveState.SAVED
     }
     fun takeSnapshot(cvId: String, name: String) {
         val cv = _doc.value.cvs.firstOrNull { it.id == cvId } ?: return
@@ -345,7 +347,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         cv.core.Draft.clear(root)
                     }
                     if (coverRevision > 0) coverStore.save(_covers.value)
-                    if (trashRevision > 0) atomicWrite(trashFile, HistoryCodec.encodeTrash(_trash.value))
                     if (snapRevision > 0) atomicWrite(snapFile, HistoryCodec.encodeSnapshots(_snaps.value))
                 }
             } catch (_: Exception) {
@@ -358,7 +359,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun loadCurrentCollection() {
-        draftRevision = 0; persistedRevision = 0; trashRevision = 0; snapRevision = 0; coverRevision = 0
+        draftRevision = 0; persistedRevision = 0; snapRevision = 0; coverRevision = 0
         _recoveryRequired.value=collections.recoveryRequired
         if(collections.recoveryRequired) {
             _doc.value=knownNativeLayouts(emptyCollection());_covers.value=emptyList();_trash.value=emptyList();_snaps.value=emptyList()
@@ -625,7 +626,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 _snaps.value = runCatching { if (snapFile.exists()) HistoryCodec.decodeSnapshots(snapFile.readText()) else emptyList() }.getOrDefault(emptyList())
                 undo.reset(_doc.value); undoFlags(); lastEditAt = 0
                 dirtyCvs.clear(); lastSnapshot.clear(); _fitOn.value = emptySet(); _pages.value = emptyMap(); _measure.value = emptyMap(); measureKey.clear()
-                draftRevision = 0; persistedRevision = 0; trashRevision = 0; snapRevision = 0; coverRevision = 0
+                draftRevision = 0; persistedRevision = 0; snapRevision = 0; coverRevision = 0
                 _save.value = SaveState.SAVED
             } else {
                 check(target != root && target.deleteRecursively()) { "Could not remove the deleted account's local data" }
@@ -857,7 +858,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     if(needsSessionFlush(draftRevision,persistedRevision)) cv.core.Draft.write(root,_doc.value)
                     // App-only files are outside the backup contract; drain queued writes before invalidating callbacks.
                     if(coverRevision>0) coverStore.save(_covers.value)
-                    if(trashRevision>0) atomicWrite(trashFile,HistoryCodec.encodeTrash(_trash.value))
                     if(snapRevision>0) atomicWrite(snapFile,HistoryCodec.encodeSnapshots(_snaps.value))
                     store.restoreTransaction(d,versions,RestoreFaultForQa.afterInstall(getApplication(),root))
                 } catch(e:java.io.IOException) {

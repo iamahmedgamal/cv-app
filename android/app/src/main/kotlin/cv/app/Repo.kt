@@ -12,6 +12,8 @@ import cv.core.CoverLetters
 import cv.core.CvDocument
 import cv.core.CvStore
 import cv.core.CvVersion
+import cv.core.HistoryCodec
+import cv.core.TrashedCv
 import cv.core.Sync
 import cv.core.SyncState
 import cv.core.SyncMeta
@@ -172,6 +174,80 @@ class FileCvStore(private val dir: File, private val blocked: Boolean = false, p
         } finally {
             // Exact generated flat directory; each file belongs only to this attempt.
             stage.listFiles()?.forEach { if (it.isFile) it.delete() }
+            stage.delete()
+        }
+    }
+
+    /** Delete/restore is a private collection transaction, including the recoverable trash and explicit
+     * sync intent. Operates on latest UI snapshot, which caller first preserves in draft.json if unsaved.
+     * Until the single journal commits, neither in-memory document nor in-memory trash may change. */
+    internal fun trashTransaction(before:CvDocument, cvId:String, restore:Boolean,
+        fault:RestoreJournalV2.Fault=RestoreJournalV2.NONE) = synchronized(CollectionWriteGate.lock) {
+        requireAccessible()
+        if(!dir.isDirectory&&!dir.mkdirs())throw java.io.IOException("Cannot open collection")
+        val stage=File(dir,".cv-restore-stage-"+java.util.UUID.randomUUID())
+        if(!stage.mkdir())throw java.io.IOException("Cannot stage history operation")
+        try{
+            val originalTrash=File(dir,"trash.json")
+            // Never interpret unreadable trash/history as an empty list and overwrite it.
+            val oldTrash=if(originalTrash.exists())HistoryCodec.decodeTrash(originalTrash.readText()) else emptyList()
+            require(oldTrash.map { it.id }.distinct().size==oldTrash.size&&oldTrash.all { it.id==it.cv.id }) { "Invalid trash identities" }
+            for(name in RestoreJournalV2.FILES.filter { it!=cv.core.Draft.FILE }){
+                val source=File(dir,name)
+                if(source.exists()){
+                    if(!source.isFile)throw java.io.IOException("Invalid collection file")
+                    source.copyTo(File(stage,name),overwrite=false)
+                }
+            }
+            val oldDoc=File(stage,"document.json")
+            if(oldDoc.exists())Codec.parseDocument(oldDoc.readText())
+            val oldMeta=File(stage,"sync.json")
+            if(oldMeta.exists())SyncMetaCodec.decode(oldMeta.readText())
+            val oldHistory=File(stage,"versions.json")
+            if(oldHistory.exists())Codec.json.decodeFromString(ListSerializer(Backup.VersionEntry.serializer()),oldHistory.readText())
+            val staging=FileCvStore(stage,clock=clock)
+            // Staging latest UI edits gives rollback/commit the current content, not an older disk copy.
+            staging.save(before,null)
+            val current=requireNotNull(staging.load())
+            val now=clock()
+            val activeTrash=HistoryCodec.purge(oldTrash,now)
+            val nextTrash:List<TrashedCv>
+            val next:CvDocument
+            val restoredId:String?
+            if(restore){
+                val entry=activeTrash.singleOrNull { it.id==cvId }?:throw java.io.IOException("Trash item is missing or expired")
+                // Original cloud identity stays tombstoned; only a new CV ID can represent restored work.
+                val id="cv-"+java.util.UUID.randomUUID().toString()
+                check(current.cvs.none { it.id==id })
+                next=current.copy(cvs=current.cvs+entry.cv.copy(id=id))
+                nextTrash=activeTrash.filter { it.id!=cvId }
+                restoredId=id
+            }else{
+                val cv=current.cvs.singleOrNull { it.id==cvId }?:throw java.io.IOException("CV missing")
+                require(current.cvs.size>1) { "At least one CV must remain" }
+                // Refuse to replace a recoverable pre-existing trash item silently.
+                require(activeTrash.none { it.id==cvId }) { "Conflicting trash entry" }
+                next=current.copy(cvs=current.cvs.filter { it.id!=cvId })
+                nextTrash=activeTrash+TrashedCv(cvId,now,cv)
+                staging.recordExplicitDelete(cvId)
+                restoredId=null
+            }
+            staging.save(next,restoredId)
+            // A first local collection may not yet have a versions.json or sync.json; create validated files.
+            staging.replaceVersions(staging.allVersions())
+            staging.replaceSyncMeta(staging.syncMeta())
+            atomicWrite(File(stage,"trash.json"),HistoryCodec.encodeTrash(nextTrash))
+            val verifier=FileCvStore(stage,clock=clock)
+            val persisted=verifier.load()?:throw java.io.IOException("Stage unreadable")
+            if(persisted.profile!=next.profile||persisted.cvs.map { it.copy(updatedAtMillis=null) }!=next.cvs.map { it.copy(updatedAtMillis=null) }
+                || verifier.syncMeta()!=staging.syncMeta()||verifier.allVersions()!=staging.allVersions()
+                || HistoryCodec.decodeTrash(File(stage,"trash.json").readText())!=nextTrash)
+                throw java.io.IOException("Stage validation failed")
+            if(!restore&&!verifier.syncMeta().explicitDeleteIds.contains(cvId))throw java.io.IOException("Delete intent missing")
+            RestoreJournalV2.commitWithTrash(dir,stage,fault)
+            CollectionWriteGate.invalidate(dir)
+        }finally{
+            stage.listFiles()?.forEach { if(it.isFile)it.delete() }
             stage.delete()
         }
     }

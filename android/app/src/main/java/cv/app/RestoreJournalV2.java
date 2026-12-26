@@ -11,6 +11,7 @@ import java.util.*;
  */
 public final class RestoreJournalV2 {
     static final String[] FILES = {"document.json","versions.json","sync.json","draft.json"};
+    static final String[] TRASH_FILES = {"document.json","versions.json","sync.json","draft.json","trash.json"};
     static final String PENDING = ".cv-restore-pending";
     static final String MANIFEST = ".manifest";
     public interface Fault { void afterInstall(int i) throws IOException; }
@@ -18,10 +19,18 @@ public final class RestoreJournalV2 {
     private RestoreJournalV2() {}
 
     static void commit(File root, File stage, Fault fault) throws IOException {
+        commitFiles(root,stage,fault,FILES);
+    }
+    /** Same rollback protocol, with the private trash included in the atomic group. */
+    static void commitWithTrash(File root, File stage, Fault fault) throws IOException {
+        commitFiles(root,stage,fault,TRASH_FILES);
+    }
+    private static void commitFiles(File root, File stage, Fault fault, String[] files) throws IOException {
         if (!root.isDirectory() || !stage.isDirectory() || !stage.getCanonicalFile().getParentFile().equals(root.getCanonicalFile())
                 || !stage.getName().startsWith(".cv-restore-stage-")) throw new IOException("Invalid stage");
         if (!new File(stage, "document.json").isFile() || !new File(stage, "versions.json").isFile()
-                || new File(stage, "draft.json").exists()) throw new IOException("Incomplete stage");
+                || new File(stage, "draft.json").exists()
+                || (files==TRASH_FILES && (!new File(stage,"trash.json").isFile() || !new File(stage,"sync.json").isFile()))) throw new IOException("Incomplete stage");
         File pending = new File(root,PENDING);
         if (pending.exists()) throw new IOException("Recovery required");
         File prep = new File(root,".cv-restore-prepare-"+UUID.randomUUID());
@@ -30,7 +39,7 @@ public final class RestoreJournalV2 {
         try {
             // Manifest is explicit about absent files, never infer absence from a missing payload.
             Properties expected=new Properties();
-            for (String name:FILES) {
+            for (String name:files) {
                 File old=new File(root,name), saved=new File(prep,name);
                 if (old.exists()) { copySync(old,saved); expected.setProperty(name,digest(saved)); }
                 else expected.setProperty(name,"absent");
@@ -39,7 +48,8 @@ public final class RestoreJournalV2 {
                 expected.store(f,"CV restore original bytes");f.getFD().sync();
             }
             validate(prep); move(prep,pending); armed=true;
-            for(int i=0;i<FILES.length;i++) { install(new File(stage,FILES[i]),new File(root,FILES[i]));fault.afterInstall(i); }
+            if(files==TRASH_FILES)fault.afterInstall(-1); // armed, no source file mutated yet
+            for(int i=0;i<files.length;i++) { install(new File(stage,files[i]),new File(root,files[i]));fault.afterInstall(i); }
             retire(root,pending);armed=false;
         } catch(IOException failure) {
             if(armed) {
@@ -55,7 +65,7 @@ public final class RestoreJournalV2 {
         File pending=new File(root,PENDING);
         if(!pending.exists())return false;
         Properties p=validate(pending);
-        for(String name:FILES) {
+        for(String name:manifestFiles(p)) {
             if("absent".equals(p.getProperty(name)))deleteRegularIfPresent(new File(root,name));
             else install(new File(pending,name),new File(root,name));
         }
@@ -66,13 +76,19 @@ public final class RestoreJournalV2 {
         if(!dir.isDirectory())throw new IOException("Invalid restore journal");
         Properties p=new Properties();
         try(InputStream f=new FileInputStream(new File(dir,MANIFEST))){p.load(f);}
-        if(p.size()!=FILES.length)throw new IOException("Invalid manifest count");
-        for(String n:FILES) {
+        for(String n:manifestFiles(p)) {
             String v=p.getProperty(n);File f=new File(dir,n);
             if(v==null || ("absent".equals(v)?f.exists():!v.matches("[a-f0-9]{64}")||!f.isFile()||!v.equals(digest(f))))
                 throw new IOException("Original missing or corrupt: "+n);
         }
         return p;
+    }
+    /** Old four-file pending manifests remain recoverable after upgrade. Reject unknown keys. */
+    private static String[] manifestFiles(Properties p) throws IOException {
+        Set<String> keys=p.stringPropertyNames();
+        if(keys.equals(new HashSet<>(Arrays.asList(FILES))))return FILES;
+        if(keys.equals(new HashSet<>(Arrays.asList(TRASH_FILES))))return TRASH_FILES;
+        throw new IOException("Invalid journal manifest paths");
     }
     private static void install(File source,File target) throws IOException {
         if(!source.exists()){deleteRegularIfPresent(target);return;}
