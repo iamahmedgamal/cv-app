@@ -297,6 +297,10 @@ fun SettingsScreen(vm: AppViewModel, go: (Screen) -> Unit, back: () -> Unit) {
             // Four destinations, one list, with the chevron every other row in the app has. As four separate cards each
             // holding one line they read as four labels: no chevron, no hint, nothing that says a tap goes anywhere.
             item { SectionCard {
+                if (!BuildConfig.CV_OFFLINE_LAB || BuildConfig.CV_ONBOARDING_LAB) {
+                    ClickRow({ go(Screen.Account) }) { RowTitle(env.t("ui.account.title"), Modifier.weight(1f)); Chevron() }
+                    Hairline()
+                }
                 ClickRow({ go(Screen.Trash) }) { RowTitle(env.t("ui.trash.title"), Modifier.weight(1f)); Chevron() }
                 Hairline()
                 ClickRow({ go(Screen.Backup) }) { RowTitle(env.t("ui.backup.title"), Modifier.weight(1f)); Chevron() }

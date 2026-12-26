@@ -2,6 +2,7 @@
 // resolve.generated.js turns it into the resolved document the template prints, and engine.js compiles that to the
 // PDF shown in the preview and handed to the user on download.
 import { APP_NAME, APP_VERSION, displayBrand } from './brand.js';
+import { onboardingDestination } from './onboarding-gate.js';
 import { loadDoc, saveDoc, blankDoc, currentCv, SECTION_KINDS, uid, watchSaveState, clearLocalDoc, normalizeDoc } from './doc.js';
 import { SIX_TEMPLATES, templateMeta, atsCheck, keywordMatch, duplicateCv, languageTwin, deleteCv, importStartsTicked, arrangeImportedSection, mergeImportedSection, jsonBackup, parseBackup, docxBytes } from './studio.js';
 import { resolve, PRESETS as PRESET_DEFAULTS } from './resolve.generated.js';
@@ -67,9 +68,20 @@ let syncConflict = null;
 // 'device' means the account is signed in but this CV stays here until they say otherwise.
 let uploadChoice = null;
 let pendingRemote = null;
+let authReady = false;
+let authWaiting = false;
+let authGateError = false;
+let deletionInProgress = false;
+let deletionGateError = false;
+let localOwnerError = false;
+let lastGateMode = null;
+let didWarmEngine = false;
 const linkedAccount = () => { try { return localStorage.getItem('cv-studio.linked-account'); } catch { return null; } };
 const rememberAccount = uid => { try { localStorage.setItem('cv-studio.linked-account', uid); } catch { /* local only */ } };
-const forgetAccount = () => {try{localStorage.removeItem('cv-studio.linked-account');}catch{ /* save status handles inaccessible storage */ }};
+// Separate local privacy boundary from upload consent. Neither local marker authenticates a user.
+const localOwner = () => {try{return localStorage.getItem('cv-studio.local-owner')||linkedAccount();}catch{return linkedAccount();}};
+const bindLocalOwner = uid => {try{localStorage.setItem('cv-studio.local-owner',uid);return localStorage.getItem('cv-studio.local-owner')===uid;}catch{return false;}};
+const forgetAccount = () => {try{localStorage.removeItem('cv-studio.linked-account');localStorage.removeItem('cv-studio.local-owner');}catch{ /* save status handles inaccessible storage */ }};
 let stopWatch = null;
 let jobPosting = '';
 const t = (k) => (UI[uiLang] && UI[uiLang][k]) || UI.en[k] || k;
@@ -131,7 +143,7 @@ async function saveCurrentToAccount(uid,epoch) {
 }
 function uidForNewCv(){return uid('cv');}
 function clearDeletedLocal(accountUid){
-  if(!canClearAccountLocal(accountUid,linkedAccount(),user))return true;
+  if(!canClearAccountLocal(accountUid,localOwner(),user))return true;
   if(!clearLocalDoc())return false;
   forgetAccount();replaceDocument(doc,blankDoc(uiLang));cvId=doc.cvs[0].id;
   syncConflict=null;pendingRemote=null;uploadChoice=null;rerender();showView(view);schedulePreview();
@@ -163,7 +175,61 @@ function queueRemote() {
   }, 1200);
 }
 
+function workspaceAllowed() {
+  return onboardingDestination({ready:authReady, uid:user?.uid, linkedUid:localOwner(), hasLocalWork:hasLocalWork(), deletionPending:deletionInProgress, ownerStorageFailed:localOwnerError}) === 'workspace';
+}
+
+// The real Firebase observer, not URL parameters or local flags, controls this outer gate.
+function paintAuthGate() {
+  const app=document.getElementById('app'), gate=document.getElementById('onboarding');
+  if (!app || !gate) return;
+  const ar=uiLang==='ar';
+  const mode=onboardingDestination({ready:authReady,uid:user?.uid,linkedUid:localOwner(),hasLocalWork:hasLocalWork(),deletionPending:deletionInProgress,ownerStorageFailed:localOwnerError});
+  const open=mode==='workspace';
+  app.hidden=!open; app.inert=!open; gate.hidden=open;
+  if(!open&&lastGateMode==='workspace'){
+    clearTimeout(previewTimer);previewRevision++;lastPdf=null;lastPdfText=null;
+    document.getElementById('pages')?.replaceChildren();
+  }
+  lastGateMode=mode;
+  if (open) {
+    if(!didWarmEngine){didWarmEngine=true;warmUp().then(()=>schedulePreview()).catch(()=>setStatus(ar?'تعذّر تحميل المعاينة.':'Preview engine unavailable.','error'));}
+    return;
+  }
+  // Close old editor overlays on account changes; never show a prior account's document.
+  document.querySelectorAll('.modal').forEach(el=>el.remove());
+  const copy=(en,a)=>ar?a:en;
+  const desc=mode==='checking'?copy('Checking your account…','بنتحقق من حسابك…'):
+    mode==='different-owner'?copy('This device has drafts linked to another account. Sign out and use the original account. No drafts have been removed or uploaded.','الجهاز عليه مسودات مرتبطة بحساب تاني. سجّل الخروج وادخل بالحساب الأصلي. ما مسحناش ولا رفعنا أي مسودة.'):
+    mode==='deletion'?copy(deletionGateError?'Deletion needs a retry. Sign out and sign in again; no new CV will sync until then.':'Account deletion is being checked. Your workspace remains locked until it finishes.',deletionGateError?'الحذف محتاج محاولة تانية. سجّل الخروج وادخل من جديد، ومش هنزامن أي سيرة جديدة لحد ما الحذف يكتمل.':'بنتحقق من حذف الحساب. مساحة العمل هتفضل مقفولة لحد ما العملية تخلص.'):
+    mode==='guest-migration'?copy('This device has earlier drafts. Choose to keep them locally with this account; upload is a separate choice.','الجهاز عليه مسودات سابقة. اختار تحتفظ بيها محليًا مع الحساب ده، والرفع لحسابك اختيار منفصل.'):
+    mode==='owner-storage-error'?copy('We could not save the local account boundary. Your drafts are unchanged. Allow browser storage and retry.','ما قدرناش نحفظ ارتباط البيانات المحلية بالحساب. مسوداتك زي ما هي. اسمح بالتخزين في المتصفح وحاول تاني.'):
+    copy('Sign in once to start Free or Pro. Returning signed-in users can keep working offline.','سجّل الدخول مرة واحدة للبدء، سواء مجانًا أو Pro. بعدها تقدر تكمّل شغلك من غير إنترنت.');
+  gate.replaceChildren(h('div',{class:'onboarding-wrap'},
+    h('div',{class:'onboarding-brand'},h('img',{src:'./brand/mark-forest.svg',alt:''}),h('span',{dir:'ltr'},'CVLineo')),
+    h('button',{class:'ghost onboarding-language',type:'button',onclick:()=>{uiLang=ar?'en':'ar';persistUiLang();paintChrome();paintAuthGate();}},ar?'English':'العربية'),
+    h('h1',{},copy('Your own CV workspace','مساحة سيرتك الذاتية')),
+    h('p',{role:'status','aria-live':'polite'},desc),
+    mode==='guest-migration'?h('button',{class:'primary',type:'button',onclick:()=>{
+      const uid=user?.uid;if(!uid)return;
+      if(!bindLocalOwner(uid)){localOwnerError=true;paintAuthGate();return;}
+      void handleAuth(user);
+    }},copy('Keep these drafts on this device','احتفظ بالمسودات على الجهاز ده')):null,
+    mode==='checking'||(mode==='deletion'&&!deletionGateError)?null:
+      h('button',{class:'primary',type:'button',disabled:authWaiting,onclick:async()=>{
+        if(authWaiting)return;authWaiting=true;authGateError=false;paintAuthGate();
+        try { if(mode==='sign-in') await signIn(); else await signOutNow(); }
+        catch { authGateError=true; }
+        finally { authWaiting=false;paintAuthGate(); }
+      }},mode!=='sign-in'?copy('Sign out','تسجيل الخروج'):copy('Continue with Google','المتابعة باستخدام Google')),
+    authGateError?h('p',{role:'alert'},copy('Sign-in did not finish. Check your connection and try again. Existing drafts are unchanged.','تسجيل الدخول ما اكتملش. راجع الاتصال وحاول تاني. مسوداتك القديمة زي ما هي.')):null,
+    ['sign-in','guest-migration','owner-storage-error'].includes(mode)&&hasLocalWork()?h('section',{class:'onboarding-recovery'},h('h2',{},copy('Previous local drafts','مسوداتك المحلية السابقة')),
+      h('p',{},copy('Keep a private backup before signing in. Nothing is uploaded; restore it later only by choice.','نزّل نسخة احتياطية خاصة قبل تسجيل الدخول. مش هنرفع أي بيانات؛ تقدر تسترجعها بعدين باختيارك.')),
+      h('button',{class:'secondary',type:'button',onclick:downloadJson},copy('Export recovery backup','تصدير نسخة للاسترجاع'))):null));
+}
+
 function paintSync() {
+  paintAuthGate();
   const el = document.getElementById('sync');
   if (!el) return;
   const time = localSave.at ? new Date(localSave.at).toLocaleTimeString(uiLang === 'ar' ? 'ar-EG' : 'en-GB', { hour: '2-digit', minute: '2-digit' }) : '';
@@ -309,8 +375,8 @@ function adoptRemote(remote) {
   schedulePreview();
 }
 
-async function initAuth() {
-  watchAuth(async (u) => {
+function initAuth() { watchAuth(handleAuth); }
+async function handleAuth(u) {
     const epoch = ++authEpoch;
     clearTimeout(remoteTimer);
     if (stopWatch) { stopWatch(); stopWatch = null; }
@@ -319,22 +385,27 @@ async function initAuth() {
     syncConflict = null;
     remoteSaveTail = Promise.resolve();
     user = u;
+    authReady = true; deletionInProgress = false; deletionGateError=false; authGateError = false; localOwnerError=false;
+    if(u?.uid && !hasLocalWork() && localOwner()!==u.uid) localOwnerError=!bindLocalOwner(u.uid);
+    paintAuthGate();
     if (!u) {
       if (stopWatch) { stopWatch(); stopWatch = null; }
       uploadChoice = null;
       syncState = 'local'; paintSync(); return;
     }
+    if (!workspaceAllowed()) { syncState='local';paintSync();return; }
     syncState = 'saving'; paintSync();
     try {
       const remote = await loadRemote(u.uid);
       if (epoch !== authEpoch || user?.uid !== u.uid) return;
       if (remote && remote.deleted) {
+        deletionInProgress=true;paintAuthGate();
         // A deletion that was cut short: resume the idempotent wipe and land signed out with nothing
         // left, instead of uploading this device's copy over the marker.
         await deleteAccountData(u);
         if(user&&user.uid!==u.uid)return;
         const localCleared=clearDeletedLocal(u.uid);
-        user=null;syncState='local';uploadChoice=null;
+        user=null;deletionInProgress=false;syncState='local';uploadChoice=null;
         setStatus(localCleared?(uiLang==='ar'?'اكتمل حذف الحساب والبيانات':'Account and data deletion completed'):(uiLang==='ar'?'تم حذف الحساب، لكن تعذّر مسح النسخة المحلية.':'Account deleted, but local storage could not be erased.'),localCleared?'ok':'error');
         paintSync(); return;
       }
@@ -371,10 +442,10 @@ async function initAuth() {
     } catch (err) {
       if (epoch !== authEpoch) return;
       syncState = 'error';
+      if(deletionInProgress)deletionGateError=true;
       console.warn('load failed', err.message);
     }
     paintSync();
-  });
 }
 
 async function accountClick() {
@@ -608,7 +679,7 @@ function accountCard() {
           try{await signOutNow();}catch(err){setStatus(ar?'تعذّر تسجيل الخروج. لم تُمسح بيانات الجهاز.':'Could not sign out. Device data was not erased.','error');return;}
           if(user&&user.uid!==accountUid)return;
         }
-        user=null;syncState='local';uploadChoice=null;syncConflict=null;pendingRemote=null;
+        user=null;deletionInProgress=false;syncState='local';uploadChoice=null;syncConflict=null;pendingRemote=null;
         if(!clearLocalDoc()){setStatus(ar?'تعذّر مسح تخزين الجهاز. بياناتك لم تُمسح.':'Could not erase browser storage. Device data was not erased.','error');paintSync();return;}
         forgetAccount();
         replaceDocument(doc,blankDoc(uiLang));cvId=doc.cvs[0].id;
@@ -629,14 +700,17 @@ async function deleteAccountClick() {
     : `Permanently delete your account and every synced CV? This removes ${doc.cvs.length} version(s) (${names}) and your profile. This cannot be undone.`)) return;
   clearTimeout(remoteTimer);
   const deletingUser=user;
+  deletionInProgress=true;deletionGateError=false;paintAuthGate();
   try {
     await deleteAccountData(deletingUser);
     if(user&&user.uid!==deletingUser.uid)return;
+    deletionInProgress=false;
     const localCleared=clearDeletedLocal(deletingUser.uid);
     user=null;syncState='local';uploadChoice=null;
     setStatus(localCleared?(ar?'اتحذف الحساب والبيانات':'Account and data deleted'):(ar?'تم حذف الحساب، لكن تعذّر مسح النسخة المحلية.':'Account deleted, but local storage could not be erased.'),localCleared?'ok':'error');
     paintSync();
   } catch (err) {
+    if(user?.uid===deletingUser.uid){deletionGateError=true;paintAuthGate();}
     if (err.dataWiped) {
       // Data is gone, the auth account is not: say exactly that, clear this device so nothing syncs
       // back, and signing in again resumes and finishes the deletion.
@@ -979,6 +1053,7 @@ function paintLangHint(resolved, empty) {
 }
 
 function schedulePreview() {
+  if(!workspaceAllowed())return;
   clearTimeout(previewTimer);
   previewRevision++;
   lastPdfText = null;
@@ -1068,11 +1143,13 @@ function downloadDocx() {
 }
 function downloadJson() { if (!confirm(uiLang === 'ar' ? 'النسخة الاحتياطية تشمل كل بياناتك، حتى البيانات المخفية. احتفظ بها لنفسك ولا ترسلها لجهة التوظيف.' : 'This personal backup includes all profile data, even hidden fields. Keep it private; do not send it to employers.')) return; saveBlob(jsonBackup(doc), 'application/json', 'json','CVLineo-backup'); }
 function openBackup() {
+  if(!workspaceAllowed())return;
+  const epoch=authEpoch;
   const input = h('input', { type: 'file', accept: '.json,application/json', class: 'file-input' });
   input.addEventListener('change', async () => {
     const file = input.files && input.files[0];
     if (!file) return;
-    const epoch=authEpoch;
+    if(epoch!==authEpoch||!workspaceAllowed())return;
     try {
       const restored = markAmbiguousLayouts(normalizeDoc(parseBackup(await file.text())));
       if(epoch!==authEpoch){setStatus(uiLang==='ar'?'تغيّر الحساب أثناء استعادة الملف. حاول مجددًا.':'Account changed during restore. Try again.','error');return;}
@@ -1130,6 +1207,8 @@ async function readFileLines(file) {
 }
 
 function openImport() {
+  if(!workspaceAllowed())return;
+  const importEpoch=authEpoch;
   const chosen = new Set();
   let parsed = null;
   const hasExisting = !cvIsEmpty();
@@ -1242,7 +1321,7 @@ function openImport() {
   });
 
   applyBtn.addEventListener('click', () => {
-    if (!parsed || !chosen.size) return;
+    if (!parsed || !chosen.size || importEpoch!==authEpoch || !workspaceAllowed()) return;
     const replace = mode.value === 'replace';
     if (replace && hasExisting && !confirm(uiLang === 'ar'
       ? 'سيستبدل هذا ملفك الشخصي وكل نسخ سيرتك السابقة. إذا كانت المزامنة مفعلة فسينعكس ذلك على أجهزتك الأخرى. نزّل نسخة احتياطية أولًا. هل تريد المتابعة؟'
@@ -1362,7 +1441,6 @@ function showPanel(e, name) {
 watchSaveState((st) => { localSave = st; paintSync(); });
 shell();
 paintSync();
-warmUp().then(() => schedulePreview()).catch(err => setStatus(`engine: ${err.message}`, 'error'));
 // A redirect that never comes back must not leave the page without its auth state: the check gets six seconds,
 // and the app starts either way.
 Promise.race([

@@ -19,7 +19,7 @@ const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 const db = getFirestore(app);
 
-// Any Google account may sign in: the account exists only to sync, never as a condition to start or download.
+// The editor requires provider identity before first setup; signed-in cached sessions may edit offline. Sync consent is separate.
 // Firestore rules scope every document to its owner's uid, so one account can never read another's CVs. (The
 // Firebase project's OAuth consent screen must also be out of Testing mode, or Google itself refuses strangers —
 // that switch lives in the Firebase console, not in this file.)

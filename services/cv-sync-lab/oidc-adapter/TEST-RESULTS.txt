@@ -1,0 +1,38 @@
+test_actual_discovery_issuer_pinned_no_undocumented_alias (test_oidc.Tests.test_actual_discovery_issuer_pinned_no_undocumented_alias) ... ok
+test_at_hash_binding (test_oidc.Tests.test_at_hash_binding) ... ok
+test_authorization_party_multiple_audience (test_oidc.Tests.test_authorization_party_multiple_audience) ... ok
+test_cancel_consumes_flow_and_no_exchange (test_oidc.Tests.test_cancel_consumes_flow_and_no_exchange) ... ok
+test_completed_provision_mint_failure_later_signin_same_uid (test_oidc.Tests.test_completed_provision_mint_failure_later_signin_same_uid) ... ok
+test_concurrent_grant_only_one_consumes (test_oidc.Tests.test_concurrent_grant_only_one_consumes) ... ok
+test_concurrent_registration_only_one_firebase_uid (test_oidc.Tests.test_concurrent_registration_only_one_firebase_uid) ... ok
+test_deleted_new_linkedin_cannot_reregister (test_oidc.Tests.test_deleted_new_linkedin_cannot_reregister) ... ok
+test_deleted_or_disabled_firebase_uid_not_recreated (test_oidc.Tests.test_deleted_or_disabled_firebase_uid_not_recreated) ... ok
+test_deletion_blocks_broker_first_and_disables_user (test_oidc.Tests.test_deletion_blocks_broker_first_and_disables_user) ... ok
+test_different_email_not_merge_duplicate_link_rejected (test_oidc.Tests.test_different_email_not_merge_duplicate_link_rejected) ... ok
+test_expired_flow_and_grant (test_oidc.Tests.test_expired_flow_and_grant) ... ok
+test_failed_provision_before_create_reserved_no_unverified_adoption (test_oidc.Tests.test_failed_provision_before_create_reserved_no_unverified_adoption) ... ok
+test_firebase_revoke_requires_recent_token (test_oidc.Tests.test_firebase_revoke_requires_recent_token) ... ok
+test_firebase_wrong_project_and_revoked (test_oidc.Tests.test_firebase_wrong_project_and_revoked) ... ok
+test_invalid_token_signature (test_oidc.Tests.test_invalid_token_signature) ... ok
+test_issuer_audience_and_expiry (test_oidc.Tests.test_issuer_audience_and_expiry) ... ok
+test_link_session_uid_must_match (test_oidc.Tests.test_link_session_uid_must_match) ... ok
+test_new_linkedin_unlinked_never_mints_or_creates_parallel_user (test_oidc.Tests.test_new_linkedin_unlinked_never_mints_or_creates_parallel_user) ... ok
+test_no_raw_subject_email_token_or_secret_at_rest (test_oidc.Tests.test_no_raw_subject_email_token_or_secret_at_rest) ... ok
+test_nonce_required_and_exact (test_oidc.Tests.test_nonce_required_and_exact) ... ok
+test_pkce_state_nonce_and_binding (test_oidc.Tests.test_pkce_state_nonce_and_binding) ... ok
+test_preserve_existing_uid_and_shared_across_web_android (test_oidc.Tests.test_preserve_existing_uid_and_shared_across_web_android) ... ok
+test_provider_and_custom_token_gates (test_oidc.Tests.test_provider_and_custom_token_gates) ... ok
+test_provisioning_ambiguous_commit_no_retry_no_token_and_reconcile (test_oidc.Tests.test_provisioning_ambiguous_commit_no_retry_no_token_and_reconcile) ... ok
+test_recent_reauth_required_start_and_finish (test_oidc.Tests.test_recent_reauth_required_start_and_finish) ... ok
+test_registration_gate_explicit_and_no_implicit_signup (test_oidc.Tests.test_registration_gate_explicit_and_no_implicit_signup) ... ok
+test_reject_untrusted_key_url_header_and_unknown_kid (test_oidc.Tests.test_reject_untrusted_key_url_header_and_unknown_kid) ... ok
+test_same_email_different_subject_no_automatic_merge (test_oidc.Tests.test_same_email_different_subject_no_automatic_merge) ... ok
+test_uid_collision_never_adopts_existing_user (test_oidc.Tests.test_uid_collision_never_adopts_existing_user) ... ok
+test_wrong_callback_issuer_and_duplicate_query (test_oidc.Tests.test_wrong_callback_issuer_and_duplicate_query) ... ok
+test_wsgiroute_csrf_plain_http_and_duplicate_cookie (test_oidc.Tests.test_wsgiroute_csrf_plain_http_and_duplicate_cookie) ... ok
+test_wsgiroute_web_end_to_end_and_headers (test_oidc.Tests.test_wsgiroute_web_end_to_end_and_headers) ... ok
+
+----------------------------------------------------------------------
+Ran 33 tests in 7.469s
+
+OK

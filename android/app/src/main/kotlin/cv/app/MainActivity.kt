@@ -20,6 +20,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,8 +58,9 @@ class MainActivity : ComponentActivity() {
         // Offline lab uses a separate Android application sandbox and cannot initialize cloud auth.
         val accountController: AccountController = if (BuildConfig.CV_OFFLINE_LAB) {
             vm.remoteFor = null
-            vm.observeSessions(OfflineLabAccountController)
-            OfflineLabAccountController
+            val controller = if (BuildConfig.CV_ONBOARDING_LAB) SyntheticOnboardingController(this) else OfflineLabAccountController
+            vm.observeSessions(controller)
+            controller
         } else {
             val controller = GoogleAccountController(this) { intent -> accountResult.launch(intent) }
             accounts = controller
@@ -96,6 +99,25 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun Root(vm: AppViewModel, accounts: AccountController) {
+    if (BuildConfig.CV_OFFLINE_LAB && !BuildConfig.CV_ONBOARDING_LAB) {
+        WorkspaceRoot(vm, accounts)
+        return
+    }
+    var state by remember(accounts) { mutableStateOf(accounts.state()) }
+    DisposableEffect(accounts) {
+        val unsubscribe = accounts.observe { state = it }
+        onDispose { unsubscribe() }
+    }
+    val uid = (state as? AccountState.SignedIn)?.account?.id
+    when (onboardingDestination(state, uid?.let(vm::deletionPending) == true)) {
+        OnboardingDestination.WORKSPACE -> key(uid) { WorkspaceRoot(vm, accounts) }
+        OnboardingDestination.DELETION_RECOVERY -> AccountScreen(vm, accounts, null)
+        OnboardingDestination.CHECKING, OnboardingDestination.SIGN_IN -> MandatorySignInScreen(vm, accounts, state)
+    }
+}
+
+@Composable
+private fun WorkspaceRoot(vm: AppViewModel, accounts: AccountController) {
     var stack by remember { mutableStateOf(listOf<Screen>(if (BuildConfig.CV_AI_CONNECTED_LAB) Screen.AiPolicyLab else Screen.Home)) }
     fun go(s: Screen) { stack = stack + s }
     fun back() { if (stack.size > 1) stack = stack.dropLast(1) }

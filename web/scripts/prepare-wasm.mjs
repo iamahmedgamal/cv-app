@@ -3,10 +3,11 @@
 // the limit without a build step that only works on one host.
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
 import crypto from 'node:crypto';
 
-const root = path.dirname(new URL(import.meta.url).pathname) + '/..';
+const root = path.dirname(fileURLToPath(import.meta.url)) + '/..';
 const src = path.join(root, 'node_modules/@myriaddreamin/typst-ts-web-compiler/pkg/typst_ts_web_compiler_bg.wasm');
 const outDir = path.join(root, 'public');
 const out = path.join(outDir, 'typst-compiler.wasm.gz');

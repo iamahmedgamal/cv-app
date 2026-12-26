@@ -471,3 +471,17 @@ button.ghost.danger { color: var(--cv-danger); }
  .editor-panel{display:block;overflow:visible;max-height:none;padding:0;scrollbar-gutter:auto}.card{padding:15px;scroll-margin-top:205px}.card h2{font-size:17px}.work-intro{padding:3px 0 14px}.work-intro h1{font-size:28px}.work-note{font-size:13px}.pair{grid-template-columns:1fr}.preview-panel{padding:12px}.pages{max-height:72vh}.work-intro .step-nav button{min-height:42px}.version-chip{flex:0 1 auto;min-height:44px}.editor-panel .personal-card,.editor-panel .versions-card,.editor-panel .rating-card,.editor-panel .ats-card{order:0}.tpl-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:365px){.brand .mark{font-size:15px}.mini-mark{width:27px;height:27px}.account-tools button{padding:4px;font-size:11px}.workspace-nav button{font-size:12px}.actions button,.action-menu>summary{font-size:12px;padding-inline:6px;white-space:normal}.layout{padding:9px}.card{padding:12px}.step-nav button{font-size:11px}}
+
+/* Account gate shares the CVLineo palette, not a new visual identity. Initial editor shell is hidden and inert. */
+#app[hidden],#onboarding[hidden]{display:none!important}
+#onboarding{min-height:100svh;display:grid;place-items:center;padding:24px 16px;background:var(--wash)}
+.onboarding-wrap{width:min(100%,440px);padding:32px 24px;border:1px solid var(--line);background:var(--paper);position:relative}
+.onboarding-brand{display:flex;align-items:center;gap:12px;font-weight:700;font-size:1.25rem}
+.onboarding-brand img{width:36px;height:36px}
+.onboarding-language{margin-block:12px}
+.onboarding-wrap h1{font-size:clamp(1.75rem,5vw,2.25rem);line-height:1.2;margin-block:16px}
+.onboarding-wrap p{line-height:1.6;color:var(--muted)}
+.onboarding-wrap button{min-height:44px;white-space:normal}
+.onboarding-wrap .primary,.onboarding-wrap .secondary{width:100%}
+.onboarding-recovery{margin-top:24px;border-top:1px solid var(--line);padding-top:16px}
+.onboarding-recovery h2{font-size:1.125rem;margin:0}

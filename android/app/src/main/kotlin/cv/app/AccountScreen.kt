@@ -26,7 +26,7 @@ import cv.core.AccountState
  * provable without a project or a signed-in device.
  */
 @Composable
-fun AccountScreen(vm: AppViewModel, controller: AccountController, back: () -> Unit) {
+fun AccountScreen(vm: AppViewModel, controller: AccountController, back: (() -> Unit)?) {
     val env = LocalEnv.current
     if (controller === OfflineLabAccountController) {
         Page(env.t("ui.account.title"), back) { pad ->

@@ -11,6 +11,8 @@ plugins {
 // A deliberately offline, debug-only engine lab; never substitute the main library or signing identity.
 val offlineLab = providers.gradleProperty("cvOfflineLab").orNull == "true"
 val aiPolicyLab = providers.gradleProperty("cvAiPolicyLab").orNull == "true"
+val onboardingLab = providers.gradleProperty("cvOnboardingLab").orNull == "true"
+check(!onboardingLab || (offlineLab && !aiPolicyLab && (project.findProperty("cvPackageId")==null || project.findProperty("cvPackageId")=="app.cvbuilder.local"))) { "Onboarding QA requires separate no-network debug lab" }
 check(!aiPolicyLab || offlineLab) { "AI policy preview is isolated to the offline debug lab" }
 val aiConnectedLab = providers.gradleProperty("cvAiConnectedPolicyLab").orNull == "true"
 check(!aiConnectedLab || (offlineLab && aiPolicyLab)) { "Connected mock must be explicitly isolated" }
@@ -34,9 +36,10 @@ android {
     namespace = "cv.app"
     compileSdk = 36
     defaultConfig {
-        applicationId = ((project.findProperty("cvPackageId") as String?) ?: "app.cvbuilder.local") + if (aiConnectedLab) ".lab.ai" else if (offlineLab) ".lab" else ""
+        applicationId = ((project.findProperty("cvPackageId") as String?) ?: "app.cvbuilder.local") + if (aiConnectedLab) ".lab.ai" else if (onboardingLab) ".lab.onboarding" else if (offlineLab) ".lab" else ""
         buildConfigField("boolean", "CV_OFFLINE_LAB", offlineLab.toString())
         buildConfigField("boolean", "CV_AI_POLICY_LAB", aiPolicyLab.toString())
+        buildConfigField("boolean", "CV_ONBOARDING_LAB", onboardingLab.toString())
         buildConfigField("boolean", "CV_AI_CONNECTED_LAB", aiConnectedLab.toString())
         buildConfigField("int", "CV_AI_LAB_PORT", aiLabPort.toString())
         minSdk = 24
@@ -62,7 +65,7 @@ android {
     if (offlineLab) {
         sourceSets.getByName("main").jniLibs.setSrcDirs(listOf(requireNotNull(labNativeDir)))
         sourceSets.getByName("debug").manifest.srcFile(if (aiConnectedLab) "src/connectedPolicyLab/AndroidManifest.xml" else "src/offlineLab/AndroidManifest.xml")
-        sourceSets.getByName("debug").res.srcDir(if (aiConnectedLab) "src/connectedPolicyLab/res" else "src/offlineLab/res")
+        sourceSets.getByName("debug").res.srcDir(if (aiConnectedLab) "src/connectedPolicyLab/res" else if(onboardingLab) "src/onboardingLab/res" else "src/offlineLab/res")
         sourceSets.getByName("debug").assets.srcDir(file("../../contracts/layout-versions"))
         if (aiPolicyLab) sourceSets.getByName("debug").assets.srcDir("src/aiPolicyLab/assets")
     }

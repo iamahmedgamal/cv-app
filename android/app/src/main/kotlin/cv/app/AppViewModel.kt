@@ -299,7 +299,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             sessionEpoch++
             collections.switchTo(routeUid) { left ->
                 // Flush the old collection, including any app-only history queued on the IO dispatcher.
-                if (left.load() != null || draftRevision > 0) {
+                // Switching accounts must not re-encode unedited legacy drafts or reset their timestamps.
+                if (needsSessionFlush(draftRevision, persistedRevision)) {
                     left.save(_doc.value, null)
                     cv.core.Draft.clear(root)
                 }
@@ -751,6 +752,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---- backup
+    /** Recovery before sign-in never opens a different UID collection and never restores or writes an account. */
+    fun hasGuestRecovery(): Boolean = synchronized(persistenceLock) {
+        verifiedSessionUid == null && collections.uid == null && File(root, "document.json").isFile
+    }
+    fun guestRecoveryBackup(): String? = synchronized(persistenceLock) {
+        if (verifiedSessionUid != null || collections.uid != null || !File(root, "document.json").isFile) null
+        else Backup.export(_doc.value, store.allVersions(), System.currentTimeMillis())
+    }
+
     fun backupText(): String = Backup.export(_doc.value, store.allVersions(), System.currentTimeMillis())
 
     /** Returns null on success or the backup error code (not_a_backup | newer_version | corrupt). */

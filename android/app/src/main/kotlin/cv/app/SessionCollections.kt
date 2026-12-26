@@ -33,3 +33,6 @@ class SessionCollections(private val router: LocalCollectionRouter) {
         return true
     }
 }
+
+/** Only unsaved local revisions need a synchronous flush when leaving a collection. */
+internal fun needsSessionFlush(draftRevision: Long, persistedRevision: Long): Boolean = draftRevision > persistedRevision
