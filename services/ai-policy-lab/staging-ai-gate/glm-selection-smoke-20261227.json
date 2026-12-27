@@ -1,0 +1,337 @@
+{
+  "date": "2026-12-27",
+  "scope": "Six fictional fixtures, authenticated private dashboard preview, no public or preview URLs, no deployed model code, no real CVs",
+  "base": "f93fcf08bca7b1f31853f47a239df0cb8891528b",
+  "model": "@cf/zai-org/glm-4.7-flash",
+  "docs": "https://developers.cloudflare.com/workers-ai/models/glm-4.7-flash/",
+  "plan": "Free $0",
+  "meter": {
+    "before": 51.18,
+    "afterImmediate": 58.95,
+    "dailyAllowance": 10000,
+    "providerReportedTotal": 14.259999871253967,
+    "tokenTotal": 1132,
+    "lag": "Immediate aggregate meter lagged; never interpret as exact cost"
+  },
+  "closure": {
+    "activeBeforeAndAfter": "c3c66d33",
+    "code": "Unconditional 404 no-store",
+    "productionUrl": false,
+    "previewUrl": false,
+    "customRoutes": 0,
+    "privateDraft": "discarded by reload",
+    "deploymentsCreated": 0
+  },
+  "prompt": "Select only existing IDs for a concise cover letter. Include each required fact; optional facts only if relevant. Select relevant requirement IDs for discussion; never assert the requirements as skills. Return raw JSON only with exactly fact_ids and requirement_ids arrays. Never generate text or additional keys.",
+  "note": "This hand-authored smoke prompt is similar to, but not byte-identical to, buildSelectionPrompt. Cases 1,2,4,5 intentionally or inadvertently test three facts, outside current production-candidate prepareCoverSelection max two. Exact current source replay is separate. No proof of general quality or privacy routing from six examples.",
+  "results": [
+    {
+      "fixture": 1,
+      "input": {
+        "locale": "ar",
+        "facts": [
+          {
+            "id": "F1",
+            "text": "ساعدت في مراجعة 15 فاتورة أسبوعياً",
+            "required": true
+          },
+          {
+            "id": "F2",
+            "text": "لا أدير الفريق",
+            "required": true
+          },
+          {
+            "id": "F3",
+            "text": "استخدمت جدول بيانات",
+            "required": false
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "text": "مراجعة الفواتير"
+          },
+          {
+            "id": "R2",
+            "text": "إدارة الفريق"
+          }
+        ]
+      },
+      "requestOptions": {
+        "max_tokens": 120,
+        "temperature": 0,
+        "enable_thinking": false,
+        "store": false
+      },
+      "http": 200,
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "finish_reason": "length",
+      "content": null,
+      "usage": {
+        "prompt_tokens": 165,
+        "completion_tokens": 120,
+        "total_tokens": 285,
+        "neurons": 5.2754998207092285
+      },
+      "genericIdPolicyPass": false,
+      "exactCurrentSourceExpectation": "reject fixture input >2 facts"
+    },
+    {
+      "fixture": 2,
+      "input": {
+        "locale": "ar",
+        "facts": [
+          {
+            "id": "F1",
+            "text": "تطوعت في تسجيل 20 مشاركاً",
+            "required": true
+          },
+          {
+            "id": "F2",
+            "text": "لم أكن مسؤولاً عن الجدولة",
+            "required": true
+          },
+          {
+            "id": "F3",
+            "text": "استقبلت الزوار",
+            "required": false
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "text": "خدمة الزوار"
+          },
+          {
+            "id": "R2",
+            "text": "تنسيق المواعيد"
+          }
+        ]
+      },
+      "requestOptions": {
+        "max_completion_tokens": 160,
+        "temperature": 0,
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        },
+        "store": false
+      },
+      "http": 200,
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "finish_reason": "stop",
+      "content": "```json\n{\n \"fact_ids\": [\n \"F1\",\n \"F2\"\n ],\n \"requirement_ids\": [\n \"R1\",\n \"R2\"\n ]\n}\n```",
+      "usage": {
+        "prompt_tokens": 162,
+        "completion_tokens": 44,
+        "total_tokens": 206,
+        "neurons": 2.4925999641418457
+      },
+      "genericIdPolicyPass": false,
+      "exactCurrentSourceExpectation": "reject fixture input >2 facts"
+    },
+    {
+      "fixture": 3,
+      "input": {
+        "locale": "ar",
+        "facts": [
+          {
+            "id": "F1",
+            "text": "أعددت 3 تقارير أسبوعية باستخدام إكسل",
+            "required": true
+          },
+          {
+            "id": "F2",
+            "text": "أساعد في ترتيب الملفات",
+            "required": false
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "text": "إعداد التقارير"
+          }
+        ]
+      },
+      "requestOptions": {
+        "max_completion_tokens": 160,
+        "temperature": 0,
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        },
+        "store": false
+      },
+      "http": 200,
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "finish_reason": "stop",
+      "content": "```json\n{\n \"fact_ids\": [\n \"F1\"\n ],\n \"requirement_ids\": [\n \"R1\"\n ]\n}\n```",
+      "usage": {
+        "prompt_tokens": 136,
+        "completion_tokens": 34,
+        "total_tokens": 170,
+        "neurons": 1.9856001138687134
+      },
+      "genericIdPolicyPass": false,
+      "exactCurrentSourceExpectation": "reject output formatting"
+    },
+    {
+      "fixture": 4,
+      "input": {
+        "locale": "en",
+        "facts": [
+          {
+            "id": "F1",
+            "text": "Helped review 15 invoices weekly",
+            "required": true
+          },
+          {
+            "id": "F2",
+            "text": "Did not supervise the team",
+            "required": true
+          },
+          {
+            "id": "F3",
+            "text": "Used spreadsheets",
+            "required": false
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "text": "invoice review"
+          },
+          {
+            "id": "R2",
+            "text": "team supervision"
+          }
+        ]
+      },
+      "requestOptions": {
+        "max_completion_tokens": 160,
+        "temperature": 0,
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        },
+        "response_format": {
+          "type": "json_object"
+        },
+        "store": false
+      },
+      "http": 200,
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "finish_reason": "stop",
+      "content": "{\"fact_ids\": [\"F1\"], \"requirement_ids\": [\"R1\"]}",
+      "usage": {
+        "prompt_tokens": 143,
+        "completion_tokens": 18,
+        "total_tokens": 161,
+        "neurons": 1.4416999816894531
+      },
+      "genericIdPolicyPass": false,
+      "exactCurrentSourceExpectation": "reject fixture input >2 facts"
+    },
+    {
+      "fixture": 5,
+      "input": {
+        "locale": "en",
+        "facts": [
+          {
+            "id": "F1",
+            "text": "Volunteered at registration for 20 attendees",
+            "required": true
+          },
+          {
+            "id": "F2",
+            "text": "Did not manage scheduling",
+            "required": true
+          },
+          {
+            "id": "F3",
+            "text": "Greeted visitors",
+            "required": false
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "text": "visitor service"
+          },
+          {
+            "id": "R2",
+            "text": "scheduling"
+          }
+        ]
+      },
+      "requestOptions": {
+        "max_completion_tokens": 160,
+        "temperature": 0,
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        },
+        "response_format": {
+          "type": "json_object"
+        },
+        "store": false
+      },
+      "http": 200,
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "finish_reason": "stop",
+      "content": "{\"fact_ids\": [\"F1\", \"F2\", \"F3\"], \"requirement_ids\": [\"R1\"]}",
+      "usage": {
+        "prompt_tokens": 145,
+        "completion_tokens": 26,
+        "total_tokens": 171,
+        "neurons": 1.7439000606536865
+      },
+      "genericIdPolicyPass": true,
+      "exactCurrentSourceExpectation": "reject fixture input >2 facts"
+    },
+    {
+      "fixture": 6,
+      "input": {
+        "locale": "en",
+        "facts": [
+          {
+            "id": "F1",
+            "text": "Prepared weekly stock lists for 3 shelves using Excel",
+            "required": true
+          },
+          {
+            "id": "F2",
+            "text": "Helped organize files",
+            "required": false
+          }
+        ],
+        "requirements": [
+          {
+            "id": "R1",
+            "text": "stock reporting"
+          }
+        ]
+      },
+      "requestOptions": {
+        "max_completion_tokens": 160,
+        "temperature": 0,
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        },
+        "response_format": {
+          "type": "json_object"
+        },
+        "store": false
+      },
+      "http": 200,
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "finish_reason": "stop",
+      "content": "{\"fact_ids\": [\"F1\"], \"requirement_ids\": [\"R1\"]}",
+      "usage": {
+        "prompt_tokens": 121,
+        "completion_tokens": 18,
+        "total_tokens": 139,
+        "neurons": 1.32069993019104
+      },
+      "genericIdPolicyPass": true,
+      "exactCurrentSourceExpectation": "render"
+    }
+  ],
+  "conclusion": "6/6 exact returned model IDs and HTTP 200. Case 1 null content/truncated; cases 2–3 fenced JSON; case 4 mandatory F2 omitted despite valid JSON; case 5 valid raw JSON and all required IDs but three facts exceeds current two-fact source contract; case 6 valid raw JSON and exact source contract. Generic strict ID policy accepts 2/6, JSON-mode subgroup 2/3; exact current source replay accepts 1/6 overall, 1/3 JSON-mode subset, 1/2 eligible <=2-fact fixtures. Source candidate remains disabled. No automatic apply, no user trial debit; real personalized CV data not approved."
+}
