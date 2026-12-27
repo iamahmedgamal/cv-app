@@ -2,6 +2,7 @@ package cv.app
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.res.painterResource
@@ -13,6 +14,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
@@ -32,6 +36,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import cv.core.Edit
@@ -52,6 +61,7 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit) {
     val env = LocalEnv.current
     val doc by vm.doc.collectAsState()
     val save by vm.saveState.collectAsState()
+    val visual = homeVisualPlan(doc.cvs.size, LocalConfiguration.current.screenWidthDp, LocalDensity.current.fontScale)
     var confirmDelete by remember { mutableStateOf<String?>(null) }
     var newName by remember { mutableStateOf<Boolean>(false) }
     Page(env.t("ui.home.title"), null, actions = {
@@ -60,24 +70,7 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit) {
     }) { pad ->
         ListPage(pad) {
             item {
-                Column(Modifier.fillMaxWidth().background(env.colors.surfaceRaised, RoundedCornerShape(12.dp)).padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(painterResource(R.drawable.cvlineo_mark), contentDescription = null,
-                            modifier = Modifier.size(26.dp), tint = env.colors.primary)
-                        Text(env.t("ui.studio.workspace"), color = env.colors.primary,
-                            style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
-                    }
-                    Text(env.t("ui.studio.intro"), style = MaterialTheme.typography.headlineSmall,
-                        color = env.colors.ink, modifier = Modifier.semantics { heading() })
-                    Muted(env.t("ui.home.profileHint"))
-                    PrimaryButton(env.t("ui.home.newCv"), { newName = true }, Modifier.fillMaxWidth())
-                    QuietButton(env.t("ui.home.importShort"), { go(Screen.ImportCv) }, Modifier.fillMaxWidth())
-                }
-            }
-            if (doc.cvs.isNotEmpty()) item {
-                Text(env.t("ui.studio.versions"), style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.semantics { heading() })
+                WorkspaceHomeHeader(visual, doc.cvs.size, { newName = true }, { go(Screen.ImportCv) })
             }
             // With no CV the profile is the next step.
             if (doc.cvs.isEmpty()) {
@@ -104,19 +97,27 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit) {
                     // The row is the target. A separate Open button put the loudest thing on the card beside the least
                     // information: the CV's own name was quieter than a filled button that only repeated what tapping
                     // the row does. The chevron says the row opens; the overflow keeps duplicate and delete.
-                    SectionBlock(Modifier.clickable(role = Role.Button) { go(Screen.CvEditor(cv.id)) }) {
-                        val langNameOf = vm.strings.locales.firstOrNull { it.code == cv.locale }?.name ?: cv.locale
-                        // The name is the title, but a CV called "Arabic" is named after its language, which is the
-                        // subtitle's job: then the role the CV targets is the title, because that is what tells three
-                        // CVs apart when the user is choosing which one to send.
-                        //
-                        // The comparison has to see both forms of the language's own name. The catalog carries
-                        // «العربية» and a user naming a CV after their language types «عربي», which differs by the
-                        // definite article and the feminine ending - comparing the strings as they stand let a CV
-                        // called «عربي» sit in the list as a title, which is the exact row the rule exists to fix.
-                        val rowTitle = cvDisplayTitle(cv.name, langNameOf, doc.profile.personal.headline?.get(cv.locale))
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) { RowTitle(rowTitle) }
+                    SectionBlock(Modifier.clip(RoundedCornerShape(6.dp)).clickable(role = Role.Button) { go(Screen.CvEditor(cv.id)) }
+                        .testTag("home.version.${cv.id}")) {
+                        val langName = vm.strings.locales.firstOrNull { it.code == cv.locale }?.name ?: cv.locale
+                        val lookName = vm.strings.find(env.lang, "ui.template.${cv.templateId}")
+                        val meta = if (lookName != null) env.t("ui.home.cvMeta", langName, lookName) else langName
+                        val rowTitle = cvDisplayTitle(cv.name, langName, doc.profile.personal.headline?.get(cv.locale))
+                        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(if (visual.showFileGlyph) 10.dp else 0.dp)) {
+                            if (visual.showFileGlyph) {
+                                // A decorative file marker, not a fake CV thumbnail or a document status.
+                                Box(Modifier.width(36.dp).height(46.dp)
+                                    .clip(RoundedCornerShape(4.dp)).background(env.colors.surface)
+                                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(4.dp)),
+                                    contentAlignment = Alignment.Center) {
+                                    Icon(AppIcons.Doc, contentDescription = null, tint = env.colors.primary, modifier = Modifier.size(22.dp))
+                                }
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                RowTitle(rowTitle)
+                                if (visual.showFileGlyph) Muted(meta)
+                            }
                             CvMenu(
                                 canDelete = doc.cvs.size > 1,
                                 onDuplicate = {
@@ -126,10 +127,8 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit) {
                             )
                             Chevron()
                         }
-                        // The template's human name in the UI language, never the internal look id: ids do not reach users.
-                        val langName = vm.strings.locales.firstOrNull { it.code == cv.locale }?.name ?: cv.locale
-                        val lookName = vm.strings.find(env.lang, "ui.template.${cv.templateId}")
-                        Muted(if (lookName != null) env.t("ui.home.cvMeta", langName, lookName) else langName)
+                        // At narrow/large-font sizes give the metadata the whole width rather than competing with menu controls.
+                        if (!visual.showFileGlyph) Muted(meta)
                     }
                     Hairline()
                 }
@@ -190,6 +189,52 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit) {
             confirmButton = { TextButton({ vm.deleteCv(id); confirmDelete = null }) { Text(env.t("ui.home.delete"), color = MaterialTheme.colorScheme.error) } },
             dismissButton = { TextButton({ confirmDelete = null }) { Text(env.t("ui.common.cancel")) } },
         )
+    }
+}
+
+/** Editorial workspace: a welcome is for an empty collection; a returning person sees their documents first. */
+@Composable
+private fun WorkspaceHomeHeader(visual: HomeVisualPlan, cvCount: Int, onNew: () -> Unit, onImport: () -> Unit) {
+    val env = LocalEnv.current
+    val body: @Composable () -> Unit = {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(painterResource(R.drawable.cvlineo_mark), contentDescription = null,
+                modifier = Modifier.size(26.dp), tint = env.colors.primary)
+            Text(env.t("ui.studio.workspace"), color = env.colors.primary,
+                style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+        }
+        if (visual.showWelcome) {
+            Text(env.t("ui.studio.intro"), style = MaterialTheme.typography.headlineSmall,
+                color = env.colors.ink, modifier = Modifier.semantics { heading() })
+            Muted(env.t("ui.home.profileHint"))
+        }
+        if (visual.stackActions) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                PrimaryButton(env.t("ui.home.newCv"), onNew, Modifier.fillMaxWidth().testTag("home.new"))
+                QuietButton(env.t("ui.home.importShort"), onImport, Modifier.fillMaxWidth().testTag("home.import"))
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PrimaryButton(env.t("ui.home.newCv"), onNew, Modifier.weight(1f).testTag("home.new"))
+                QuietButton(env.t("ui.home.importShort"), onImport, Modifier.weight(1f).testTag("home.import"))
+            }
+        }
+        if (!visual.showWelcome) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(env.t("ui.studio.versions"), style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.weight(1f).semantics { heading() })
+                Text(cvCount.toString(), style = MaterialTheme.typography.labelLarge, color = env.colors.muted,
+                    modifier = Modifier.semantics { contentDescription = env.t("ui.home.versionCount", cvCount) })
+            }
+            Hairline()
+        }
+    }
+    if (visual.showWelcome) {
+        Column(Modifier.fillMaxWidth().background(env.colors.surfaceRaised, RoundedCornerShape(8.dp))
+            .padding(16.dp).testTag("home.welcome"), verticalArrangement = Arrangement.spacedBy(12.dp)) { body() }
+    } else {
+        Column(Modifier.fillMaxWidth().testTag("home.workspace"), verticalArrangement = Arrangement.spacedBy(12.dp)) { body() }
     }
 }
 

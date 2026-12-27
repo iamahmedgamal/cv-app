@@ -275,5 +275,6 @@
   "ui.cv.quickPreviewNotice": "This is a quick layout preview. Export uses the print engine, so the final PDF may differ.",
   "ui.cv.sharedContentNotice": "Shared edits affect all CVs that use them. Switches affect this CV only.",
   "ui.cv.editPersonal": "Edit shared details",
-  "ui.cv.editSection": "Edit {0} (shared)"
+  "ui.cv.editSection": "Edit {0} (shared)",
+  "ui.home.versionCount": "CV versions: {0}"
 }
