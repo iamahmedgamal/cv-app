@@ -1,0 +1,92 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // STAGING ONLY. Empty literal is deny-all; generator binds one approved Google QA UID.
+    function qaUid() { return ''; }
+    function owner(uid) {
+      return request.auth != null && qaUid() != '' &&
+        request.auth.uid == qaUid() && request.auth.uid == uid &&
+        request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+    function profilePath(uid) {
+      return /databases/$(database)/documents/users/$(uid)/meta/profile;
+    }
+    function marker(data) {
+      return data.keys().hasOnly(['deletedAtMillis']) &&
+        data.keys().hasAll(['deletedAtMillis']) &&
+        data.deletedAtMillis is int && data.deletedAtMillis > 0;
+    }
+    function deleted(uid) {
+      let p = profilePath(uid);
+      return exists(p) && get(p).data.keys().hasAny(['deletedAtMillis']);
+    }
+    function deletedAfter(uid) {
+      let p = profilePath(uid);
+      return existsAfter(p) && getAfter(p).data.keys().hasAny(['deletedAtMillis']);
+    }
+    function live(uid) {
+      return !deleted(uid) && !deletedAfter(uid);
+    }
+    function jsonField(d) {
+      return d.json is string && d.json.size() > 0;
+    }
+    function nonnegative(value) {
+      return value is int && value >= 0;
+    }
+    function profileShape(d) {
+      return d.keys().hasOnly(['json','changedAtMillis']) &&
+        d.keys().hasAll(['json','changedAtMillis']) &&
+        jsonField(d) && nonnegative(d.changedAtMillis);
+    }
+    function cvShape(d) {
+      return d.keys().hasOnly(['json','updatedAtMillis']) &&
+        d.keys().hasAll(['json','updatedAtMillis']) &&
+        jsonField(d) && (d.updatedAtMillis == null || nonnegative(d.updatedAtMillis));
+    }
+    function cvStamp(d) {
+      return d.updatedAtMillis == null ? 0 : d.updatedAtMillis;
+    }
+    function versionShape(d,cvId) {
+      return d.keys().hasOnly(['json','savedAtMillis','cvId','reason']) &&
+        d.keys().hasAll(['json','savedAtMillis','cvId','reason']) &&
+        jsonField(d) && nonnegative(d.savedAtMillis) &&
+        d.cvId == cvId && (d.reason == null || d.reason is string);
+    }
+    // Current clients have no server revision. These timestamp gates reject
+    // rollback/equal-stamp changed payload, not malicious higher-stamp writes.
+    match /users/{uid}/meta/profile {
+      allow read: if owner(uid);
+      allow create: if owner(uid) && (profileShape(request.resource.data) || marker(request.resource.data));
+      allow update: if owner(uid) && (
+        marker(request.resource.data) ||
+        (!resource.data.keys().hasAny(['deletedAtMillis']) &&
+          profileShape(resource.data) && profileShape(request.resource.data) &&
+          (request.resource.data == resource.data ||
+           request.resource.data.changedAtMillis > resource.data.changedAtMillis))
+      );
+      allow delete: if false;
+    }
+    match /users/{uid}/cvs/{cvId} {
+      allow read: if owner(uid);
+      allow create: if owner(uid) && live(uid) &&
+        (cvShape(request.resource.data) || marker(request.resource.data));
+      allow update: if owner(uid) && live(uid) && (
+        (marker(resource.data) && request.resource.data == resource.data) ||
+        (cvShape(resource.data) && (
+          (marker(request.resource.data) && request.resource.data.deletedAtMillis >= cvStamp(resource.data)) ||
+          (cvShape(request.resource.data) &&
+            (request.resource.data == resource.data || cvStamp(request.resource.data) > cvStamp(resource.data)))
+        ))
+      );
+      allow delete: if owner(uid) && deleted(uid);
+    }
+    match /users/{uid}/cvs/{cvId}/versions/{versionId} {
+      allow read: if owner(uid);
+      allow create: if owner(uid) && live(uid) && versionShape(request.resource.data,cvId);
+      allow update: if owner(uid) && live(uid) &&
+        versionShape(request.resource.data,cvId) && request.resource.data == resource.data;
+      allow delete: if owner(uid) && deleted(uid);
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}
