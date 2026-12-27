@@ -177,3 +177,63 @@ synthetic allowlist, stale/missing capability, receipt mode isolation, live
 adapter seam mocked binding, reconciliation latch and no persistence. No actual
 additional provider execution or app integration/deployment. The report records
 actual smoke separately from all later deterministic tests.
+
+## Alternative GLM real smoke (2026-12-27) and safer cover candidate
+The owner explicitly approved six further fictional tests on alternative
+`@cf/zai-org/glm-4.7-flash`. Official model page
+https://developers.cloudflare.com/workers-ai/models/glm-4.7-flash/ lists
+Cloudflare-hosted, zero retention and 100+ languages; the July 28 changelog
+explicitly lists Free. These claims do not prove alternate routing impossible.
+Same already-closed private QA Worker; both public URL switches verified off
+before draft, only direct binding authenticated dashboard HTTP preview; no
+provider draft deployed. Six actual distinct responses HTTP200, `stop`, exact
+returned model ID all 6, no `-external` observed. `store:false`, reasoning off,
+320 max completion tokens, direct binding and no gateway. The pre-test account
+meter was 29.46/10k, which confirms previous Gemma +8.80 neurons; GLM total
+21.72160077 response-reported neurons, immediate account meter unchanged
+(account meter delay, no claim of later delta). Closed final version c3c66d33
+has only unconditional404, production and preview URL switches off, no routes.
+No old QA credential, real CV, payment/plan change, or additional model call.
+The complete sanitized actual prompt/output/token/quality evidence is
+`glm-smoke-20261227.json`, omitting account/user/response IDs. Human fact sanity
+3/6, good useful faithful rewrite 1/6, cover pass 0/2; strict schema/style/task/
+role/evidence 0/6 (English `3` → `three` is style only, not fabrication).
+The English cover fabricated scheduling experience and placed job text into
+its evidence; Arabic cover lost voluntary status and failed the requested task.
+This is why a polished-sounding unrestricted model must not create facts.
+
+`cover-selection.mjs` is a new **source-only, no-transport** candidate, not a
+new product feature or second job-packet implementation. Current local client
+already has `reviewedCoverFacts`, `buildReviewedCoverLetter`, explicit visible
+fact check and independent draft packet (`docs/reviews/CV-LOCAL-JOB-PACKET-20261227.md`,
+web client checkpoint 343fd6e). That remains free. The candidate takes only
+whole already-visible summary/example facts explicitly confirmed by user, plus
+individually reviewed literal job requirement phrases; no full profile/JD,
+contact/hidden field, name/role/company/identifier sent. Partial substring of a
+fact (which could silently remove a negation) is rejected. User can mark facts
+optional individually; all required facts mandatory. A frozen plan stores local
+revision and trusted source snippets. Future client must derive that revision from
+active UID/session epoch, CV ID + content revision, and invalidate on any change.
+Local view-model must supply actual visibility-filtered facts; module itself
+cannot prove a CV's contents true or a field visible. `fixtureOnly` is a lab
+flag, not a data privacy promise.
+
+A prospective model may select/reorder IDs only. It sees bounded descriptions
+of confirmed facts/requirements as untrusted data (no arbitrary entire job
+posting or user identifiers); it cannot return factual prose, numerical scores,
+new claims or tool requests in the strict two-array result. Unknown, duplicate,
+missing required, malformed or extra IDs/keys cause `existing-local-fallback`.
+Immutable renderer emits source facts byte-for-byte in a bilingual fixed shell;
+selected requirements appear as items offered for interview discussion, never
+claimed as credentials. The output is always `selection-contract-fixture`,
+`requiresUserReview:true`, `autoApply:false`, `creditState:unchanged`. It is not
+AI quality proof, no application submission, no save, no external send; local
+packet/editor should offer explicit preview and user apply only once integrated.
+No preview ACK, trial ledger, routing or HTTP handler is wired for this new
+selection schema. Existing secure free-only capability, authenticated staging
+identity, atomic account-wide meter/credit and explicit eventual display ACK
+remain mandatory before any real transport; don't conflate existing text route
+with this separate proposed ID-based route. Need actual reviewed quality and
+repeated verified hosted-only routing, not simply the six exact-ID observations.
+No automatic sending even if provider label says Cloudflare-hosted. No actual
+model selection for this candidate has been run; pure deterministic tests only.
