@@ -235,7 +235,7 @@ function paintAuthGate() {
     authGateError?h('p',{role:'alert'},copy('Sign-in did not finish. Check your connection and try again. Existing drafts are unchanged.','تسجيل الدخول ما اكتملش. راجع الاتصال وحاول تاني. مسوداتك القديمة زي ما هي.')):null,
     ['sign-in','guest-migration','owner-storage-error'].includes(mode)&&hasLocalWork()?h('section',{class:'onboarding-recovery'},h('h2',{},copy('Previous local drafts','مسوداتك المحلية السابقة')),
       h('p',{},copy('Keep a private backup before signing in. Nothing is uploaded; restore it later only by choice.','نزّل نسخة احتياطية خاصة قبل تسجيل الدخول. مش هنرفع أي بيانات؛ تقدر تسترجعها بعدين باختيارك.')),
-      h('button',{class:'secondary',type:'button',onclick:downloadJson},copy('Export recovery backup','تصدير نسخة للاسترجاع'))):null));
+      h('button',{class:'secondary',type:'button',onclick:menuCommand(downloadJson)},copy('Export recovery backup','تصدير نسخة للاسترجاع'))):null));
 }
 
 function paintSync() {
@@ -1422,13 +1422,17 @@ function paintChrome() {
   document.getElementById('pages')?.setAttribute('title',t('preview'));
   document.documentElement.lang=uiLang;document.documentElement.dir=ar?'rtl':'ltr';
 }
+// A menu command is complete once invoked. Keep the popover from covering
+// the editor/preview tabs after a download or translated layout change.
+function closeActionMenu() { document.querySelector('.action-menu')?.removeAttribute('open'); }
+const menuCommand = (command) => () => { closeActionMenu(); command(); };
 function shell() {
   const app = document.getElementById('app');
   app.replaceChildren(
     h('header',{class:'topbar'},
       h('div',{class:'brand-line'},
         h('a',{class:'brand',href:'./index.html'},h('span',{class:'cv-mark mini-mark','aria-hidden':'true'},h('img',{src:'./brand/mark-forest.svg',alt:''})),h('span',{id:'workspace-brand',class:'mark',dir:'ltr'},displayBrand(uiLang)),h('span',{class:'tag'},'v'+APP_VERSION)),
-        h('div',{class:'account-tools'},h('button',{id:'lang-toggle',class:'ghost',type:'button',onclick:()=>{uiLang=uiLang==='ar'?'en':'ar';persistUiLang();paintChrome();rerender();showView(view);paintSync();schedulePreview();}}),
+        h('div',{class:'account-tools'},h('button',{id:'lang-toggle',class:'ghost',type:'button',onclick:()=>{closeActionMenu();uiLang=uiLang==='ar'?'en':'ar';persistUiLang();paintChrome();rerender();showView(view);paintSync();schedulePreview();}}),
           h('button',{id:'account',class:'ghost',type:'button',onclick:accountClick}))),
       h('div',{class:'workspace-bar'},
         h('nav',{class:'workspace-nav','aria-label':'Workspace'},
@@ -1440,10 +1444,10 @@ function shell() {
           h('button',{id:'download',class:'primary',type:'button',disabled:true,onclick:download}),
           h('details',{class:'action-menu'},h('summary',{id:'more-label'}),
             h('div',{class:'menu-panel'},
-              h('button',{id:'download-docx',class:'ghost',onclick:downloadDocx}),
+              h('button',{id:'download-docx',class:'ghost',onclick:menuCommand(downloadDocx)}),
               h('button',{id:'download-json',class:'ghost',onclick:downloadJson}),
-              h('button',{id:'restore-json',class:'ghost',onclick:openBackup}),
-              h('button',{id:'reset',class:'ghost danger',onclick:resetClick}))))),
+              h('button',{id:'restore-json',class:'ghost',onclick:menuCommand(openBackup)}),
+              h('button',{id:'reset',class:'ghost danger',onclick:menuCommand(resetClick)}))))),
       h('span',{id:'sync',class:'sync',role:'status','aria-live':'polite'})),
     h('div',{id:'sync-conflict',class:'conflict-banner',hidden:true}),
     h('div',{id:'sync-choice',class:'conflict-banner',hidden:true}),
