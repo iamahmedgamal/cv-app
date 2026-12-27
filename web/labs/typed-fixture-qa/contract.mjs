@@ -68,7 +68,9 @@ export function createTypedFixtureQa({approvedOrigin,pageOrigin,getSession,fetch
   try{token=await s.getToken();}catch{return {failure:bad('TOKEN_UNAVAILABLE')};}
   if(ticket!==generation||!current(s))return {failure:bad('SESSION_CHANGED')};
   if(typeof token!=='string'||!token)return {failure:bad('TOKEN_UNAVAILABLE')};
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
+  // Server certificate lookup can consume 5s, and its provider deadline is 12s.
+  // Add 13s for DO routing, SQL and transit; a timeout remains ambiguous and never retries.
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);
   let status=null;
   try{
    let r;try{r=await fetchImpl(endpoint+path,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(body),credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',signal:controller.signal});}catch{return {failure:bad(controller.signal.aborted?'TIMEOUT_UNCONFIRMED':'TRANSPORT_UNCONFIRMED')};}
