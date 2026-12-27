@@ -5,7 +5,7 @@ import path from 'node:path';
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { footerPolicy } from '../src/footer-policy.js';
 import puppeteer from 'puppeteer-core';
 import { blankDoc } from '../src/doc.js';
 const root=fileURLToPath(new URL('../dist/',import.meta.url));
@@ -60,7 +60,8 @@ async function captureDownload(p,name,selector='#download',type='application/pdf
  const encoded=await p.evaluate(async()=>{const b=new Uint8Array(await window.__pdfs[0].arrayBuffer());let s='';for(const v of b)s+=String.fromCharCode(v);return btoa(s)});
  const file=path.join(out,name);fs.writeFileSync(file,Buffer.from(encoded,'base64'));return file;
 }
-const templateHash=createHash('sha256').update(fs.readFileSync(path.join(root,'template.typ'))).digest('hex').slice(0,12);
+const manifest=JSON.parse(fs.readFileSync(new URL('../../contracts/layout-versions/manifest.json',import.meta.url)));
+const templateHash=(await footerPolicy(fs.readFileSync(path.join(root,'template.typ'),'utf8'),'web-legacy',manifest.versions['web-legacy'].sha256)).actualSha256.slice(0,12);
 const assertPrivate=s=>{assert.ok(!/PRIVATE_|123456789|2098|2099/.test(s),s);};
 let n=0;
 try{

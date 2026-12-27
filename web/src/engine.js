@@ -1,3 +1,4 @@
+import {footerPolicy,withoutEmptyContacts} from './footer-policy.js';
 import {boundedRaster} from './photo-bounds.js';
 import nativeLegacy from '../../contracts/layout-versions/native-legacy.typ?raw';
 import webLegacy from '../../contracts/layout-versions/web-legacy.typ?raw';
@@ -50,12 +51,10 @@ async function registeredLayout(compiler,resolved,legacyHash) {
   if(!byVersion){byVersion=new Map();registered.set(compiler,byVersion);}
   const expected=layoutManifest.versions[version].sha256;
   if(!byVersion.has(version)){
-    const bytes=new TextEncoder().encode(SOURCES[version]);
-    const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
-    if(digest!==expected) throw new Error('CV layout hash mismatch');
+    const policy=await footerPolicy(SOURCES[version],version,expected);
     const mainFilePath='/layouts/'+version+'.typ';
-    compiler.addSource(mainFilePath,SOURCES[version]);
-    byVersion.set(version,{templateHash:digest.slice(0,12),mainFilePath});
+    compiler.addSource(mainFilePath,policy.source);
+    byVersion.set(version,{templateHash:policy.actualSha256.slice(0,12),sourceSha256:policy.sourceSha256,mainFilePath});
   }
   if(resolved.render){
     const h=resolved.render.templateHash;
@@ -64,7 +63,7 @@ async function registeredLayout(compiler,resolved,legacyHash) {
   return byVersion.get(version);
 }
 function renderData(resolved){
-  return JSON.stringify(['ats-v2','ats-v3','native-legacy'].includes(resolved.style?.layoutVersion)?projectForRender(resolved):resolved);
+  return JSON.stringify(withoutEmptyContacts(['ats-v2','ats-v3','native-legacy'].includes(resolved.style?.layoutVersion)?projectForRender(resolved):resolved));
 }
 const FORMAT_VECTOR = 0;
 const FORMAT_PDF = 1;
@@ -77,11 +76,11 @@ function build() {
     if (!res.ok) throw new Error(`template.typ ${res.status}`);
     const bytes = await res.arrayBuffer();
     const source = new TextDecoder().decode(bytes);
-    const hash = await crypto.subtle.digest("SHA-256", bytes);
-    const templateHash = Array.from(new Uint8Array(hash), b=>b.toString(16).padStart(2,"0")).join("").slice(0,12);
+    const policy=await footerPolicy(source,'web-legacy',layoutManifest.versions['web-legacy'].sha256);
+    const templateHash=policy.actualSha256.slice(0,12);
     const compiler = createTypstCompiler();
     await compiler.init({ getModule: () => loadCompilerModule(), beforeBuild: [loadFonts(fontUrls, { assets: false })] });
-    compiler.addSource('/template.typ', source);
+    compiler.addSource('/template.typ', policy.source);
     const renderer = createTypstRenderer();
     await renderer.init({ getModule: () => rendererWasmUrl });
     return { compiler, renderer, templateHash };
