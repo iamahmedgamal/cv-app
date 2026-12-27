@@ -23,7 +23,7 @@ export class TrialLedger {
  constructor(store){this.store=store}
  reserve({uid,id,action,now,sharedRemaining,cap=MAX_NEURONS,mode="synthetic-fixture"}){
   return this.store.mutate(s=>{
-   advance(s,now);if(!["synthetic-fixture","ai_preview"].includes(mode))return {ok:false,reason:"MODE_INVALID"};const k=key(uid,id),prior=s.requests[k];if(prior)return {ok:false,reason:'DUPLICATE',state:prior.state};
+   advance(s,now);if(!["synthetic-fixture","ai_preview","typed-selection-preview"].includes(mode))return {ok:false,reason:"MODE_INVALID"};const k=key(uid,id),prior=s.requests[k];if(prior)return {ok:false,reason:'DUPLICATE',state:prior.state};
    if(s.blocked||s.inflight)return {ok:false,reason:'BUSY_OR_RECONCILIATION'};
    if(Object.keys(s.users).length>=1&&!s.users[uid])return {ok:false,reason:'QA_ONLY'}; // single approved staging identity
    if(Object.keys(s.requests).length>=1000)return {ok:false,reason:'STAGING_CAPACITY'};
