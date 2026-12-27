@@ -62,3 +62,51 @@ internal fun MandatorySignInScreen(vm: AppViewModel, accounts: AccountController
         }) { Text(env.t("ui.backup.export")) } },
         dismissButton = { TextButton(onClick = { confirm = false }) { Text(env.t("ui.account.cancel")) } })
 }
+
+/** One-time per-account sync consent inside first-run, before the normal workspace. */
+@Composable
+internal fun SyncConsentScreen(
+    accounts: AccountController,
+    consented: Boolean,
+    cloud: CloudSyncState,
+    onConsent: () -> Boolean,
+    onRetry: () -> Unit,
+    onOffline: () -> Unit,
+) {
+    val env = LocalEnv.current
+    val ar = env.lang == "ar"
+    fun copy(en: String, arabic: String) = if (ar) arabic else en
+    var failed by remember { mutableStateOf(false) }
+    Page(copy("Your CVs on every device", "سيرك على كل أجهزتك"), null) { pad ->
+        ListPage(pad) {
+            item {
+                RowTitle(copy("Save to your Google account", "احفظ سيرك على حساب Google"))
+                Muted(copy(
+                    "Your CV text and account profile sync between this app and the website. Photos stay on your device. Previous guest drafts are not uploaded automatically.",
+                    "سيرك وبيانات ملفك الشخصي بتتزامن بين التطبيق والموقع. الصور بتفضل على جهازك. مسودات الضيف القديمة مش هتترفع تلقائيًا."
+                ))
+            }
+            if (!consented) {
+                item {
+                    PrimaryButton(copy("Continue and sync", "كمّل وفعّل المزامنة"), {
+                        failed = !onConsent()
+                    }, Modifier.fillMaxWidth())
+                }
+                if (failed) item { StatusText(env.t("ui.account.syncEnableFailed")) }
+            } else {
+                when (cloud) {
+                    CloudSyncState.RETRY, CloudSyncState.CONFLICT -> {
+                        item { StatusText(copy(
+                            "Your account has not finished syncing. Local work is safe; we will not silently replace a competing copy.",
+                            "المزامنة مع حسابك لسه ما اكتملتش. شغلك على الجهاز محفوظ، ومش هنستبدل نسخة مختلفة تلقائيًا."
+                        )) }
+                        item { PrimaryButton(copy("Try sync again", "جرّب المزامنة تاني"), onRetry, Modifier.fillMaxWidth()) }
+                        item { SecondaryButton(copy("Continue with local data for now", "كمّل بالبيانات المحلية مؤقتًا"), onOffline, Modifier.fillMaxWidth()) }
+                    }
+                    else -> item { StatusText(copy("Getting your saved CVs…", "بنحمّل سيرك المحفوظة…")) }
+                }
+            }
+            item { SecondaryButton(env.t("ui.account.signOut"), { accounts.signOut() }, Modifier.fillMaxWidth()) }
+        }
+    }
+}

@@ -21,6 +21,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -36,6 +37,7 @@ class MainActivity : ComponentActivity() {
         accounts?.result(result.data)
     }
     override fun onDestroy() { accounts?.close(); super.onDestroy() }
+    override fun onStart() { super.onStart(); vm.resumeSync() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -114,7 +116,33 @@ fun Root(vm: AppViewModel, accounts: AccountController) {
     }
     val uid = (state as? AccountState.SignedIn)?.account?.id
     when (onboardingDestination(state, uid?.let(vm::deletionPending) == true)) {
-        OnboardingDestination.WORKSPACE -> key(uid) { WorkspaceRoot(vm, accounts) }
+        OnboardingDestination.WORKSPACE -> key(uid) {
+            // Only real transport enters the consent step. Synthetic lab accounts remain isolated.
+            if (uid == null || vm.remoteFor == null) {
+                WorkspaceRoot(vm, accounts)
+            } else {
+                val cloud by vm.cloudSync.collectAsState()
+                var consented by remember(uid) { mutableStateOf(vm.maySync(uid)) }
+                var firstPull by remember(uid) { mutableStateOf(false) }
+                LaunchedEffect(cloud) { if (cloud == CloudSyncState.SYNCED) firstPull = false }
+                if (!consented || firstPull) {
+                    SyncConsentScreen(
+                        accounts = accounts,
+                        consented = consented,
+                        cloud = cloud,
+                        onConsent = {
+                            vm.enableSync(uid).also { ok ->
+                                if (ok) { consented = true; firstPull = true }
+                            }
+                        },
+                        onRetry = { vm.syncInBackground(uid, userRetry = true) },
+                        onOffline = { firstPull = false },
+                    )
+                } else {
+                    WorkspaceRoot(vm, accounts)
+                }
+            }
+        }
         OnboardingDestination.DELETION_RECOVERY -> AccountScreen(vm, accounts, null)
         OnboardingDestination.CHECKING, OnboardingDestination.SIGN_IN -> MandatorySignInScreen(vm, accounts, state)
     }

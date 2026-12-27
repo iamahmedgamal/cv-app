@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,6 +44,7 @@ fun AccountScreen(vm: AppViewModel, controller: AccountController, back: (() -> 
     var deleteError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val currentUid = (state as? AccountState.SignedIn)?.account?.id
+    val cloud by vm.cloudSync.collectAsState()
     var syncClaimedNow by remember(currentUid) { mutableStateOf(false) }
     var syncEnableFailed by remember(currentUid) { mutableStateOf(false) }
     LaunchedEffect(currentUid, deletionUid) {
@@ -90,6 +92,21 @@ fun AccountScreen(vm: AppViewModel, controller: AccountController, back: (() -> 
                         }
                     }
                     if (syncEnableFailed) item { Muted(env.t("ui.account.syncEnableFailed")) }
+                    if (claimed) {
+                        val status = when (cloud) {
+                            CloudSyncState.IDLE -> if(env.lang=="ar") "المزامنة لسه ما اتأكدتش." else "Sync has not been confirmed yet."
+                            CloudSyncState.PENDING, CloudSyncState.SYNCING -> if(env.lang=="ar") "التغييرات محفوظة على الجهاز؛ بنزامنها." else "Changes are local; syncing."
+                            CloudSyncState.SYNCED -> if(env.lang=="ar") "آخر مزامنة اكتملت." else "Last sync completed."
+                            CloudSyncState.RETRY -> if(env.lang=="ar") "المزامنة لسه ما اكتملتش. بياناتك على الجهاز محفوظة." else "Sync is pending. Your local data is safe."
+                            CloudSyncState.CONFLICT -> if(env.lang=="ar") "فيه تعارض في المزامنة. النسخ محفوظة ومش هنستبدلها تلقائيًا." else "Sync conflict. Copies are retained; nothing is silently overwritten."
+                        }
+                        item { Muted(status) }
+                        if (cloud == CloudSyncState.RETRY || cloud == CloudSyncState.CONFLICT) item {
+                            SecondaryButton(if(env.lang=="ar") "جرّب المزامنة تاني" else "Try sync again", {
+                                vm.syncInBackground(uid, userRetry = true)
+                            }, Modifier.fillMaxWidth())
+                        }
+                    }
                     item {
                         SecondaryButton(env.t("ui.account.signOut"), { controller.signOut(); state = controller.state() }, Modifier.fillMaxWidth())
                     }
