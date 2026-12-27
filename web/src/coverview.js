@@ -7,6 +7,7 @@ import { reviewedCoverFacts,buildReviewedCoverLetter } from './cover.js';
 import { visibleCoverProfile } from './local-coach.js';
 import { resolve } from './resolve.generated.js';
 import { saveLocalPacketCover } from './local-packet.js';
+import { mountCoverAiPanel } from './cover-ai-panel.js';
 
 const h = (tag, props, ...kids) => {
   const el = document.createElement(tag);
@@ -50,6 +51,8 @@ export function mountCover(host, ctx) {
   for(const el of [posting,role,company,summary,example,matches])el.addEventListener(el.type==='checkbox'?'change':'input',previewFacts);
   previewFacts();
   const status = h('span', { class: 'cover-status',role:'status','aria-live':'polite' });
+  // No product build supplies aiCoverClient yet; no fake/disabled feature is advertised.
+  const aiPanel = mountCoverAiPanel({client:ctx.aiCoverClient,currentFacts,locale,uiLang});
 
   const save = () => {
     state.posting = posting.value;
@@ -105,6 +108,7 @@ export function mountCover(host, ctx) {
         h('button', { class: 'ghost', id: 'cover-copy', onclick: copy }, t('coverCopy')),
         state.packetId?null:h('button',{class:'secondary',id:'cover-save-packet',type:'button',onclick:()=>{if(!role.value.trim()||!out.value.trim()){status.textContent=say('اكتب الوظيفة وراجع خطابك أولًا.','Enter the target role and review your letter first.');return;}if(!window.confirm(say('نعمل نسخة سيرة مستقلة ومسودة طلب محلية؟ الملف الشخصي مشترك، ومفيش تقديم تلقائي.','Create a separate CV version and a local application draft? The profile stays shared; nothing is submitted.')))return;save();if(!onCreatePacket?.(state))status.textContent=say('تعذّر إنشاء الحزمة.','Could not create the packet.');}},say('احفظ حزمة التقديم','Save application packet'))),
       h('p',{class:'import-hint'},say('حزمة التقديم بتِتحفظ على الجهاز: نسخة السيرة، الخطاب، إعلان الوظيفة والحالة. لا يُرسل طلب، والملف الشخصي مشترك بين النسخ.','The packet is stored on this device: CV version, letter, posting and status. Nothing is submitted; the profile is shared across versions.'))),
+    aiPanel,
     h('section', { class: 'card' },
       h('label', { class: 'field' }, h('span', { class: 'field-label' }, t('coverLetter')), out),
       notes,
