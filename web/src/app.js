@@ -1,3 +1,4 @@
+import {createLocalPacket,openLocalPacket} from './local-packet.js';
 import {reviewText} from './local-coach.js';
 // The web editor. One document, one resolver, one engine: the editor writes the same document the Android app holds,
 // resolve.generated.js turns it into the resolved document the template prints, and engine.js compiles that to the
@@ -568,7 +569,7 @@ function localCoachCard(){
  }
  for(const [i,item] of doc.profile.skills.entries())add(item,'name','und','skill',say('مهارة','Skill')+' '+(i+1));
  const select=h('select',{id:'local-coach-field',class:'field-input','aria-label':say('النص المراد مراجعته','Field to review')},targets.map((x,i)=>h('option',{value:String(i)},x.label)));
- const panel=h('details',{id:'local-coach',class:'card'},h('summary',{},h('strong',{},say('مساعد الصياغة على الجهاز','On-device writing coach'))),h('p',{class:'import-hint'},say('مراجعة بقواعد ثابتة، مش ذكاء اصطناعي. مفيش إرسال للنص أو استهلاك رصيد. التعديلات المؤكدة تُحفظ بالطريقة المعتادة. خدمة الذكاء الاصطناعي غير متاحة حاليًا.','Rules-based review, not AI. No text is sent and no credits are used. Confirmed edits save normally. Online AI is not available yet.')),h('label',{class:'field'},h('span',{class:'field-label'},say('اختار نص من ملفك','Choose a field from your profile')),select));
+ const panel=h('details',{id:'local-coach',class:'card'},h('summary',{},h('strong',{},say('مساعد الصياغة على الجهاز','On-device writing coach'))),h('p',{class:'import-hint'},say('مراجعة بقواعد ثابتة، مش ذكاء اصطناعي. مفيش إرسال للنص أو استهلاك رصيد. التعديلات المؤكدة تُحفظ بالطريقة المعتادة. خدمة الذكاء الاصطناعي غير متاحة حاليًا. تقدر تلصق نص الكلام بعد مراجعته؛ تحويل الصوت لسيرة غير متاح.','Rules-based review, not AI. No text is sent and no credits are used. Confirmed edits save normally. Online AI is not available yet. You can paste a reviewed transcript; Voice-to-CV is unavailable.')),h('label',{class:'field'},h('span',{class:'field-label'},say('اختار نص من ملفك','Choose a field from your profile')),select));
  const result=h('div',{id:'local-coach-result','aria-live':'polite'}),review=h('button',{type:'button',class:'secondary',id:'local-coach-review'},say('راجع النص','Review text'));
  select.addEventListener('change',()=>result.replaceChildren());
  review.onclick=()=>{
@@ -1526,8 +1527,16 @@ function showView(name) {
   }
   if(name==='editor')schedulePreview();
   const persist = () => { saveDoc(doc); if (user && !adopting) queueRemote(); };
-  if (name === 'apps') mountTracker(tracker, { doc, t, uiLang, onChange: persist });
-  if (name === 'cover') mountCover(cover, { doc, cv: cv(), t, uiLang, onChange: persist });
+  if (name === 'apps') mountTracker(tracker, { doc, t, uiLang, onChange: persist,
+    openCv:id=>{if(!workspaceAllowed()||!doc.cvs.some(c=>c.id===id))return;cvId=id;doc.activeCvId=id;persist();rerender();showView('editor');},
+    openPacket:id=>{if(!workspaceAllowed())return;const c=openLocalPacket(doc,id);if(!c)return;cvId=c.id;persist();rerender();showView('cover');},
+  });
+  if (name === 'cover') {
+    if(doc.cover?.packetId&&doc.cover.cvId!==cvId)doc.cover={posting:'',role:'',company:'',text:''};
+    mountCover(cover, { doc, cv:cv(),t,uiLang,onChange:persist,
+      onCreatePacket:state=>{if(!workspaceAllowed())return false;const made=createLocalPacket(doc,cvId,state);if(!made)return false;cvId=made.copy.id;touch(false);rerender();showView('apps');return true;}
+    });
+  }
 }
 
 function showPanel(e, name) {
