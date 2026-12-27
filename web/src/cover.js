@@ -216,3 +216,21 @@ function listWords(words, locale) {
   }
   return `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
 }
+
+// New reviewed draft path: exact visible CV facts only, with user-selected
+// sections. Keyword overlap is not proof of proficiency or an ATS score.
+export function reviewedCoverFacts(profile,locale,posting){
+ const name=profile.personal?.fullName?.[locale]??'',headline=profile.personal?.headline?.[locale]??'',summary=profile.summary?.[locale]??'';
+ const example=strongestBullet(profile,locale)?.text??'';
+ const vocab=cvVocabulary(profile,locale),terms=[...new Set(norm(posting).split(' ').map(w=>w.replace(/^\.+|\.+$/g,'')).filter(w=>w&&(w.length>=3||ACRONYMS.has(w))&&!STOP.has(w)))];
+ return {name,headline,summary,example,matched:terms.filter(w=>vocab.has(w)).slice(0,12).map(printWord),missing:terms.filter(w=>!vocab.has(w)).slice(0,12).map(printWord)};
+}
+export function buildReviewedCoverLetter({facts,locale,role='',company='',includeSummary=true,includeExample=true,includeMatches=true}){
+ const ar=locale==='ar',r=role.trim()||facts.headline,c=company.trim(),lines=[ar?'السلام عليكم ورحمة الله وبركاته،':'Dear Hiring Manager,',''];
+ lines.push(ar?(r?(c?'أتقدّم لوظيفة '+r+' في '+c+'، وأرفق سيرتي الذاتية.':'أتقدّم لوظيفة '+r+'، وأرفق سيرتي الذاتية.'):'أتقدّم لهذه الوظيفة، وأرفق سيرتي الذاتية.'):(r?(c?'I am applying for the '+r+' role at '+c+', and my CV is attached.':'I am applying for the '+r+' role, and my CV is attached.'):'I am applying for this role, and my CV is attached.'));
+ if(includeSummary&&facts.summary.trim())lines.push('',facts.summary.trim());
+ if(includeExample&&facts.example.trim())lines.push('',ar?'ومن الأمثلة الواردة في سيرتي:':'One example from my CV:',facts.example.trim());
+ if(includeMatches&&facts.matched.length)lines.push('',ar?'من الكلمات الواردة في الإعلان والمذكورة في سيرتي: '+facts.matched.slice(0,5).join('، ')+'.':'Terms in the posting that also appear in my CV: '+facts.matched.slice(0,5).join(', ')+'.');
+ lines.push('',ar?'شكرًا لوقتكم، وأتطلع إلى مناقشة طلبي.':'Thank you for your time. I look forward to discussing my application.','',facts.name.trim());
+ return lines.join('\n').trim();
+}

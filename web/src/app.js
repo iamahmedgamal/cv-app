@@ -1,3 +1,4 @@
+import {reviewText} from './local-coach.js';
 // The web editor. One document, one resolver, one engine: the editor writes the same document the Android app holds,
 // resolve.generated.js turns it into the resolved document the template prints, and engine.js compiles that to the
 // PDF shown in the preview and handed to the user on download.
@@ -551,6 +552,42 @@ function ltRow(label, obj, key, { multiline = false, showUnd = false } = {}) {
     h('div', { class: 'pair localized-pair' }, ...order.map(make)));
 }
 
+// Review exactly one selected shared-profile field. The preview is local;
+ // changes are explicit and go through the same existing save/re-render path.
+function localCoachCard(){
+ const ar=uiLang==='ar',say=(a,b)=>ar?a:b,targets=[];
+ const add=(obj,key,locale,kind,label)=>{if(!obj)return;targets.push({obj,key,locale,kind,label,get:()=>String(obj[key]?.[locale]??'')})};
+ for(const lang of ['ar','en']){
+  const suffix=lang==='ar'?' · العربية':' · English';
+  add(doc.profile.personal,'headline',lang,'headline',say('العنوان المهني','Headline')+suffix);
+  add(doc.profile,'summary',lang,'summary',say('النبذة','Summary')+suffix);
+  for(const [i,e] of doc.profile.experience.entries()){
+   add(e,'title',lang,'headline',say('المسمى الوظيفي','Job title')+' '+(i+1)+suffix);
+   for(const [j,b] of (e.bullets||[]).entries())add(b,'text',lang,'experience',say('نقطة خبرة','Experience bullet')+' '+(i+1)+'.'+(j+1)+suffix);
+  }
+ }
+ for(const [i,item] of doc.profile.skills.entries())add(item,'name','und','skill',say('مهارة','Skill')+' '+(i+1));
+ const select=h('select',{id:'local-coach-field',class:'field-input','aria-label':say('النص المراد مراجعته','Field to review')},targets.map((x,i)=>h('option',{value:String(i)},x.label)));
+ const panel=h('details',{id:'local-coach',class:'card'},h('summary',{},h('strong',{},say('مساعد الصياغة على الجهاز','On-device writing coach'))),h('p',{class:'import-hint'},say('مراجعة بقواعد ثابتة، مش ذكاء اصطناعي. مفيش إرسال للنص أو استهلاك رصيد. التعديلات المؤكدة تُحفظ بالطريقة المعتادة. خدمة الذكاء الاصطناعي غير متاحة حاليًا.','Rules-based review, not AI. No text is sent and no credits are used. Confirmed edits save normally. Online AI is not available yet.')),h('label',{class:'field'},h('span',{class:'field-label'},say('اختار نص من ملفك','Choose a field from your profile')),select));
+ const result=h('div',{id:'local-coach-result','aria-live':'polite'}),review=h('button',{type:'button',class:'secondary',id:'local-coach-review'},say('راجع النص','Review text'));
+ select.addEventListener('change',()=>result.replaceChildren());
+ review.onclick=()=>{
+  if(!workspaceAllowed()||!panel.isConnected)return;
+  const target=targets[Number(select.value)],original=target.get(),owner=user?.uid,epoch=authEpoch,version=cvId;
+  const r=reviewText(target.kind,original,target.locale==='und'?uiLang:target.locale);
+  result.replaceChildren(h('ul',{},r.findings.map(x=>h('li',{},x))));
+  if(!r.ok||!r.changed)return;
+  const preview=h('textarea',{class:'field-input',id:'local-coach-preview',readonly:true,rows:3,dir:'auto','aria-label':say('النص المقترح','Proposed text'),value:r.suggestion});
+  const apply=h('button',{type:'button',class:'primary',id:'local-coach-apply'},say('استخدم الاقتراح','Apply suggestion'));
+  apply.onclick=()=>{
+   if(!workspaceAllowed()||!panel.isConnected||owner!==user?.uid||epoch!==authEpoch||version!==cvId||target.get()!==original){result.textContent=say('النص أو الحساب اتغيّر. راجع من جديد.','Text or account changed. Review again.');return;}
+   target.obj[target.key][target.locale]=r.suggestion;touch();rerender();
+   const opened=document.getElementById('local-coach');if(opened){opened.open=true;opened.querySelector('#local-coach-result').textContent=say('تم حفظ تعديل المسافات في الملف المشترك.','Whitespace edit saved to your shared profile.');opened.querySelector('summary').focus();}
+  };
+  result.append(h('p',{},say('النص الأصلي','Original text')),h('p',{dir:'auto'},original),h('label',{class:'field'},h('span',{class:'field-label'},say('اقتراح قابل للمراجعة','Reviewable suggestion')),preview),apply);
+ };
+ panel.append(review,result);return panel;
+}
 function strRow(label, obj, key, { type = 'text', placeholder = '' } = {}) {
   // A typed text field grows with its value; a date, a month or an email keeps the browser's own control.
   const el = type === 'text'
@@ -843,6 +880,7 @@ function editor() {
   return [
     stepHeader,
     versionsCard(),
+    localCoachCard(),
     h('section', { class: 'card personal-card', id:'section-personal' },
       h('h2', {}, t('personal')),
       ltRow(t('name'), personal, 'fullName'),
