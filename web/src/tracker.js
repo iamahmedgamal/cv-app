@@ -1,4 +1,4 @@
-// The applications tracker: the list of jobs a CV was actually sent to, and what happened next.
+// Applications tracker: prepared draft packets and jobs the user has recorded as sent.
 //
 // It is part of the same document as the CV (doc.applications), so it saves and syncs the way everything else does and
 // there is no second store to keep in step. Everything here is local: a pasted link is read, never fetched, so the
@@ -8,7 +8,7 @@
 // company and the job id for most of the sites people use, so those are read from the URL and the rest is one field
 // each, editable in place.
 
-const STATUSES = ['applied', 'interview', 'offer', 'rejected'];
+const STATUSES = ['draft','applied', 'interview', 'offer', 'rejected'];
 
 const h = (tag, props, ...kids) => {
   const el = document.createElement(tag);
@@ -140,7 +140,7 @@ export function sortApplications(list) {
 }
 
 export function countByStatus(list) {
-  const out = { all: list.length, applied: 0, interview: 0, offer: 0, rejected: 0 };
+  const out = { all: list.length, draft:0, applied: 0, interview: 0, offer: 0, rejected: 0 };
   for (const a of list) if (out[a.status] !== undefined) out[a.status]++;
   return out;
 }
@@ -150,7 +150,7 @@ export function countByStatus(list) {
  * @param {{doc:any, t:(k:string)=>string, uiLang:'ar'|'en', onChange:()=>void}} ctx
  */
 export function mountTracker(host, ctx) {
-  const { doc, t, uiLang, onChange } = ctx;
+  const { doc, t, uiLang, onChange, openCv, openPacket } = ctx;
   doc.applications = Array.isArray(doc.applications) ? doc.applications : [];
   const list = doc.applications;
   const counts = countByStatus(list);
@@ -174,15 +174,17 @@ export function mountTracker(host, ctx) {
         if (!app[key] && key === 'role') input.dataset.empty = 'true';
         return input;
       };
+      const note=h('textarea',{class:'field-input',rows:2,value:app.notes||'',dir:'auto','aria-label':ar?'ملاحظات':'Notes'});note.addEventListener('input',()=>{app.notes=note.value;onChange()});
       const date = h('input', { class: 'app-date', type: 'date', value: app.date || '' });
       date.addEventListener('change', () => { app.date = date.value; onChange(); render(); });
       const status = h('select', { class: `app-status ${app.status}` },
-        STATUSES.map(s => h('option', { value: s, selected: app.status === s }, t(`status_${s}`))));
+        STATUSES.map(s => h('option', { value: s, selected: app.status === s }, s==='draft'?(ar?'مسودة لم تُرسل':'Draft · not sent'):t(`status_${s}`))));
       status.addEventListener('change', () => { app.status = status.value; onChange(); render(); });
       // A row without a role is incomplete whatever the company says, and a "check" note only makes sense over a value
       // that was actually read.
       const needs = !app.role;
       const check = !needs && app.guessed && !app.checked;
+      const linked=doc.cvs?.find(c=>c.id===app.cvId);
       return h('li', { class: `app-row${needs ? ' needs' : ''}${check ? ' check' : ''}` },
         h('div', { class: 'app-main' },
           field('role', 'app-role', needs ? t('appAskRole') : t('appRole')),
@@ -192,7 +194,9 @@ export function mountTracker(host, ctx) {
           date,
           status,
           app.url ? h('a', { class: 'app-link', href: app.url, target: '_blank', rel: 'noopener noreferrer' }, t('appOpen')) : null,
-          h('button', { class: 'ghost app-del', title: t('remove'), onclick: () => { list.splice(list.indexOf(app), 1); onChange(); render(); } }, '×')));
+          h('button', { class: 'ghost app-del', title: t('remove'), onclick: () => { list.splice(list.indexOf(app), 1); onChange(); render(); } }, '×')),
+        app.cvId?h('div',{class:'app-meta'},linked?h('span',{},linked.name):h('span',{},ar?'نسخة السيرة غير متاحة':'CV version unavailable'),linked?h('button',{class:'ghost',type:'button',onclick:()=>openCv?.(linked.id)},ar?'افتح السيرة':'Open CV'):null,linked?h('button',{class:'ghost',type:'button',onclick:()=>openPacket?.(app.id)},ar?'افتح الخطاب':'Open letter'):null):null,
+        note);
     });
 
     const urlInput = h('input', { class: 'field-input app-url', id: 'app-url', dir: 'ltr', placeholder: t('appPaste') });
@@ -209,12 +213,12 @@ export function mountTracker(host, ctx) {
     host.replaceChildren(
       h('section', { class: 'card tracker-card' },
         h('div', { class: 'tracker-head' },
-          h('h2', {}, t('applications')),
+          h('h2', {}, countsNow.draft?(ar?'طلباتك ومسوداتك':'Applications and drafts'):t('applications')),
           h('div', { class: 'tracker-counts' },
             h('span', {}, `${countsNow.all} ${t('appTotal')}`),
             countsNow.interview ? h('span', { class: 'pill interview' }, `${countsNow.interview} ${t('status_interview')}`) : null,
             countsNow.offer ? h('span', { class: 'pill offer' }, `${countsNow.offer} ${t('status_offer')}`) : null)),
-        h('p', { class: 'import-hint' }, t('appHint')),
+        h('p', { class: 'import-hint' }, countsNow.draft?(ar?'المسودات لم تُرسل. غيّر الحالة بنفسك بعد التقديم.':'Drafts have not been submitted. Update the status after applying.'):t('appHint')),
         h('div', { class: 'app-add' }, urlInput, addBtn)),
       list.length
         ? h('ul', { class: 'app-list' }, rows)
