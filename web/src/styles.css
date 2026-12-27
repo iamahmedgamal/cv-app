@@ -758,3 +758,13 @@ button.secondary { border-color: var(--cv-control); }
 @media (max-width: 1099px) {
   .tpl .ats-badge { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
 }
+
+/* Cover-letter review: readable before/after document columns, stacked on mobile. */
+.cover-review { border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-block: 14px; }
+.cover-review[hidden] { display: none; }
+.cover-review h3,.cover-review h4 { margin: 0 0 8px; }
+.cover-compare { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-block: 12px; }
+.cover-compare > div { min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+.cover-compare-text { font: inherit; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 36rem; overflow: auto; margin: 0; }
+.cover-review .cover-actions button { min-height: 44px; }
+@media(max-width:700px) { .cover-compare { grid-template-columns: minmax(0,1fr); } }
