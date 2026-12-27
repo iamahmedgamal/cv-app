@@ -169,15 +169,15 @@ export function mountTracker(host, ctx) {
     const countsNow = countByStatus(list);
     const rows = sortApplications(list).map((app) => {
       const field = (key, cls, placeholder) => {
-        const input = h('input', { class: cls, value: app[key] || '', placeholder: placeholder || '', dir: 'auto' });
+        const input = h('input', { class: cls, value: app[key] || '', placeholder: placeholder || '', dir: 'auto','aria-label':t(key==='role'?'appRole':'appCompany') });
         input.addEventListener('input', () => { app[key] = input.value; app.checked = true; onChange(); });
         if (!app[key] && key === 'role') input.dataset.empty = 'true';
         return input;
       };
-      const note=h('textarea',{class:'field-input',rows:2,value:app.notes||'',dir:'auto','aria-label':ar?'ملاحظات':'Notes'});note.addEventListener('input',()=>{app.notes=note.value;onChange()});
-      const date = h('input', { class: 'app-date', type: 'date', value: app.date || '' });
+      const note=h('textarea',{class:'field-input app-note',rows:2,value:app.notes||'',dir:'auto','aria-label':ar?'ملاحظات':'Notes',placeholder:ar?'ملاحظات عن الطلب':'Notes about this application'});note.addEventListener('input',()=>{app.notes=note.value;onChange()});
+      const date = h('input', { class: 'app-date', type: 'date', value: app.date || '',dir:'ltr','aria-label':ar?'تاريخ الطلب':'Application date' });
       date.addEventListener('change', () => { app.date = date.value; onChange(); render(); });
-      const status = h('select', { class: `app-status ${app.status}` },
+      const status = h('select', { class: `app-status ${app.status}`,'aria-label':ar?'حالة الطلب':'Application status' },
         STATUSES.map(s => h('option', { value: s, selected: app.status === s }, s==='draft'?(ar?'مسودة لم تُرسل':'Draft · not sent'):t(`status_${s}`))));
       status.addEventListener('change', () => { app.status = status.value; onChange(); render(); });
       // A row without a role is incomplete whatever the company says, and a "check" note only makes sense over a value
@@ -190,16 +190,16 @@ export function mountTracker(host, ctx) {
           field('role', 'app-role', needs ? t('appAskRole') : t('appRole')),
           field('company', 'app-company', needs ? t('appAskCompany') : t('appCompany')),
           needs ? h('span', { class: 'app-needs' }, t('appNeeds')) : check ? h('span', { class: 'app-needs' }, t('appCheck')) : null),
-        h('div', { class: 'app-meta' },
+        h('div', { class: 'app-meta app-controls' },
           date,
           status,
           app.url ? h('a', { class: 'app-link', href: app.url, target: '_blank', rel: 'noopener noreferrer' }, t('appOpen')) : null,
-          h('button', { class: 'ghost app-del', title: t('remove'), onclick: () => { list.splice(list.indexOf(app), 1); onChange(); render(); } }, '×')),
-        app.cvId?h('div',{class:'app-meta'},linked?h('span',{},linked.name):h('span',{},ar?'نسخة السيرة غير متاحة':'CV version unavailable'),linked?h('button',{class:'ghost',type:'button',onclick:()=>openCv?.(linked.id)},ar?'افتح السيرة':'Open CV'):null,linked?h('button',{class:'ghost',type:'button',onclick:()=>openPacket?.(app.id)},ar?'افتح الخطاب':'Open letter'):null):null,
+          h('button', { class: 'ghost app-del', title: t('remove'),'aria-label':t('remove'), onclick: () => { list.splice(list.indexOf(app), 1); onChange(); render(); } }, '×')),
+        app.cvId?h('div',{class:'app-meta app-packet-actions'},linked?h('span',{},linked.name):h('span',{},ar?'نسخة السيرة غير متاحة':'CV version unavailable'),linked?h('button',{class:'ghost',type:'button',onclick:()=>openCv?.(linked.id)},ar?'افتح السيرة':'Open CV'):null,linked?h('button',{class:'ghost',type:'button',onclick:()=>openPacket?.(app.id)},ar?'افتح الخطاب':'Open letter'):null):null,
         note);
     });
 
-    const urlInput = h('input', { class: 'field-input app-url', id: 'app-url', dir: 'ltr', placeholder: t('appPaste') });
+    const urlInput = h('input', { class: 'field-input app-url', id: 'app-url', dir: 'ltr', placeholder: t('appPaste'),'aria-label':t('appPaste') });
     const addBtn = h('button', { class: 'primary', id: 'app-add' }, t('appAdd'));
     const commit = () => {
       const parsed = readJobUrl(urlInput.value);

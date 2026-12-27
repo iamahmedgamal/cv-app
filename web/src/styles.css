@@ -768,3 +768,100 @@ button.secondary { border-color: var(--cv-control); }
 .cover-compare-text { font: inherit; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 36rem; overflow: auto; margin: 0; }
 .cover-review .cover-actions button { min-height: 44px; }
 @media(max-width:700px) { .cover-compare { grid-template-columns: minmax(0,1fr); } }
+
+/* Product workspace, not a marketing card: the job target, inspected facts and
+   editable letter sit together on wide screens; the review spans both columns.
+   Existing CV renderer, layout tokens and app navigation remain untouched. */
+#cover,#tracker { width:100%;max-width:1480px;padding:clamp(12px,2vw,28px); }
+#cover:not([hidden]) { display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start; }
+#cover .card,#cover .cover-review { margin:0;min-width:0; }
+.cover-work-head { display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px 28px; }
+.cover-work-head h1 { font-size:clamp(27px,2.2vw,36px);line-height:1.2;margin:0;color:var(--ink); }
+.cover-work-head .work-kicker { margin:0 0 5px; }
+.cover-mode { max-width:64ch;color:var(--muted);font-size:14px;line-height:1.6;margin:0; }
+#cover .cover-compose h2,#cover .cover-document h2 { font-size:clamp(17px,1.4vw,20px);line-height:1.35;margin:0 0 8px; }
+#cover .cover-compose .import-hint,#cover .cover-document .import-hint { font-size:14px;line-height:1.6; }
+#cover .cover-compose .field { margin-block-end:12px; }
+#cover .cover-posting { min-height:100px;line-height:1.6;resize:vertical; }
+.cover-source { border-top:1px solid var(--line);padding-top:14px;margin-block-start:18px; }
+.cover-facts { margin:0 0 8px;display:grid;gap:0; }
+.cover-fact { display:grid;grid-template-columns:minmax(0,1fr);gap:3px;padding:8px 0;border-bottom:1px solid var(--line); }
+.cover-fact dt { margin:0;color:var(--muted);font-weight:600;font-size:14px;line-height:1.45; }
+.cover-fact dd { margin:0;min-width:0;font-size:16px;line-height:1.6;overflow-wrap:anywhere;color:var(--ink); }
+#cover .cover-option,#cover .cover-confirm { min-height:44px;font-size:14px;line-height:1.45;align-items:center;gap:10px;padding:7px 8px;margin:0; }
+.cover-confirm { border:1px solid var(--line);border-radius:8px;background:var(--wash);font-weight:650; }
+.cover-feedback { font-size:14px;line-height:1.5;color:var(--ink);margin:8px 0 0; }
+.cover-feedback:empty { display:none; }
+#cover .cover-preview-action { margin-block-start:10px; }
+#cover .cover-actions { flex-wrap:wrap;align-items:stretch;gap:8px; }
+#cover .cover-actions button { min-height:44px;font-weight:600; }
+#cover .cover-text { font-size:16px;line-height:1.75;min-height:320px;resize:vertical;width:100%; }
+#cover .cover-status { font-size:14px;line-height:1.45;color:var(--muted);overflow-wrap:anywhere; }
+#cover .cover-review { background:var(--paper);border-radius:10px;padding:clamp(14px,2vw,24px); }
+#cover .cover-review h3 { font-size:clamp(18px,1.5vw,24px); }
+#cover .cover-review h4 { font-size:15px; }
+#cover .cover-review .import-hint { font-size:14px;line-height:1.6; }
+#cover .cover-compare { gap:clamp(12px,1.6vw,24px); }
+#cover .cover-compare > div { padding:clamp(12px,1.5vw,20px);background:var(--wash); }
+#cover .cover-compare-text { font-size:16px;line-height:1.7;max-height:none; }
+#cover #cover-review-title,#cover #cover-confirm-facts,#cover .cover-text { scroll-margin-top:210px; }
+#cover #cover-review-title:focus-visible,#cover #cover-confirm-facts:focus-visible { outline:2px solid var(--cv-primary);outline-offset:4px; }
+#tracker .tracker-card { margin-block-end:14px; }
+#tracker .tracker-head h2 { font-size:clamp(19px,1.6vw,24px);letter-spacing:0;text-transform:none;color:var(--ink);font-weight:700; }
+#tracker .tracker-counts { font-size:14px;flex-wrap:wrap; }
+#tracker .tracker-card .import-hint { font-size:14px;line-height:1.65; }
+#tracker .app-add { align-items:stretch; }
+#tracker .app-add button,#tracker .app-add input { min-height:44px; }
+#tracker .app-row { display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:12px;padding:14px;min-width:0; }
+#tracker .app-main { min-width:0; }
+#tracker .app-role,#tracker .app-company { min-height:44px;padding:8px 10px;line-height:1.4;border:1px solid var(--line);border-radius:6px;background:var(--wash); }
+#tracker .app-role { font-size:16px; }
+#tracker .app-company { font-size:14px; }
+#tracker .app-role:focus,#tracker .app-company:focus { outline:2px solid var(--cv-primary);outline-offset:1px; }
+#tracker .app-controls { min-width:0;width:auto;justify-content:flex-start;gap:8px; }
+#tracker .app-date,#tracker .app-status { min-height:44px;max-width:100%;font-size:14px;line-height:1.4; }
+#tracker .app-date { background:var(--wash); }
+#tracker .app-del { min-height:44px;min-width:44px;border:1px solid var(--line);border-radius:6px; }
+#tracker .app-note { margin:0;min-width:0;min-height:76px;font-size:15px;line-height:1.6; }
+#tracker .app-packet-actions { width:auto;min-width:0;gap:6px;justify-content:flex-start;flex-wrap:wrap; }
+#tracker .app-packet-actions span { color:var(--muted);font-size:14px;overflow-wrap:anywhere; }
+#tracker .app-packet-actions button,#tracker .app-link { min-height:44px;display:inline-flex;align-items:center;font-size:14px; }
+#tracker .app-needs { font-size:13px;line-height:1.45; }
+@media(min-width:1100px) {
+ #cover:not([hidden]) { grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:20px 24px; }
+ #cover .cover-work-head,#cover .cover-review { grid-column:1/-1; }
+ #cover .cover-compose { grid-column:1;grid-row:2; }
+ #cover .cover-document { grid-column:2;grid-row:2; }
+ #cover .cover-review { grid-row:3; }
+ #cover .cover-fact { grid-template-columns:minmax(115px,.36fr) minmax(0,.64fr);gap:14px; }
+ #cover .cover-text { min-height:460px; }
+ #cover #cover-review-title,#cover #cover-confirm-facts,#cover .cover-text { scroll-margin-top:calc(var(--workspace-top) + 14px); }
+ #tracker .app-row { grid-template-columns:minmax(230px,1.15fr) minmax(300px,1fr);column-gap:20px;row-gap:12px;padding:18px 20px; }
+ #tracker .app-main { grid-column:1; }
+ #tracker .app-controls { grid-column:2;justify-content:flex-end; }
+ #tracker .app-note { grid-column:1/-1; }
+ #tracker .app-packet-actions { grid-column:1/-1;border-top:1px solid var(--line);padding-block-start:8px; }
+ #tracker .app-add .field-input { max-width:760px; }
+}
+@media(max-width:700px) {
+ #cover,#tracker {padding:10px;}
+ #cover .cover-work-head {gap:8px;}
+ #cover .cover-mode {font-size:13px;}
+ #cover .cover-compare {grid-template-columns:minmax(0,1fr);}
+ #cover .cover-actions {flex-direction:column;}
+ #cover .cover-preview-action button {width:100%;}
+ #tracker .app-controls {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;width:100%;gap:6px;}
+ #tracker .app-controls .app-link {grid-column:1/-1;}
+ #tracker .app-controls .app-del {grid-column:3;grid-row:1;}
+ #tracker .app-date,#tracker .app-status {width:100%;min-width:0;font-size:13px;}
+ #tracker .app-row {padding:12px;}
+}
+
+#cover .cover-note { font-size:14px;line-height:1.6; }
+@media(min-width:1400px) {
+ #tracker .app-row { grid-template-columns:minmax(0,1.08fr) minmax(0,1fr) minmax(0,1.02fr); }
+ #tracker .app-main { grid-column:1;grid-row:1; }
+ #tracker .app-controls { grid-column:2;grid-row:1;justify-content:flex-start; }
+ #tracker .app-note { grid-column:3;grid-row:1;min-height:94px; }
+ #tracker .app-packet-actions { grid-column:1/-1;grid-row:2; }
+}
