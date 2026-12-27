@@ -162,6 +162,7 @@ private fun WorkspaceRoot(vm: AppViewModel, accounts: AccountController) {
         is Screen.ProfilePersonalFromCv -> PersonalEditor(vm, ::back, s.initialLocale)
         is Screen.ProfileList -> ProfileList(vm, s.key, ::go, ::back, s.initialLocale)
         is Screen.ProfileItem -> ItemEditor(vm, s.key, s.id, ::back, s.initialLocale)
+        is Screen.VoiceDraft -> if (BuildConfig.DEBUG && BuildConfig.CV_VOICE_LAB) VoiceDraftScreen(vm,s.kind,s.initialLocale,s.targetCvId,s.sectionId,::back) else ProfileHub(vm,::go,::back)
         is Screen.CvEditor -> CvEditorScreen(vm, s.cvId, ::go, ::back)
         is Screen.Export -> ExportScreen(vm, s.cvId, ::back)
         is Screen.Versions -> VersionsScreen(vm, s.cvId, ::back)

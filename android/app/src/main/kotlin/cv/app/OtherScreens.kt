@@ -426,13 +426,73 @@ fun CoverEditScreen(vm: AppViewModel, id: String, back: () -> Unit) {
     val ctx = LocalContext.current
     val list by vm.covers.collectAsState()
     val c = list.firstOrNull { it.id == id } ?: run { back(); return }
+    val doc by vm.doc.collectAsState()
+    val eligible = doc.cvs.filter { it.locale == c.locale && c.locale in listOf("ar", "en") }
+    var selected by remember(id, c.locale) { mutableStateOf<String?>(c.cvId?.takeIf { key -> eligible.any { it.id == key } }) }
+    var role by remember(id, c.locale) { mutableStateOf("") }
+    var company by remember(id, c.locale) { mutableStateOf("") }
+    var includeSummary by remember(id, c.locale) { mutableStateOf(true) }
+    var includeExample by remember(id, c.locale) { mutableStateOf(true) }
+    var draft by remember(id, c.locale) { mutableStateOf<String?>(null) }
+    var baseBody by remember(id, c.locale) { mutableStateOf<String?>(null) }
+    var draftDoc by remember(id, c.locale) { mutableStateOf<cv.core.CvDocument?>(null) }
+    var draftError by remember(id, c.locale) { mutableStateOf(false) }
+    fun invalidate() { draft = null; baseBody = null; draftDoc = null; draftError = false }
     Page(env.t("ui.cover.title"), back) { pad ->
         ListPage(pad) {
             item { SectionCard {
                 LabeledField(env.t("ui.cover.name"), c.title, { v -> vm.updateCover(id) { it.copy(title = v) } })
                 Muted(env.t("ui.profile.writingIn"))
                 ChipRow(vm.strings.locales.filter { it.tier <= 2 }.map { it.code to it.name!! }, c.locale) { v -> vm.updateCover(id) { it.copy(locale = v) } }
-                LabeledField(env.t("ui.cover.body"), c.body, { v -> vm.updateCover(id) { it.copy(body = v) } }, multiline = true)
+                LabeledField(env.t("ui.cover.body"), c.body, { v -> vm.updateCover(id) { it.copy(body = v) }; invalidate() }, multiline = true)
+                RowTitle(env.t("ui.cover.localDraft"))
+                Muted(env.t("ui.cover.localDraftHint"))
+                if (eligible.isEmpty()) {
+                    Muted(env.t("ui.cover.localDraftNoCv"))
+                } else {
+                    ChipRow(eligible.map { it.id to it.name }, selected.orEmpty()) { selected = it; invalidate() }
+                    LabeledField(env.t("ui.cover.jobRole"), role, { role = it; invalidate() })
+                    LabeledField(env.t("ui.cover.company"), company, { company = it; invalidate() })
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(env.t("ui.cover.includeSummary"), Modifier.weight(1f))
+                        Switch(checked = includeSummary, onCheckedChange = { includeSummary = it; invalidate() })
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(env.t("ui.cover.includeExample"), Modifier.weight(1f))
+                        Switch(checked = includeExample, onCheckedChange = { includeExample = it; invalidate() })
+                    }
+                    SecondaryButton(env.t("ui.cover.previewDraft"), {
+                        val key = selected
+                        if (key != null && eligible.any { it.id == key }) {
+                            invalidate()
+                            try {
+                                val snapshot = vm.doc.value
+                                val facts = cv.core.FactualCoverDraft.facts(vm.resolved(key))
+                                if (snapshot == vm.doc.value) {
+                                    draft = cv.core.FactualCoverDraft.draft(facts, c.locale, role, company, includeSummary, includeExample)
+                                    baseBody = c.body; draftDoc = snapshot
+                                } else draftError = true
+                            } catch (_: Exception) { draftError = true }
+                        }
+                    }, Modifier.fillMaxWidth(), enabled = eligible.any { it.id == selected })
+                    if (draftError) StatusText(env.t("ui.cover.draftUnavailable"), error = true)
+                    draft?.let { proposal ->
+                        RowTitle(env.t("ui.cover.before"))
+                        Text(baseBody.orEmpty().ifBlank { env.t("ui.cover.emptyBody") })
+                        RowTitle(env.t("ui.cover.after"))
+                        Text(proposal)
+                        val unchanged = c.body == baseBody && doc == draftDoc && selected != null
+                        if (!unchanged) StatusText(env.t("ui.cover.draftChanged"), error = true)
+                        PrimaryButton(env.t("ui.cover.applyDraft"), {
+                            val now = vm.covers.value.firstOrNull { it.id == id }
+                            if (now?.body == baseBody && now?.locale == c.locale && vm.doc.value == draftDoc && selected != null) {
+                                vm.updateCover(id) { it.copy(body = proposal, cvId = selected) }
+                                invalidate()
+                            }
+                        }, Modifier.fillMaxWidth(), enabled = unchanged)
+                        SecondaryButton(env.t("ui.cover.discardDraft"), { invalidate() }, Modifier.fillMaxWidth())
+                    }
+                }
                 SecondaryButton(env.t("ui.cover.share"), {
                     val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, c.body) }
                     ctx.startActivity(Intent.createChooser(send, env.t("ui.cover.share")))

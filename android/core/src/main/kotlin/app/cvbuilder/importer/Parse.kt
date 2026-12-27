@@ -77,6 +77,7 @@ class CvParser(private val rawIn: List<Any?>, private val opts: ParseOptions) {
         for (r in rawIn) {
             val text = if (r is String) r else (r as Map<*, *>)["text"] as String
             val wrap = if (r is Map<*, *>) r["wrap"] as? Boolean else null
+            if (PaginationMarker.isMarker(text)) continue
             val t = cleanLine(text)
             if (t.isEmpty()) continue
             lines.add(L(t, ix, off, wrap)); ix++; off += t.length + 1
