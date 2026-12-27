@@ -9,7 +9,7 @@ const dayOf=t=>new Date(t).toISOString().slice(0,10);
 const hold=(reason)=>({available:false,state:"hold",reason});
 const fallback=reason=>({ok:false,mode:"local_fallback",reason:reason||"AI_UNAVAILABLE",creditState:"unchanged",useExistingLocalSuggestions:true,autoApply:false});
 function fresh(x,now,age){return int(x?.observedAt,0,now)&&now-x.observedAt<=age&&int(x?.expiresAt,now+1,x.observedAt+age);}
-function evaluate(s,now){
+export function evaluateProviderCapability(s,now){
   if(!int(now,0,8640000000000000-86400000)||s?.version!==1||typeof s.revision!=="string"||!/^[A-Za-z0-9_-]{16,128}$/.test(s.revision))return hold("HEALTH_UNVERIFIED");
   if(s.enabled!==true)return hold("DISABLED");
   const p=s.plan;
@@ -30,7 +30,7 @@ async function deadline(fn,ms){let t;try{return await Promise.race([Promise.reso
 async function health(env,ledger,clock){
   if(env?.CV_WORKERS_AI_ENABLED!=="true"||env?.CV_WORKERS_AI_FREE_ACCOUNT_ATTESTED!=="true"||typeof env?.AI?.run!=="function"||!methods.every(k=>typeof ledger?.[k]==="function"))return hold("DISABLED_OR_BRIDGE_MISSING");
   try{const now=clock();if(!int(now,0,8640000000000000-86400000))return hold("HEALTH_UNVERIFIED");
-    return evaluate(await deadline(()=>ledger.readProviderCapability({utcDay:dayOf(now),now}),LIMITS.ledgerTimeoutMs),clock());
+    return evaluateProviderCapability(await deadline(()=>ledger.readProviderCapability({utcDay:dayOf(now),now}),LIMITS.ledgerTimeoutMs),clock());
   }catch{return hold("HEALTH_UNVERIFIED");}
 }
 // Caller must pass existing server-authenticated admin role, never client JSON.

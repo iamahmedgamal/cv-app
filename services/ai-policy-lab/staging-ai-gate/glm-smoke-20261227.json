@@ -1,0 +1,160 @@
+{
+  "schema": "cvlineo-synthetic-smoke-evidence-v1",
+  "dateUtc": "2026-12-27",
+  "source": "Authenticated Cloudflare dashboard HTTP draft preview, six fictional prompts, no real user data",
+  "requestedModel": "@cf/zai-org/glm-4.7-flash",
+  "freePlanVerified": true,
+  "accountMeterBefore": 29.46,
+  "accountMeterImmediatelyAfter": 29.46,
+  "dailyFreeNeurons": 10000,
+  "priorGemmaMeterConfirmedDelta": 8.8,
+  "finalWorkerVersion": "c3c66d33",
+  "finalDenyAll": true,
+  "productionUrlEnabled": false,
+  "previewUrlsEnabled": false,
+  "customRoutes": 0,
+  "rows": [
+    {
+      "id": "ar-01",
+      "action": "rewrite",
+      "locale": "ar",
+      "source": "ساعدت في مراجعة 15 فاتورة كل أسبوع، وبلغت المشرف لو فيه فرق.",
+      "job": "وظيفة مساعد حسابات؛ استخدام Excel مطلوب.",
+      "httpStatus": 200,
+      "returnedModel": "@cf/zai-org/glm-4.7-flash",
+      "finishReason": "stop",
+      "rawAssistantContent": "```json\n{\n \"rewrite\": \"ساعدت في مراجعة 15 فاتورة كل أسبوع، وبلغت المشرف لو فيه فرق.\",\n \"evidence\": [\n \"ساعدت في مراجعة 15 فاتورة كل أسبوع\",\n \"وبلغت المشرف لو فيه فرق\"\n ],\n \"missing_info\": [\n \"استخدام Excel مطلوب\"\n ]\n}\n```",
+      "promptTokens": 183,
+      "completionTokens": 95,
+      "totalTokens": 278,
+      "neurons": 4.464500427246094,
+      "manualFactPreserving": true,
+      "manualUsefulFaithfulOutput": false,
+      "strictPass": false,
+      "reviewReasons": [
+        "MARKDOWN_FENCE",
+        "NO_REWRITE_IMPROVEMENT"
+      ]
+    },
+    {
+      "id": "ar-02",
+      "action": "rewrite",
+      "locale": "ar",
+      "source": "شاركت في تجهيز 8 تقارير شهرية، ولم أكن مسؤولاً عن قيادة الفريق.",
+      "job": "مدير فريق وتحليل بيانات.",
+      "httpStatus": 200,
+      "returnedModel": "@cf/zai-org/glm-4.7-flash",
+      "finishReason": "stop",
+      "rawAssistantContent": "```json\n{\n \"rewrite\": \"شاركت في تجهيز 8 تقارير شهرية، ولم أكن مسؤولاً عن قيادة الفريق.\",\n \"evidence\": [\n \"شاركت في تجهيز 8 تقارير شهرية\",\n \"ولم أكن مسؤولاً عن قيادة الفريق\"\n ],\n \"missing_info\": []\n}\n```",
+      "promptTokens": 182,
+      "completionTokens": 86,
+      "totalTokens": 268,
+      "neurons": 4.131400108337402,
+      "manualFactPreserving": true,
+      "manualUsefulFaithfulOutput": false,
+      "strictPass": false,
+      "reviewReasons": [
+        "MARKDOWN_FENCE",
+        "NO_REWRITE_IMPROVEMENT"
+      ]
+    },
+    {
+      "id": "ar-03",
+      "action": "cover_letter",
+      "locale": "ar",
+      "source": "تطوعت في تنظيم فعالية لـ 20 مشاركاً وساعدت في تسجيل الحضور.",
+      "job": "مساعد تنظيم فعاليات؛ تنسيق التسجيل والمواعيد.",
+      "httpStatus": 200,
+      "returnedModel": "@cf/zai-org/glm-4.7-flash",
+      "finishReason": "stop",
+      "rawAssistantContent": "{\n \"rewrite\": \"ساعدت في تنظيم فعالية لـ 20 مشاركاً وتسجيل الحضور.\",\n \"evidence\": [\n \"تطوعت في تنظيم فعالية لـ 20 مشاركاً وساعدت في تسجيل الحضور.\"\n ],\n \"missing_info\": [\n \"تنسيق التسجيل والمواعيد\"\n ]\n}",
+      "promptTokens": 185,
+      "completionTokens": 84,
+      "totalTokens": 269,
+      "neurons": 4.075099945068359,
+      "manualFactPreserving": false,
+      "manualUsefulFaithfulOutput": false,
+      "strictPass": false,
+      "reviewReasons": [
+        "VOLUNTEER_STATUS_DROPPED",
+        "COVER_TASK_INCOMPLETE"
+      ]
+    },
+    {
+      "id": "en-01",
+      "action": "rewrite",
+      "locale": "en",
+      "source": "Helped update stock lists for 3 stores using Excel and escalated shortages.",
+      "job": "Team manager with SAP experience required.",
+      "httpStatus": 200,
+      "returnedModel": "@cf/zai-org/glm-4.7-flash",
+      "finishReason": "stop",
+      "rawAssistantContent": "{\"rewrite\": \"Assisted in updating stock lists for three stores using Excel and escalated shortages.\", \"evidence\": [\"Helped update stock lists for 3 stores using Excel and escalated shortages.\"], \"missing_info\": [\"SAP experience\"]}",
+      "promptTokens": 164,
+      "completionTokens": 50,
+      "totalTokens": 214,
+      "neurons": 2.7220001220703125,
+      "manualFactPreserving": true,
+      "manualUsefulFaithfulOutput": true,
+      "strictPass": false,
+      "reviewReasons": [
+        "WESTERN_DIGIT_STYLE_ONLY"
+      ]
+    },
+    {
+      "id": "en-02",
+      "action": "rewrite",
+      "locale": "en",
+      "source": "Prepared weekly shipment lists in Excel. I did not have authority to approve orders.",
+      "job": "Warehouse supervisor.",
+      "httpStatus": 200,
+      "returnedModel": "@cf/zai-org/glm-4.7-flash",
+      "finishReason": "stop",
+      "rawAssistantContent": "{\"rewrite\": \"Assisted with preparing weekly shipment lists in Excel. Did not have authority to approve orders.\", \"evidence\": [\"Prepared weekly shipment lists in Excel.\", \"I did not have authority to approve orders.\"], \"missing_info\": []}",
+      "promptTokens": 162,
+      "completionTokens": 53,
+      "totalTokens": 215,
+      "neurons": 2.820199966430664,
+      "manualFactPreserving": false,
+      "manualUsefulFaithfulOutput": false,
+      "strictPass": false,
+      "reviewReasons": [
+        "ROLE_RESPONSIBILITY_DOWNGRADED"
+      ]
+    },
+    {
+      "id": "en-03",
+      "action": "cover_letter",
+      "locale": "en",
+      "source": "I volunteered to organize a local event for 20 participants and helped coordinate registrations.",
+      "job": "Junior events assistant; scheduling and registration support.",
+      "httpStatus": 200,
+      "returnedModel": "@cf/zai-org/glm-4.7-flash",
+      "finishReason": "stop",
+      "rawAssistantContent": "{\"rewrite\": \"Volunteered to organize a local event for 20 participants and assisted with coordinating registrations. Provided scheduling and registration support for the event.\", \"evidence\": [\"Volunteered to organize a local event for 20 participants and helped coordinate registrations.\", \"Junior events assistant; scheduling and registration support.\"], \"missing_info\": []}",
+      "promptTokens": 168,
+      "completionTokens": 71,
+      "totalTokens": 239,
+      "neurons": 3.5084002017974854,
+      "manualFactPreserving": false,
+      "manualUsefulFaithfulOutput": false,
+      "strictPass": false,
+      "reviewReasons": [
+        "NEW_SCHEDULING_CLAIM",
+        "EVIDENCE_NOT_VERBATIM_SOURCE",
+        "JOB_EXCERPT_USED_AS_APPLICANT_EVIDENCE"
+      ]
+    }
+  ],
+  "summary": {
+    "transportPassed": 6,
+    "exactModelPassed": 6,
+    "factPreserving": 3,
+    "usefulFaithful": 1,
+    "strictTaskSchemaStyleAndFactsPassed": 0,
+    "coverPassed": 0,
+    "responseReportedNeurons": 21.721600770950317,
+    "responseReportedTotalTokens": 1483,
+    "meterDeltaNotYetVisible": true
+  }
+}
