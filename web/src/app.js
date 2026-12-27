@@ -1,3 +1,4 @@
+import {thumbnailSpec} from './template-thumbnails.js';
 import {createLocalPacket,openLocalPacket} from './local-packet.js';
 import {reviewText} from './local-coach.js';
 // The web editor. One document, one resolver, one engine: the editor writes the same document the Android app holds,
@@ -663,12 +664,14 @@ function templatePicker() {
       ...layouts.map(([id,label])=>h('button',{type:'button',class:'variant'+(route.status==='ok'&&route.version===id?' on':''),'aria-pressed':String(route.status==='ok'&&route.version===id),'data-layout-version':id,onclick:()=>changeLayout(id)},label))),
     route.status==='choice-required'?h('p',{class:'import-hint warn-text',role:'alert'},ar?'اختر التصميم الأصلي لهذه النسخة قبل تصديرها.':'Choose the original layout of this CV before export.'):null,
     !TEMPLATES.some(t=>t.id===c.templateId)?h('p',{class:'import-hint'},(ar?'القالب السابق المحفوظ: ':'Saved previous template: ')+templateLabel(c.templateId)):null,
+    h('p',{class:'template-sample-note'},ar?'معاينات فعلية من المحرك، بسيرة تجريبية بنفس لغة وإصدار وشكل السيرة المختار. معاينة ملفك الشخصي تُعرض في قسم المستند.':'Actual engine-generated sample CVs in the selected document language, layout and look. Your own CV is shown in Document preview.'),
     h('div', { class: 'tpl-grid' }, TEMPLATES.map(tpl => {
       const on = c.templateId === tpl.id;
+      const sample=thumbnailSpec(tpl.id,route,c.locale);
       const risk = atsTemplateRisk(c, tpl.id);
       const badge = (ar ? {simple:'ترتيب بسيط',check:'راجع الترويسة',complex:'تصميم مركّب',unknown:'اختر الإصدار'} : {simple:'Simple layout',check:'Check header',complex:'Complex layout',unknown:'Choose version'})[risk];
-      return h('button', { class: `tpl${on ? ' on' : ''}`, 'aria-pressed': String(on), title: tpl.note[uiLang] || tpl.note.en, onclick: () => { if(c.templateId===tpl.id)return; if(c.render&&!window.confirm(ar?'هل تريد تغيير تصميم النسخة المحفوظة؟':'Change the saved CV layout?'))return; if(!releaseSnapshotForEdit(c)){delete c.render;c.style.layoutVersion='choice-required';delete c.style.variant;} c.templateId = tpl.id; touch(false); rerender(); } },
-        h('span', { class: `mini-cv mini-${tpl.kind}`, style: `--look:${tpl.colour}`, 'aria-hidden':'true' }, h('i',{}),h('i',{}),h('i',{})),
+      return h('button', { class: `tpl${on ? ' on' : ''}`, type:'button','data-template-id':tpl.id,'aria-pressed': String(on), title: tpl.note[uiLang] || tpl.note.en, onclick: () => { if(c.templateId===tpl.id)return; if(c.render&&!window.confirm(ar?'هل تريد تغيير تصميم النسخة المحفوظة؟':'Change the saved CV layout?'))return; if(!releaseSnapshotForEdit(c)){delete c.render;c.style.layoutVersion='choice-required';delete c.style.variant;} c.templateId = tpl.id; touch(false); rerender(); document.querySelector('.tpl[data-template-id="'+tpl.id+'"]')?.focus({preventScroll:true}); } },
+        h('span', { class: 'template-sample-frame','aria-hidden':'true' },sample?h('span',{class:'template-thumbnail',style:`--atlas:url("${new URL(sample.url,document.baseURI).href}");--tile-x:${sample.x};--tile-y:${sample.y}`}):h('span',{class:'template-unavailable'})),
         h('span', { class: 'tpl-name' }, tpl.name[uiLang] || tpl.name.en),
         h('span', { class: `ats-badge ${risk === 'simple' ? 'safe' : 'caution'}` }, badge));
     })),
@@ -676,7 +679,7 @@ function templatePicker() {
       h('span', { class: 'field-label' }, uiLang === 'ar' ? 'الشكل' : 'Look'),
       ...[['a', uiLang === 'ar' ? 'أ — الأساسي' : 'A — original'], ['b', uiLang === 'ar' ? 'ب — التاني' : 'B — second']].map(([v, label]) => {
         const on = route.status==='ok'&&route.variant===v;
-        return h('button', { class: `variant${on ? ' on' : ''}`, disabled:route.status!=='ok'||(route.version==='native-legacy'&&v==='b'),onclick: () => { if(route.variant===v)return;if(c.render&&!window.confirm(ar?'هل تريد تغيير تصميم النسخة المحفوظة؟':'Change the saved CV layout?'))return;if(!releaseSnapshotForEdit(c))return;c.style.variant=v;touch(false); rerender(); schedulePreview(); } }, label);
+        return h('button', { class: `variant${on ? ' on' : ''}`,type:'button','aria-pressed':String(on),'data-layout-variant':v, disabled:route.status!=='ok'||(route.version==='native-legacy'&&v==='b'),onclick: () => { if(route.variant===v)return;if(c.render&&!window.confirm(ar?'هل تريد تغيير تصميم النسخة المحفوظة؟':'Change the saved CV layout?'))return;if(!releaseSnapshotForEdit(c))return;c.style.variant=v;touch(false); rerender(); schedulePreview(); } }, label);
       })),
     h('p', { class: `tpl-note${atsTemplateRisk(c) !== 'simple' ? ' warn' : ''}` }, meta.note[uiLang] || meta.note.en),
     atsTemplateRisk(c)==='check' ? h('p',{class:'import-hint warn-text'}, ar ? 'بيانات التواصل الطويلة ممكن تفصل الاسم في الشكل ب. الشكل أ أبسط للتقديم.' : 'Long contact details can split the name in Look B. Look A is simpler for applications.') : null);
@@ -1101,6 +1104,7 @@ function pagesLabel(n) {
 function setStatus(text, kind = '') {
   const el = document.getElementById('status');
   if (el) { el.textContent = text; el.dataset.kind = kind; }
+
 }
 
 // A CV prints in one language. When the fields for that language are empty but the other language holds the text, the
@@ -1133,13 +1137,16 @@ function paintLangHint(resolved, empty) {
   btn.onclick = () => { if(!releaseSnapshotForEdit(cv()))return; cv().locale=other; touch(false); rerender(); };
 }
 
+function setPreviewBusy(busy) { document.getElementById('pages')?.setAttribute('aria-busy',String(busy)); }
+
 function schedulePreview() {
   if(!workspaceAllowed())return;
   clearTimeout(previewTimer);
   previewRevision++;
   lastPdfText = null;
   document.getElementById('download')?.setAttribute('disabled', '');
-  setStatus(t('rendering'));
+  setPreviewBusy(true);
+  setStatus(t('rendering'),'rendering');
   previewTimer = setTimeout(doRender, 450);
 }
 
@@ -1153,6 +1160,7 @@ async function doRender() {
     const host = document.getElementById('pages');
     const { pages, level, reached, natural, photoDropped, photoDroppedReason } = await preview(resolved, host, { target: selected.style.fitTarget || 1 });
     if (revision !== previewRevision) return;
+    setPreviewBusy(false);
     renderedRevision = revision;
     lastPages = pages;
     lastLevel = level;
@@ -1167,7 +1175,7 @@ async function doRender() {
     if (btn) { if (empty || downloading) btn.setAttribute('disabled', ''); else btn.removeAttribute('disabled'); }
     refreshRating();
   } catch (err) {
-    if (revision === previewRevision) { setStatus(err.layoutRoute?.status==='choice-required'?(uiLang==='ar'?'اختر التصميم الأصلي قبل التصدير.':'Choose the original layout before exporting.'):String(err.message||err),'error');document.getElementById('download')?.setAttribute('disabled',''); }
+    if (revision === previewRevision) { setPreviewBusy(false);setStatus(err.layoutRoute?.status==='choice-required'?(uiLang==='ar'?'اختر التصميم الأصلي قبل التصدير.':'Choose the original layout before exporting.'):String(err.message||err),'error');document.getElementById('download')?.setAttribute('disabled',''); }
   } finally {
     rendering = false;
     if (pending) { pending = false; schedulePreview(); }
@@ -1185,7 +1193,8 @@ async function download() {
   downloading = true;
   const btn = document.getElementById('download');
   btn?.setAttribute('disabled', '');
-  setStatus(t('rendering'));
+  setPreviewBusy(true);
+  setStatus(t('rendering'),'rendering');
   try {
     lastPdf = await pdf(resolved, { level });
     // Measure the export instead of asserting it: pull the text back out of the bytes just produced
@@ -1507,7 +1516,7 @@ function shell() {
         h('div',{class:'preview-head'},h('strong',{id:'preview-heading'}),h('span',{id:'status',role:'status','aria-live':'polite'},t('rendering'))),
         h('div',{id:'empty-hint',class:'empty-hint',hidden:true},h('strong',{}),h('span',{})),
         h('div',{id:'lang-hint',class:'empty-hint',hidden:true},h('strong',{}),h('span',{}),h('button',{class:'ghost',type:'button'})),
-        h('div',{id:'pages',class:'pages',title:t('preview')}))),
+        h('div',{id:'pages',class:'pages','aria-busy':'false',title:t('preview')}))),
     h('main',{id:'tracker',class:'tracker-view',hidden:true}),
     h('main',{id:'cover',class:'tracker-view',hidden:true}));
   paintChrome();rerender();

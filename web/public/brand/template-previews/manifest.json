@@ -1,0 +1,841 @@
+{
+  "format": 1,
+  "fictional": true,
+  "renderer": "CVLineo Web PDF level 0, no photo",
+  "templateOrder": [
+    "clean-1",
+    "classic-1",
+    "minimal-1",
+    "executive-1",
+    "creative-1",
+    "organised-1"
+  ],
+  "groups": [
+    {
+      "key": "native-legacy-a-en",
+      "file": "native-legacy-a-en.webp",
+      "sha256": "3b14cc25a52d3d6482f4f162e49e1827c2959a523fdf9587a6e9c97e9caac251",
+      "tileWidth": 255,
+      "tileHeight": 360,
+      "columns": 3,
+      "rows": 2,
+      "tiles": [
+        {
+          "template": "clean-1",
+          "pdfSha256": "81238abc4310010c89b15c706e6509a339c39981f9c90671e6ac2821267a7350",
+          "pages": 1,
+          "sourceVersion": "native-legacy",
+          "sourceHash": "b6ae604db388392ae4aad469f8b329d24d69fd47111158310d9b3213115ec3bf",
+          "derivedHashPrefix": "2fa767364d9d"
+        },
+        {
+          "template": "classic-1",
+          "pdfSha256": "52fb87499e10f2ff81a8d8a9cdbcb15c997585f5387b17f1e2120518d39195cb",
+          "pages": 1,
+          "sourceVersion": "native-legacy",
+          "sourceHash": "b6ae604db388392ae4aad469f8b329d24d69fd47111158310d9b3213115ec3bf",
+          "derivedHashPrefix": "2fa767364d9d"
+        },
+        {
+          "template": "minimal-1",
+          "pdfSha256": "e1a306fbdc714ce2277d33989cf5b6a5121d3e23546f5bc53ecfdd8e91fb3194",
+          "pages": 1,
+          "sourceVersion": "native-legacy",
+          "sourceHash": "b6ae604db388392ae4aad469f8b329d24d69fd47111158310d9b3213115ec3bf",
+          "derivedHashPrefix": "2fa767364d9d"
+        },
+        {
+          "template": "executive-1",
+          "pdfSha256": "1cf920509b4f8968715c19bec53c3a18a492649a87c8eb3f7135da3cef27b402",
+          "pages": 1,
+          "sourceVersion": "native-legacy",
+          "sourceHash": "b6ae604db388392ae4aad469f8b329d24d69fd47111158310d9b3213115ec3bf",
+          "derivedHashPrefix": "2fa767364d9d"
+        },
+        {
+          "template": "creative-1",
+          "pdfSha256": "d91e34d811a72a285be68c3b294d5f292df116029aac2c59b429fa1b16b6ce73",
+          "pages": 1,
+          "sourceVersion": "native-legacy",
+          "sourceHash": "b6ae604db388392ae4aad469f8b329d24d69fd47111158310d9b3213115ec3bf",
+          "derivedHashPrefix": "2fa767364d9d"
+        },
+        {
+          "template": "organised-1",
+          "pdfSha256": "0d44e26f098bcc8926bad16511209abcb663b2f88bf197c7433281c741ee1f27",
+          "pages": 1,
+          "sourceVersion": "native-legacy",
+          "sourceHash": "b6ae604db388392ae4aad469f8b329d24d69fd47111158310d9b3213115ec3bf",
+          "derivedHashPrefix": "2fa767364d9d"
+        }
+      ]
+    },
+    {
+      "key": "web-legacy-a-en",
+      "file": "web-legacy-a-en.webp",
+      "sha256": "2d01b4873d8fbc40ca33b44f1f54f86e79c3fd337fb13ce89609892ea0b87ee3",
+      "tileWidth": 255,
+      "tileHeight": 360,
+      "columns": 3,
+      "rows": 2,
+      "tiles": [
+        {
+          "template": "clean-1",
+          "pdfSha256": "14e69cf7aa57c214973992a0a3e0589148aec7ff702b41e8700e6bc34f3d4039",
+          "pages": 1,
+          "sourceVersion": "web-legacy",
+          "sourceHash": "d09dba13702bb322fd0ee5460d183d8b977d408ca94d75b79ae42a496f8e989d",
+          "derivedHashPrefix": "c701dcb6b0af"
+        },
+        {
+          "template": "classic-1",
+          "pdfSha256": "c31129824fab58e0abe38d398791743e30ccdf8477a1c45ec230b56dbb9b32b0",
+          "pages": 1,
+          "sourceVersion": "web-legacy",
+          "sourceHash": "d09dba13702bb322fd0ee5460d183d8b977d408ca94d75b79ae42a496f8e989d",
+          "derivedHashPrefix": "c701dcb6b0af"
+        },
+        {
+          "template": "minimal-1",
+          "pdfSha256": "5e072da9bd21f03fc0ad89a2c043315c87a9495084fbf32e5ebf17575fbf7285",
+          "pages": 1,
+          "sourceVersion": "web-legacy",
+          "sourceHash": "d09dba13702bb322fd0ee5460d183d8b977d408ca94d75b79ae42a496f8e989d",
+          "derivedHashPrefix": "c701dcb6b0af"
+        },
+        {
+          "template": "executive-1",
+          "pdfSha256": "48a3f57ad329ac90d9a2a9aebbe920f77d6b448710de0e5c3a797e86d98538fd",
+          "pages": 1,
+          "sourceVersion": "web-legacy",
+          "sourceHash": "d09dba13702bb322fd0ee5460d183d8b977d408ca94d75b79ae42a496f8e989d",
+          "derivedHashPrefix": "c701dcb6b0af"
+        },
+        {
+          "template": "creative-1",
+          "pdfSha256": "0f74633dc21172b7fa61b919d8c38f15b8316af2dfe94a9e6585dc5bde26b19b",
+          "pages": 1,
+          "sourceVersion": "web-legacy",
+          "sourceHash": "d09dba13702bb322fd0ee5460d183d8b977d408ca94d75b79ae42a496f8e989d",
+          "derivedHashPrefix": "c701dcb6b0af"
+        },
+        {
+          "template": "organised-1",
+          "pdfSha256": "28b448c556614f6dbfaccf216a18f2e645629204a82c26a1c63fa09038ed383b",
+          "pages": 1,
+          "sourceVersion": "web-legacy",
+          "sourceHash": "d09dba13702bb322fd0ee5460d183d8b977d408ca94d75b79ae42a496f8e989d",
+          "derivedHashPrefix": "c701dcb6b0af"
+        }
+      ]
+    },
+    {
+      "key": "web-legacy-b-en",
+      "file": "web-legacy-b-en.webp",
+      "sha256": "b22b1a54033c191412e6d5aa171525c2f262056e533e911ffabcaa0859033c9e",
+      "tileWidth": 255,
+      "tileHeight": 360,
+      "columns": 3,
+      "rows": 2,
+      "tiles": [
+        {
+          "template": "clean-1",
+          "pdfSha256": "ae1baec6c09ac01a48b5b6f0b57186573ffab79bcfaaa535be4adeb31b7f3f36",
+          "pages": 1,
+          "sourceVersion": "web-legacy",
+          "sourceHash": "d09dba13702bb322fd0ee5460d183d8b977d408ca94d75b79ae42a496f8e989d",
+          "derivedHashPrefix": "c701dcb6b0af"
+        },
+        {
+          "template": "classic-1",
+          "pdfSha256": "c4b91a4167e577c0e88fb5f2ce7c3c8d2912ae329e11318d283163e9cb482f0c",
+          "pages": 1,
+          "sourceVersion": "web-legacy",
+          "sourceHash": "d09dba13702bb322fd0ee5460d183d8b977d408ca94d75b79ae42a496f8e989d",
+          "derivedHashPrefix": "c701dcb6b0af"
+        },
+        {
+          "template": "minimal-1",
+          "pdfSha256": "297d636f2ad8cb7cc31c17a37643c387433cbd60ba3571f3ef49836a31d02b84",
+          "pages": 1,
+          "sourceVersion": "web-legacy",
+          "sourceHash": "d09dba13702bb322fd0ee5460d183d8b977d408ca94d75b79ae42a496f8e989d",
+          "derivedHashPrefix": "c701dcb6b0af"
+        },
+        {
+          "template": "executive-1",
+          "pdfSha256": "07206e24861b3b9d4689ff5310a6d20f242a9338310d7332979c4d6334773fd5",
+          "pages": 1,
+          "sourceVersion": "web-legacy",
+          "sourceHash": "d09dba13702bb322fd0ee5460d183d8b977d408ca94d75b79ae42a496f8e989d",
+          "derivedHashPrefix": "c701dcb6b0af"
+        },
+        {
+          "template": "creative-1",
+          "pdfSha256": "4ebe109bb5410d2fddd692fbdcaa5a5a45d0b6c1c4faf941c5b882ec6891db93",
+          "pages": 1,
+          "sourceVersion": "web-legacy",
+          "sourceHash": "d09dba13702bb322fd0ee5460d183d8b977d408ca94d75b79ae42a496f8e989d",
+          "derivedHashPrefix": "c701dcb6b0af"
+        },
+        {
+          "template": "organised-1",
+          "pdfSha256": "e23967fe5ce8f0f6cb4f7eaf1457868f20985641d8185a1dedd579f92f7022a9",
+          "pages": 1,
+          "sourceVersion": "web-legacy",
+          "sourceHash": "d09dba13702bb322fd0ee5460d183d8b977d408ca94d75b79ae42a496f8e989d",
+          "derivedHashPrefix": "c701dcb6b0af"
+        }
+      ]
+    },
+    {
+      "key": "ats-v2-a-en",
+      "file": "ats-v2-a-en.webp",
+      "sha256": "2d01b4873d8fbc40ca33b44f1f54f86e79c3fd337fb13ce89609892ea0b87ee3",
+      "tileWidth": 255,
+      "tileHeight": 360,
+      "columns": 3,
+      "rows": 2,
+      "tiles": [
+        {
+          "template": "clean-1",
+          "pdfSha256": "a4d403f862913cc4bfcc9b469eb032b4882d6c591ccb75a0862720aaa72ade58",
+          "pages": 1,
+          "sourceVersion": "ats-v2",
+          "sourceHash": "d3421c1264433fc07cb0398acd00b8a06e7e7dfdb54a346b64bd80c8ab8f114b",
+          "derivedHashPrefix": "bca6b2dfaf64"
+        },
+        {
+          "template": "classic-1",
+          "pdfSha256": "998508312952baa62698b834409e89b5e491c2fc317b518a444df5098ba43694",
+          "pages": 1,
+          "sourceVersion": "ats-v2",
+          "sourceHash": "d3421c1264433fc07cb0398acd00b8a06e7e7dfdb54a346b64bd80c8ab8f114b",
+          "derivedHashPrefix": "bca6b2dfaf64"
+        },
+        {
+          "template": "minimal-1",
+          "pdfSha256": "c820093a589fcfdccd55f80b775456850f2547e43201b0fed82c1f6268e89ff3",
+          "pages": 1,
+          "sourceVersion": "ats-v2",
+          "sourceHash": "d3421c1264433fc07cb0398acd00b8a06e7e7dfdb54a346b64bd80c8ab8f114b",
+          "derivedHashPrefix": "bca6b2dfaf64"
+        },
+        {
+          "template": "executive-1",
+          "pdfSha256": "27839f28b63c41c9286a2b3baad453d3ef06311c1feef9da6302c1f2c0fe062d",
+          "pages": 1,
+          "sourceVersion": "ats-v2",
+          "sourceHash": "d3421c1264433fc07cb0398acd00b8a06e7e7dfdb54a346b64bd80c8ab8f114b",
+          "derivedHashPrefix": "bca6b2dfaf64"
+        },
+        {
+          "template": "creative-1",
+          "pdfSha256": "32ddf2ac23588cd7445235437017583d4127dd5c9028c897f340f340527173d5",
+          "pages": 1,
+          "sourceVersion": "ats-v2",
+          "sourceHash": "d3421c1264433fc07cb0398acd00b8a06e7e7dfdb54a346b64bd80c8ab8f114b",
+          "derivedHashPrefix": "bca6b2dfaf64"
+        },
+        {
+          "template": "organised-1",
+          "pdfSha256": "2d332c9537c387da7a44bfec1ac2a8569733014a175ef94e0c2403e0448c3ac7",
+          "pages": 1,
+          "sourceVersion": "ats-v2",
+          "sourceHash": "d3421c1264433fc07cb0398acd00b8a06e7e7dfdb54a346b64bd80c8ab8f114b",
+          "derivedHashPrefix": "bca6b2dfaf64"
+        }
+      ]
+    },
+    {
+      "key": "ats-v2-b-en",
+      "file": "ats-v2-b-en.webp",
+      "sha256": "ef4e21e60f515fdc7f7db9ea22ba61d04ac80e151c11a5aed44d0d5e9e9137ad",
+      "tileWidth": 255,
+      "tileHeight": 360,
+      "columns": 3,
+      "rows": 2,
+      "tiles": [
+        {
+          "template": "clean-1",
+          "pdfSha256": "e7150c95997041320e9eb4f60340d2f0d8f102272a8d65284994d02d6c0e863d",
+          "pages": 1,
+          "sourceVersion": "ats-v2",
+          "sourceHash": "d3421c1264433fc07cb0398acd00b8a06e7e7dfdb54a346b64bd80c8ab8f114b",
+          "derivedHashPrefix": "bca6b2dfaf64"
+        },
+        {
+          "template": "classic-1",
+          "pdfSha256": "2f7b73dc5cdbc29c90eb129abbc723ed24f4fd6b78ab68f2543a01bfc1a24b43",
+          "pages": 1,
+          "sourceVersion": "ats-v2",
+          "sourceHash": "d3421c1264433fc07cb0398acd00b8a06e7e7dfdb54a346b64bd80c8ab8f114b",
+          "derivedHashPrefix": "bca6b2dfaf64"
+        },
+        {
+          "template": "minimal-1",
+          "pdfSha256": "8682c8bb98b829dc474538aa680e2a9a46015e04cd482a8cbe59a16f163c11de",
+          "pages": 1,
+          "sourceVersion": "ats-v2",
+          "sourceHash": "d3421c1264433fc07cb0398acd00b8a06e7e7dfdb54a346b64bd80c8ab8f114b",
+          "derivedHashPrefix": "bca6b2dfaf64"
+        },
+        {
+          "template": "executive-1",
+          "pdfSha256": "d4dbef8686d2d32348eeb736a3137d72328b9940fbee06be1361f509ef461935",
+          "pages": 1,
+          "sourceVersion": "ats-v2",
+          "sourceHash": "d3421c1264433fc07cb0398acd00b8a06e7e7dfdb54a346b64bd80c8ab8f114b",
+          "derivedHashPrefix": "bca6b2dfaf64"
+        },
+        {
+          "template": "creative-1",
+          "pdfSha256": "941a83269dad3f562d03a36f9bcb3385038e1e0eb7f772db576d3e743d0b7834",
+          "pages": 1,
+          "sourceVersion": "ats-v2",
+          "sourceHash": "d3421c1264433fc07cb0398acd00b8a06e7e7dfdb54a346b64bd80c8ab8f114b",
+          "derivedHashPrefix": "bca6b2dfaf64"
+        },
+        {
+          "template": "organised-1",
+          "pdfSha256": "30aa7ae23bc1b2acabff3bbc0811780c00b0ad90af8a57983247f7c1af18d4c1",
+          "pages": 1,
+          "sourceVersion": "ats-v2",
+          "sourceHash": "d3421c1264433fc07cb0398acd00b8a06e7e7dfdb54a346b64bd80c8ab8f114b",
+          "derivedHashPrefix": "bca6b2dfaf64"
+        }
+      ]
+    },
+    {
+      "key": "ats-v3-a-en",
+      "file": "ats-v3-a-en.webp",
+      "sha256": "2d01b4873d8fbc40ca33b44f1f54f86e79c3fd337fb13ce89609892ea0b87ee3",
+      "tileWidth": 255,
+      "tileHeight": 360,
+      "columns": 3,
+      "rows": 2,
+      "tiles": [
+        {
+          "template": "clean-1",
+          "pdfSha256": "dc4a5582b5a871d67bc952ac55f77641b04a234477ba68b9e6668fcb2cc19ec4",
+          "pages": 1,
+          "sourceVersion": "ats-v3",
+          "sourceHash": "d22b68353c23af9b7783f5c6b3bd914bbabf19d53c2466440094d1281a83c790",
+          "derivedHashPrefix": "56697878606f"
+        },
+        {
+          "template": "classic-1",
+          "pdfSha256": "43178e3c66169f48606b3866103b49376358fac600ec40e2ed7d48e0e0683c06",
+          "pages": 1,
+          "sourceVersion": "ats-v3",
+          "sourceHash": "d22b68353c23af9b7783f5c6b3bd914bbabf19d53c2466440094d1281a83c790",
+          "derivedHashPrefix": "56697878606f"
+        },
+        {
+          "template": "minimal-1",
+          "pdfSha256": "68f6bfcf33824219da060be7030216614e4a9a22bff6dc63d8115c6f70d5d92c",
+          "pages": 1,
+          "sourceVersion": "ats-v3",
+          "sourceHash": "d22b68353c23af9b7783f5c6b3bd914bbabf19d53c2466440094d1281a83c790",
+          "derivedHashPrefix": "56697878606f"
+        },
+        {
+          "template": "executive-1",
+          "pdfSha256": "4583154cae8e4b77f372970561d41ca27a6d66abc31bbe7158934f8283642101",
+          "pages": 1,
+          "sourceVersion": "ats-v3",
+          "sourceHash": "d22b68353c23af9b7783f5c6b3bd914bbabf19d53c2466440094d1281a83c790",
+          "derivedHashPrefix": "56697878606f"
+        },
+        {
+          "template": "creative-1",
+          "pdfSha256": "633f4cff9945a5854b0e2dbd2bd3fdf054f6da7d05fd2c6495565c9a88a5fad1",
+          "pages": 1,
+          "sourceVersion": "ats-v3",
+          "sourceHash": "d22b68353c23af9b7783f5c6b3bd914bbabf19d53c2466440094d1281a83c790",
+          "derivedHashPrefix": "56697878606f"
+        },
+        {
+          "template": "organised-1",
+          "pdfSha256": "3b1aa4c06fa663d89e2a69e40ed5efcf2241e23b831dc98eb3458ee840fd1c7d",
+          "pages": 1,
+          "sourceVersion": "ats-v3",
+          "sourceHash": "d22b68353c23af9b7783f5c6b3bd914bbabf19d53c2466440094d1281a83c790",
+          "derivedHashPrefix": "56697878606f"
+        }
+      ]
+    },
+    {
+      "key": "ats-v3-b-en",
+      "file": "ats-v3-b-en.webp",
+      "sha256": "ef4e21e60f515fdc7f7db9ea22ba61d04ac80e151c11a5aed44d0d5e9e9137ad",
+      "tileWidth": 255,
+      "tileHeight": 360,
+      "columns": 3,
+      "rows": 2,
+      "tiles": [
+        {
+          "template": "clean-1",
+          "pdfSha256": "b1de739fcb747f91272edfeaaaf2b75421d807540382f2d24e7831e1ec7aaf76",
+          "pages": 1,
+          "sourceVersion": "ats-v3",
+          "sourceHash": "d22b68353c23af9b7783f5c6b3bd914bbabf19d53c2466440094d1281a83c790",
+          "derivedHashPrefix": "56697878606f"
+        },
+        {
+          "template": "classic-1",
+          "pdfSha256": "7d05bede822905a5ba6bb96ff94644391718f81081b5482e1c1a5dc268a10825",
+          "pages": 1,
+          "sourceVersion": "ats-v3",
+          "sourceHash": "d22b68353c23af9b7783f5c6b3bd914bbabf19d53c2466440094d1281a83c790",
+          "derivedHashPrefix": "56697878606f"
+        },
+        {
+          "template": "minimal-1",
+          "pdfSha256": "6cbb1a2b4cd029cca0caee3b79a592d956bfd61f9fa4a0e2e21dbed6524b3a40",
+          "pages": 1,
+          "sourceVersion": "ats-v3",
+          "sourceHash": "d22b68353c23af9b7783f5c6b3bd914bbabf19d53c2466440094d1281a83c790",
+          "derivedHashPrefix": "56697878606f"
+        },
+        {
+          "template": "executive-1",
+          "pdfSha256": "5259adf2eeaf1552b58be481bffd5de05e274dd9ac2face6d1c815cfed53f8ab",
+          "pages": 1,
+          "sourceVersion": "ats-v3",
+          "sourceHash": "d22b68353c23af9b7783f5c6b3bd914bbabf19d53c2466440094d1281a83c790",
+          "derivedHashPrefix": "56697878606f"
+        },
+        {
+          "template": "creative-1",
+          "pdfSha256": "ffc625aa84846b51e38fe692c1f0595d1b7e55ef95aeb7f7b94a03ece517ef94",
+          "pages": 1,
+          "sourceVersion": "ats-v3",
+          "sourceHash": "d22b68353c23af9b7783f5c6b3bd914bbabf19d53c2466440094d1281a83c790",
+          "derivedHashPrefix": "56697878606f"
+        },
+        {
+          "template": "organised-1",
+          "pdfSha256": "2917734e517876fcf3dd413a445db7f36da5c66d90eabc4a8cf3014748aafb7c",
+          "pages": 1,
+          "sourceVersion": "ats-v3",
+          "sourceHash": "d22b68353c23af9b7783f5c6b3bd914bbabf19d53c2466440094d1281a83c790",
+          "derivedHashPrefix": "56697878606f"
+        }
+      ]
+    },
+    {
+      "key": "native-legacy-a-ar",
+      "file": "native-legacy-a-ar.webp",
+      "sha256": "3403769fe00d9680d19ef2b1c1a6d7c1d025465cde24150edb2491969cc5d374",
+      "tileWidth": 255,
+      "tileHeight": 360,
+      "columns": 3,
+      "rows": 2,
+      "tiles": [
+        {
+          "template": "clean-1",
+          "pdfSha256": "dc5d50efba69ed84a551e1ad3543ec3388a3c327653b26c0e0987d7cea4a44f7",
+          "pages": 1,
+          "sourceVersion": "native-legacy",
+          "sourceHash": "b6ae604db388392ae4aad469f8b329d24d69fd47111158310d9b3213115ec3bf",
+          "derivedHashPrefix": "2fa767364d9d"
+        },
+        {
+          "template": "classic-1",
+          "pdfSha256": "5273d69d234ddb07f02411d305c5b71bd60459197f865e5c2695c50a093d64cc",
+          "pages": 1,
+          "sourceVersion": "native-legacy",
+          "sourceHash": "b6ae604db388392ae4aad469f8b329d24d69fd47111158310d9b3213115ec3bf",
+          "derivedHashPrefix": "2fa767364d9d"
+        },
+        {
+          "template": "minimal-1",
+          "pdfSha256": "68f83c03b58a55bf0b632b74aa79179c6498d5238f0e847886e0d58a940805b2",
+          "pages": 1,
+          "sourceVersion": "native-legacy",
+          "sourceHash": "b6ae604db388392ae4aad469f8b329d24d69fd47111158310d9b3213115ec3bf",
+          "derivedHashPrefix": "2fa767364d9d"
+        },
+        {
+          "template": "executive-1",
+          "pdfSha256": "6d225358ffe2514f399f50e4daba0b02ac7e8cd42cf03c7f8855242a80c19811",
+          "pages": 1,
+          "sourceVersion": "native-legacy",
+          "sourceHash": "b6ae604db388392ae4aad469f8b329d24d69fd47111158310d9b3213115ec3bf",
+          "derivedHashPrefix": "2fa767364d9d"
+        },
+        {
+          "template": "creative-1",
+          "pdfSha256": "ac291df6d031b4b83d6317e1817d830515afa3a09f679c7977cfd8e9fe3f9c85",
+          "pages": 1,
+          "sourceVersion": "native-legacy",
+          "sourceHash": "b6ae604db388392ae4aad469f8b329d24d69fd47111158310d9b3213115ec3bf",
+          "derivedHashPrefix": "2fa767364d9d"
+        },
+        {
+          "template": "organised-1",
+          "pdfSha256": "bf2490df76d9ece77466e1b1a6f817a40d65b3768e3daad3bff86184c22b6eda",
+          "pages": 1,
+          "sourceVersion": "native-legacy",
+          "sourceHash": "b6ae604db388392ae4aad469f8b329d24d69fd47111158310d9b3213115ec3bf",
+          "derivedHashPrefix": "2fa767364d9d"
+        }
+      ]
+    },
+    {
+      "key": "web-legacy-a-ar",
+      "file": "web-legacy-a-ar.webp",
+      "sha256": "7005427e0109a5be66ff3bbc4c6c07b39c85cd2922582aa4b81eb608a7a33ed0",
+      "tileWidth": 255,
+      "tileHeight": 360,
+      "columns": 3,
+      "rows": 2,
+      "tiles": [
+        {
+          "template": "clean-1",
+          "pdfSha256": "9c3ca5ec40c01db5346540c7e459f0827924a30c4eba0b5a0203490de8c2e7ce",
+          "pages": 1,
+          "sourceVersion": "web-legacy",
+          "sourceHash": "d09dba13702bb322fd0ee5460d183d8b977d408ca94d75b79ae42a496f8e989d",
+          "derivedHashPrefix": "c701dcb6b0af"
+        },
+        {
+          "template": "classic-1",
+          "pdfSha256": "d7ec8317f92bff76d1fe7e47a1632b236236455bad9776b3e8ccd3b2ff0728c1",
+          "pages": 1,
+          "sourceVersion": "web-legacy",
+          "sourceHash": "d09dba13702bb322fd0ee5460d183d8b977d408ca94d75b79ae42a496f8e989d",
+          "derivedHashPrefix": "c701dcb6b0af"
+        },
+        {
+          "template": "minimal-1",
+          "pdfSha256": "209e68fd2ce1aa63da8d968d1ce643b4f32170687a462c26c52a7befad4fedc7",
+          "pages": 1,
+          "sourceVersion": "web-legacy",
+          "sourceHash": "d09dba13702bb322fd0ee5460d183d8b977d408ca94d75b79ae42a496f8e989d",
+          "derivedHashPrefix": "c701dcb6b0af"
+        },
+        {
+          "template": "executive-1",
+          "pdfSha256": "e3fbe9558facacb2a6eb96148906f9ecd70b62248d0939b104861f026b0dbcdd",
+          "pages": 1,
+          "sourceVersion": "web-legacy",
+          "sourceHash": "d09dba13702bb322fd0ee5460d183d8b977d408ca94d75b79ae42a496f8e989d",
+          "derivedHashPrefix": "c701dcb6b0af"
+        },
+        {
+          "template": "creative-1",
+          "pdfSha256": "39303883b2c174814b1c85f453f409d445cdd76388d47853f86c0ee6663158e6",
+          "pages": 1,
+          "sourceVersion": "web-legacy",
+          "sourceHash": "d09dba13702bb322fd0ee5460d183d8b977d408ca94d75b79ae42a496f8e989d",
+          "derivedHashPrefix": "c701dcb6b0af"
+        },
+        {
+          "template": "organised-1",
+          "pdfSha256": "f846a58342e0aa8fc7a3d59df206d00601f5f6309227628142c6883a808440a1",
+          "pages": 1,
+          "sourceVersion": "web-legacy",
+          "sourceHash": "d09dba13702bb322fd0ee5460d183d8b977d408ca94d75b79ae42a496f8e989d",
+          "derivedHashPrefix": "c701dcb6b0af"
+        }
+      ]
+    },
+    {
+      "key": "web-legacy-b-ar",
+      "file": "web-legacy-b-ar.webp",
+      "sha256": "f2b82c69c594fa2168abc0d83d493cc47591bbdc23410b961e21803ff091ac8c",
+      "tileWidth": 255,
+      "tileHeight": 360,
+      "columns": 3,
+      "rows": 2,
+      "tiles": [
+        {
+          "template": "clean-1",
+          "pdfSha256": "dab45388a2015c94cdfc5e821dd28b41ae7f670a3ba7fcad800fd7ec3cc67f71",
+          "pages": 1,
+          "sourceVersion": "web-legacy",
+          "sourceHash": "d09dba13702bb322fd0ee5460d183d8b977d408ca94d75b79ae42a496f8e989d",
+          "derivedHashPrefix": "c701dcb6b0af"
+        },
+        {
+          "template": "classic-1",
+          "pdfSha256": "a36f04e99a24899c12c2576fcc3e615ba2030ec6b6ad210facdba098ea8405ed",
+          "pages": 1,
+          "sourceVersion": "web-legacy",
+          "sourceHash": "d09dba13702bb322fd0ee5460d183d8b977d408ca94d75b79ae42a496f8e989d",
+          "derivedHashPrefix": "c701dcb6b0af"
+        },
+        {
+          "template": "minimal-1",
+          "pdfSha256": "95110e38c2c93a68aa4fbfcf5ca84cfcf60762198dcfd0cabeaa9735e354e70a",
+          "pages": 1,
+          "sourceVersion": "web-legacy",
+          "sourceHash": "d09dba13702bb322fd0ee5460d183d8b977d408ca94d75b79ae42a496f8e989d",
+          "derivedHashPrefix": "c701dcb6b0af"
+        },
+        {
+          "template": "executive-1",
+          "pdfSha256": "5d637af94bedbbb58b95e31283441f97d234529952da78d32fc1336be1e931c4",
+          "pages": 1,
+          "sourceVersion": "web-legacy",
+          "sourceHash": "d09dba13702bb322fd0ee5460d183d8b977d408ca94d75b79ae42a496f8e989d",
+          "derivedHashPrefix": "c701dcb6b0af"
+        },
+        {
+          "template": "creative-1",
+          "pdfSha256": "ab4fc7b8815017ca1691d44386d5f947f1060ee92a363ec837790a952eaafdbf",
+          "pages": 1,
+          "sourceVersion": "web-legacy",
+          "sourceHash": "d09dba13702bb322fd0ee5460d183d8b977d408ca94d75b79ae42a496f8e989d",
+          "derivedHashPrefix": "c701dcb6b0af"
+        },
+        {
+          "template": "organised-1",
+          "pdfSha256": "42235e2eee52edb774c70b4ec5b66523efcecf31d7a115f0a05d10334430eb3e",
+          "pages": 1,
+          "sourceVersion": "web-legacy",
+          "sourceHash": "d09dba13702bb322fd0ee5460d183d8b977d408ca94d75b79ae42a496f8e989d",
+          "derivedHashPrefix": "c701dcb6b0af"
+        }
+      ]
+    },
+    {
+      "key": "ats-v2-a-ar",
+      "file": "ats-v2-a-ar.webp",
+      "sha256": "7005427e0109a5be66ff3bbc4c6c07b39c85cd2922582aa4b81eb608a7a33ed0",
+      "tileWidth": 255,
+      "tileHeight": 360,
+      "columns": 3,
+      "rows": 2,
+      "tiles": [
+        {
+          "template": "clean-1",
+          "pdfSha256": "1b60a065d04a91f6b8f41abc0554f6854afc9f9364dcc4f7b0fcf8ba6ea19523",
+          "pages": 1,
+          "sourceVersion": "ats-v2",
+          "sourceHash": "d3421c1264433fc07cb0398acd00b8a06e7e7dfdb54a346b64bd80c8ab8f114b",
+          "derivedHashPrefix": "bca6b2dfaf64"
+        },
+        {
+          "template": "classic-1",
+          "pdfSha256": "1699a947973fc6a8380e3edb1ddab51b45049d063262e12a575cd89584b35708",
+          "pages": 1,
+          "sourceVersion": "ats-v2",
+          "sourceHash": "d3421c1264433fc07cb0398acd00b8a06e7e7dfdb54a346b64bd80c8ab8f114b",
+          "derivedHashPrefix": "bca6b2dfaf64"
+        },
+        {
+          "template": "minimal-1",
+          "pdfSha256": "c73faa2c0e5799bb94c84c698990e83c243d2e6ebc5cb91340783c98e597fb89",
+          "pages": 1,
+          "sourceVersion": "ats-v2",
+          "sourceHash": "d3421c1264433fc07cb0398acd00b8a06e7e7dfdb54a346b64bd80c8ab8f114b",
+          "derivedHashPrefix": "bca6b2dfaf64"
+        },
+        {
+          "template": "executive-1",
+          "pdfSha256": "48bd6b6b2227566857e367b59ab31d12c27e729ae1683f2530ef49fc92f190c0",
+          "pages": 1,
+          "sourceVersion": "ats-v2",
+          "sourceHash": "d3421c1264433fc07cb0398acd00b8a06e7e7dfdb54a346b64bd80c8ab8f114b",
+          "derivedHashPrefix": "bca6b2dfaf64"
+        },
+        {
+          "template": "creative-1",
+          "pdfSha256": "62695c9906c7e37ce478c0abdb85f1d6ed6f1e8179e3e19aea7a9544b562f55a",
+          "pages": 1,
+          "sourceVersion": "ats-v2",
+          "sourceHash": "d3421c1264433fc07cb0398acd00b8a06e7e7dfdb54a346b64bd80c8ab8f114b",
+          "derivedHashPrefix": "bca6b2dfaf64"
+        },
+        {
+          "template": "organised-1",
+          "pdfSha256": "1b914e75fff5e6979e7ac0f72de17c6819530688716cb929def8fba682f6af60",
+          "pages": 1,
+          "sourceVersion": "ats-v2",
+          "sourceHash": "d3421c1264433fc07cb0398acd00b8a06e7e7dfdb54a346b64bd80c8ab8f114b",
+          "derivedHashPrefix": "bca6b2dfaf64"
+        }
+      ]
+    },
+    {
+      "key": "ats-v2-b-ar",
+      "file": "ats-v2-b-ar.webp",
+      "sha256": "f2b82c69c594fa2168abc0d83d493cc47591bbdc23410b961e21803ff091ac8c",
+      "tileWidth": 255,
+      "tileHeight": 360,
+      "columns": 3,
+      "rows": 2,
+      "tiles": [
+        {
+          "template": "clean-1",
+          "pdfSha256": "f4a0a98fb8f613fc810fe735fa94500f7456dc05fbb0c2ea734168a30c9e8f08",
+          "pages": 1,
+          "sourceVersion": "ats-v2",
+          "sourceHash": "d3421c1264433fc07cb0398acd00b8a06e7e7dfdb54a346b64bd80c8ab8f114b",
+          "derivedHashPrefix": "bca6b2dfaf64"
+        },
+        {
+          "template": "classic-1",
+          "pdfSha256": "8322cbb5d10edaad17b0363ce57bc6374bae13bae3d260a777277c613e26a9cc",
+          "pages": 1,
+          "sourceVersion": "ats-v2",
+          "sourceHash": "d3421c1264433fc07cb0398acd00b8a06e7e7dfdb54a346b64bd80c8ab8f114b",
+          "derivedHashPrefix": "bca6b2dfaf64"
+        },
+        {
+          "template": "minimal-1",
+          "pdfSha256": "91e2c3d303099e2984592463d6886002cce2ab1f45a1f482eb39d29754102ca2",
+          "pages": 1,
+          "sourceVersion": "ats-v2",
+          "sourceHash": "d3421c1264433fc07cb0398acd00b8a06e7e7dfdb54a346b64bd80c8ab8f114b",
+          "derivedHashPrefix": "bca6b2dfaf64"
+        },
+        {
+          "template": "executive-1",
+          "pdfSha256": "3edfa6662f8b0b6a8d2101bb9c696f024cb9b9b7d73862ddb941353b14f4e7b7",
+          "pages": 1,
+          "sourceVersion": "ats-v2",
+          "sourceHash": "d3421c1264433fc07cb0398acd00b8a06e7e7dfdb54a346b64bd80c8ab8f114b",
+          "derivedHashPrefix": "bca6b2dfaf64"
+        },
+        {
+          "template": "creative-1",
+          "pdfSha256": "ecbc3b1c4f6debebd86d508c3d483287c6c37c5d7b2d81a768ad3dc5a345c5c4",
+          "pages": 1,
+          "sourceVersion": "ats-v2",
+          "sourceHash": "d3421c1264433fc07cb0398acd00b8a06e7e7dfdb54a346b64bd80c8ab8f114b",
+          "derivedHashPrefix": "bca6b2dfaf64"
+        },
+        {
+          "template": "organised-1",
+          "pdfSha256": "166f67c446fe2d28803889d02e2edd743a3c4ef3197d00c4229c27f6a9e60604",
+          "pages": 1,
+          "sourceVersion": "ats-v2",
+          "sourceHash": "d3421c1264433fc07cb0398acd00b8a06e7e7dfdb54a346b64bd80c8ab8f114b",
+          "derivedHashPrefix": "bca6b2dfaf64"
+        }
+      ]
+    },
+    {
+      "key": "ats-v3-a-ar",
+      "file": "ats-v3-a-ar.webp",
+      "sha256": "7005427e0109a5be66ff3bbc4c6c07b39c85cd2922582aa4b81eb608a7a33ed0",
+      "tileWidth": 255,
+      "tileHeight": 360,
+      "columns": 3,
+      "rows": 2,
+      "tiles": [
+        {
+          "template": "clean-1",
+          "pdfSha256": "bf443dfffa58ad1d0da616cf6c6ad8aeaa1063575fb1e7c3f0d7bcd5c3f434b1",
+          "pages": 1,
+          "sourceVersion": "ats-v3",
+          "sourceHash": "d22b68353c23af9b7783f5c6b3bd914bbabf19d53c2466440094d1281a83c790",
+          "derivedHashPrefix": "56697878606f"
+        },
+        {
+          "template": "classic-1",
+          "pdfSha256": "ea1b28604bea29f460420855d476bfeb8c136454ba17405218e7786727fa4521",
+          "pages": 1,
+          "sourceVersion": "ats-v3",
+          "sourceHash": "d22b68353c23af9b7783f5c6b3bd914bbabf19d53c2466440094d1281a83c790",
+          "derivedHashPrefix": "56697878606f"
+        },
+        {
+          "template": "minimal-1",
+          "pdfSha256": "df026e164b1e23aca51330b2fdda1b1c97601f4908bcbda47e56abc10d0a2b9b",
+          "pages": 1,
+          "sourceVersion": "ats-v3",
+          "sourceHash": "d22b68353c23af9b7783f5c6b3bd914bbabf19d53c2466440094d1281a83c790",
+          "derivedHashPrefix": "56697878606f"
+        },
+        {
+          "template": "executive-1",
+          "pdfSha256": "44410f735aabef093efcd0b2e5704b01fd0aa1e612d86620f3fb6c53dd589f1c",
+          "pages": 1,
+          "sourceVersion": "ats-v3",
+          "sourceHash": "d22b68353c23af9b7783f5c6b3bd914bbabf19d53c2466440094d1281a83c790",
+          "derivedHashPrefix": "56697878606f"
+        },
+        {
+          "template": "creative-1",
+          "pdfSha256": "10f9dae4c539e7cbf8ed1db10596c17669c6a78ac01e679a799485799f45d0bf",
+          "pages": 1,
+          "sourceVersion": "ats-v3",
+          "sourceHash": "d22b68353c23af9b7783f5c6b3bd914bbabf19d53c2466440094d1281a83c790",
+          "derivedHashPrefix": "56697878606f"
+        },
+        {
+          "template": "organised-1",
+          "pdfSha256": "f487884539199a661084b8f65f21d730638ff3994d0b95167e9a665e2153bec7",
+          "pages": 1,
+          "sourceVersion": "ats-v3",
+          "sourceHash": "d22b68353c23af9b7783f5c6b3bd914bbabf19d53c2466440094d1281a83c790",
+          "derivedHashPrefix": "56697878606f"
+        }
+      ]
+    },
+    {
+      "key": "ats-v3-b-ar",
+      "file": "ats-v3-b-ar.webp",
+      "sha256": "f2b82c69c594fa2168abc0d83d493cc47591bbdc23410b961e21803ff091ac8c",
+      "tileWidth": 255,
+      "tileHeight": 360,
+      "columns": 3,
+      "rows": 2,
+      "tiles": [
+        {
+          "template": "clean-1",
+          "pdfSha256": "589a4678306cc2f57e32255af3fe50a3f834d3d59e1b318c1c2ea05bd4b7fe6b",
+          "pages": 1,
+          "sourceVersion": "ats-v3",
+          "sourceHash": "d22b68353c23af9b7783f5c6b3bd914bbabf19d53c2466440094d1281a83c790",
+          "derivedHashPrefix": "56697878606f"
+        },
+        {
+          "template": "classic-1",
+          "pdfSha256": "aa4e096bc8c7b7e6d96793891717919d3601b318fda4aae8450934eacdb3a073",
+          "pages": 1,
+          "sourceVersion": "ats-v3",
+          "sourceHash": "d22b68353c23af9b7783f5c6b3bd914bbabf19d53c2466440094d1281a83c790",
+          "derivedHashPrefix": "56697878606f"
+        },
+        {
+          "template": "minimal-1",
+          "pdfSha256": "4be1ccc8ffd7666b88290fb3370f33da450de429b06395b4b81af0c256e21ecf",
+          "pages": 1,
+          "sourceVersion": "ats-v3",
+          "sourceHash": "d22b68353c23af9b7783f5c6b3bd914bbabf19d53c2466440094d1281a83c790",
+          "derivedHashPrefix": "56697878606f"
+        },
+        {
+          "template": "executive-1",
+          "pdfSha256": "63a34c3fe9a47f2bb103f1ebb340650fc680868fbb29cf1b08afa596e23a42ce",
+          "pages": 1,
+          "sourceVersion": "ats-v3",
+          "sourceHash": "d22b68353c23af9b7783f5c6b3bd914bbabf19d53c2466440094d1281a83c790",
+          "derivedHashPrefix": "56697878606f"
+        },
+        {
+          "template": "creative-1",
+          "pdfSha256": "00c701252c9df31482b4b4792e38c4b43779b523091d28d4a368218306574b3c",
+          "pages": 1,
+          "sourceVersion": "ats-v3",
+          "sourceHash": "d22b68353c23af9b7783f5c6b3bd914bbabf19d53c2466440094d1281a83c790",
+          "derivedHashPrefix": "56697878606f"
+        },
+        {
+          "template": "organised-1",
+          "pdfSha256": "91c9f074f870c9834dc5234f089b8dc16bd8c6fc4c09bb4c87abf0fb11bcae25",
+          "pages": 1,
+          "sourceVersion": "ats-v3",
+          "sourceHash": "d22b68353c23af9b7783f5c6b3bd914bbabf19d53c2466440094d1281a83c790",
+          "derivedHashPrefix": "56697878606f"
+        }
+      ]
+    }
+  ]
+}

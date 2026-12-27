@@ -875,3 +875,57 @@ button.secondary { border-color: var(--cv-control); }
 .product-cover-panel button { min-height:44px; }
 .product-cover-panel h3 { scroll-margin-top:210px; }
 @media(min-width:1100px){#cover .product-cover-panel h3{scroll-margin-top:calc(var(--workspace-top) + 14px);}}
+
+/* Original document-output samples and purpose-built outline workspace marks.
+   No changes to the CV PDF/engine visual contract. */
+.template-sample-note { font-size:13px;line-height:1.55;color:var(--muted);margin:12px 0 7px; }
+.tpl-grid { gap:10px; }
+.tpl { position:relative;min-width:0;gap:8px;transition:background .16s ease,border-color .16s ease,box-shadow .16s ease,transform .16s ease; }
+.template-sample-frame { width:100%;min-width:0;display:flex;justify-content:center;align-items:center;background:var(--wash);border:1px solid var(--line);border-radius:5px;padding:8px;overflow:hidden; }
+.template-thumbnail { display:block;width:min(100%,104px);aspect-ratio:255/360;background-color:#fff;background-image:var(--atlas);background-size:300% 200%;background-position:var(--tile-x) var(--tile-y);background-repeat:no-repeat;border:1px solid #c7cec8;box-shadow:0 2px 5px #14251b20;transition:transform .16s ease;flex-shrink:0; }
+.template-unavailable { display:block;width:min(100%,104px);aspect-ratio:255/360;background:#fff;border:1px solid #becac0;mask:url('/brand/workspace-icons/document.svg') center/40px no-repeat;background-color:var(--muted); }
+.tpl.on::after { content:'';position:absolute;inset-block-start:5px;inset-inline-end:5px;width:23px;height:23px;background:var(--cv-primary);mask:url('/brand/workspace-icons/check.svg') center/contain no-repeat;pointer-events:none; }
+.tpl:focus-visible { outline:2px solid var(--cv-primary);outline-offset:3px; }
+.tpl:active .template-thumbnail { transform:scale(.985); }
+@media(hover:hover) { .tpl:hover:not(:disabled) .template-thumbnail {transform:translateY(-2px);} }
+@media(min-width:1100px) {
+ .tpl-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+ .template-thumbnail,.template-unavailable { width:min(100%,124px); }
+}
+@media(max-width:390px) {
+ .template-sample-frame {padding:6px;}
+ .template-thumbnail,.template-unavailable {width:min(100%,94px);}
+ .template-sample-note {font-size:12px;}
+}
+#nav-editor {--workspace-icon:url('/brand/workspace-icons/document.svg');}
+#nav-apps {--workspace-icon:url('/brand/workspace-icons/applications.svg');}
+#nav-cover {--workspace-icon:url('/brand/workspace-icons/letter.svg');}
+#import {--workspace-icon:url('/brand/workspace-icons/import.svg');}
+#download {--workspace-icon:url('/brand/workspace-icons/download.svg');}
+#preview-heading {--workspace-icon:url('/brand/workspace-icons/document.svg');}
+#nav-editor,#nav-apps,#nav-cover,#import,#download,#preview-heading {display:inline-flex;align-items:center;justify-content:center;gap:6px;}
+#preview-heading {justify-content:flex-start;}
+#nav-editor::before,#nav-apps::before,#nav-cover::before,#import::before,#download::before,#preview-heading::before {content:'';display:inline-block;flex:0 0 18px;width:18px;height:18px;background:currentColor;mask:var(--workspace-icon) center/contain no-repeat;}
+#status {display:inline-flex;align-items:center;gap:6px;}
+#status[data-kind="rendering"]::before {content:'';width:11px;height:11px;border:2px solid currentColor;border-inline-end-color:transparent;border-radius:50%;flex:0 0 11px;animation:cv-preview-spin .8s linear infinite;}
+#status[data-kind="ok"]::before {content:'';width:17px;height:17px;flex:0 0 17px;background:currentColor;mask:url('/brand/workspace-icons/check.svg') center/contain no-repeat;}
+@keyframes cv-preview-spin {to {transform:rotate(360deg);}}
+#pages {transition:opacity .18s ease;}
+#pages[aria-busy="true"] {opacity:.78;}
+.action-menu[open] .menu-panel {animation:cv-menu-enter .14s ease-out;}
+@keyframes cv-menu-enter {from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:700px) {
+ #nav-editor,#nav-apps,#nav-cover {flex-direction:column;gap:2px;min-height:44px;}
+ #nav-editor::before,#nav-apps::before,#nav-cover::before {width:15px;height:15px;flex:0 0 15px;}
+ #import,#download {gap:4px;}
+ #import::before,#download::before {width:15px;height:15px;flex:0 0 15px;}
+}
+@media(max-width:365px) {
+ #import::before,#download::before {display:none;} /* labels remain readable in the compact toolbar */
+}
+@media(prefers-reduced-motion:reduce) {
+ .tpl,.template-thumbnail,#pages {transition:none;}
+ .tpl:hover .template-thumbnail,.tpl:active .template-thumbnail {transform:none;}
+ #status[data-kind="rendering"]::before,.action-menu[open] .menu-panel {animation:none;}
+ .editor-panel {scroll-behavior:auto;}
+}
