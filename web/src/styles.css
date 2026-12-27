@@ -865,3 +865,13 @@ button.secondary { border-color: var(--cv-control); }
  #tracker .app-note { grid-column:3;grid-row:1;min-height:94px; }
  #tracker .app-packet-actions { grid-column:1/-1;grid-row:2; }
 }
+
+/* Product typed AI remains absent in default builds; when configured, review
+   uses same document workspace and exact-source visual hierarchy. */
+#cover .product-cover-panel { grid-column:1/-1; }
+.product-cover-panel [hidden] { display:none!important; }
+.product-cover-panel .cover-compare-text { white-space:pre-wrap; }
+.product-cover-panel #product-cover-status { line-height:1.6; }
+.product-cover-panel button { min-height:44px; }
+.product-cover-panel h3 { scroll-margin-top:210px; }
+@media(min-width:1100px){#cover .product-cover-panel h3{scroll-margin-top:calc(var(--workspace-top) + 14px);}}

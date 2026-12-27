@@ -19,6 +19,8 @@ import { applyCvImport, SECTION_PATHS } from './import/apply.js';
 import { docxLines } from './import/docxtext.js';
 import { mountTracker } from './tracker.js';
 import { mountCover } from './coverview.js';
+import {createProductCoverClient} from './product-cover-client.js';
+import {productCoverTransport} from './product-cover-config.js';
 import { rateCv, grade } from './rate.js';
 import { UI, WORDS, TEMPLATE_LABELS, RATE_TEXT } from './ui.js';
 // The worker is emitted as its own asset, so the editor still loads before anyone imports a CV. It is the patched copy
@@ -1533,7 +1535,13 @@ function showView(name) {
   });
   if (name === 'cover') {
     if(doc.cover?.packetId&&doc.cover.cvId!==cvId)doc.cover={posting:'',role:'',company:'',text:''};
-    mountCover(cover, { doc, cv:cv(),t,uiLang,onChange:persist,
+    const productTransport=productCoverTransport();
+    const productClient=productTransport?createProductCoverClient({transport:productTransport,getSession:()=>{
+      if(authConfiguration.target!=='staging'||!workspaceAllowed()||view!=='cover'||!user||typeof user.getIdToken!=='function')return null;
+      const current=cv();if(!current)return null;
+      return {target:'staging',uid:user.uid,epoch:authEpoch,cvId:current.id,revision:JSON.stringify([doc.profileUpdatedAtMillis,current.updatedAtMillis,current.locale,current.fields,current.sections]),getToken:()=>user.getIdToken()};
+    }}):null;
+    mountCover(cover, { doc, cv:cv(),t,uiLang,onChange:persist,productCoverClient:productClient,
       onCreatePacket:state=>{if(!workspaceAllowed())return false;const made=createLocalPacket(doc,cvId,state);if(!made)return false;cvId=made.copy.id;touch(false);rerender();showView('apps');return true;}
     });
   }

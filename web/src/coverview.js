@@ -9,6 +9,7 @@ import { resolve } from './resolve.generated.js';
 import { saveLocalPacketCover } from './local-packet.js';
 import {prepareLocalCoverPreview,acceptLocalCoverPreview} from './cover-draft-review.js';
 import { mountCoverAiPanel } from './cover-ai-panel.js';
+import {mountProductCoverPanel} from './product-cover-panel.js';
 
 const h = (tag, props, ...kids) => {
   const el = document.createElement(tag);
@@ -124,10 +125,14 @@ export function mountCover(host, ctx) {
     }
   };
 
+  const productPanel=mountProductCoverPanel({client:ctx.productCoverClient,currentFacts,locale,uiLang,getDraft:()=>out.value,applyDraft:(text,expected)=>{
+    if(ctx.productCoverClient?.configured?.()!==true||out.value!==expected||!out.isConnected)return false;
+    out.value=text;clearProposal();save();out.focus({preventScroll:true});out.scrollIntoView({block:'nearest'});return true;
+  }});
   host.replaceChildren(...[
     h('header',{class:'cover-work-head'},
       h('div',{},h('p',{class:'work-kicker'},say('حزمة التقديم','Application workspace')),h('h1',{},t('coverTitle'))),
-      h('p',{class:'cover-mode'},say('مسودة محلية بقواعد ثابتة، مش ذكاء اصطناعي. بتستخدم الحقائق الظاهرة بس، بدون رصيد أو إرسال نص إلى نموذج. الذكاء الاصطناعي المتصل غير متاح حاليًا.','Local rules-based draft, not AI. Uses only visible facts, with no credits or text sent to a model. Connected AI is currently unavailable.'))),
+      h('p',{class:'cover-mode'},productPanel?say('المسودة المحلية بقواعد ثابتة مجانية، وتخصيص AI يحتاج موافقة وإتاحة من الخادم.','Local rules-based drafting is free; AI tailoring requires separate consent and server availability.'):say('مسودة محلية بقواعد ثابتة، مش ذكاء اصطناعي. بتستخدم الحقائق الظاهرة بس، بدون رصيد أو إرسال نص إلى نموذج. الذكاء الاصطناعي المتصل غير متاح حاليًا.','Local rules-based draft, not AI. Uses only visible facts, with no credits or text sent to a model. Connected AI is currently unavailable.'))),
     h('section', { class: 'card cover-compose' },
       h('h2',{},say('1. حدّد الوظيفة','1. Target the role')),
       h('p',{class:'import-hint'},say('إعلان الوظيفة والشركة اختياريين. راجع أي مسمى قبل استخدامه.','Company and job posting are optional. Check the target before using it.')),
@@ -141,6 +146,7 @@ export function mountCover(host, ctx) {
         h('button', { class: 'primary', id: 'cover-generate','aria-describedby':'cover-feedback',type:'button', onclick: generate }, say('عاين المسودة المحلية','Preview local draft')))),
     reviewPanel,
     aiPanel,
+    productPanel,
     h('section', { class: 'card cover-document' },
       h('div',{class:'tracker-head'},h('h2',{},say('3. المسودة المحفوظة','3. Saved draft')),h('div',{class:'tracker-counts'},status)),
       h('p',{class:'import-hint'},say('تقدر تكتب أو تعدّل بنفسك. المعاينة الجديدة مش هتستبدل نصك إلا لما تعتمدها.','Write or edit freely. A new preview never replaces your text until you accept.')),

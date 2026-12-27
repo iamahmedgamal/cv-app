@@ -1,7 +1,7 @@
 // Source-only candidate; no network, model, endpoint, account, or credit mutation.
 // The app must obtain visibleFacts from its current visibility-filtered CV, never raw profile.
 // Existing local rules/job packet remains the free fallback and only currently usable path.
-const plans=new WeakSet();
+const plans=new WeakMap();
 const exact=(v,keys)=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).sort().join('|')===keys.slice().sort().join('|');
 const fail=reason=>Object.freeze({ok:false,reason,mode:'existing-local-fallback',creditState:'unchanged',autoApply:false});
 const BIDI_CONTROL=/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/u;
@@ -14,8 +14,18 @@ const freezeRows=rows=>Object.freeze(rows.map(row=>Object.freeze(row)));
  * The selection must match whole visible values byte-for-byte (never a substring that drops negation).
  * `fixtureOnly` is a lab guard, not a privacy attestation. Nothing here is allowed to send live CV data.
  */
-export function prepareCoverSelection({locale,revision,visibleFacts,reviewedRequirements,selections,selectedRequirements,confirmed,fixtureOnly}={}){
- if(!['ar','en'].includes(locale)||typeof revision!=='string'||revision.length<1||revision.length>128||confirmed!==true||fixtureOnly!==true)return fail('REVIEW_REQUIRED');
+export function prepareCoverSelection(input={}) {
+ if(input.fixtureOnly!==true)return fail('REVIEW_REQUIRED');
+ return prepareSelection(input,'fixture');
+}
+// Product plans are separate from fixture plans. Caller must be the reviewed
+// product boundary and must never silently trim or remove selected facts.
+export function prepareReviewedProductSelection(input={}) {
+ if(input.productReview!==true||input.fixtureOnly===true||!Array.isArray(input.selections)||!input.selections.every(s=>s.required===true))return fail('REVIEW_REQUIRED');
+ return prepareSelection(input,'product');
+}
+function prepareSelection({locale,revision,visibleFacts,reviewedRequirements,selections,selectedRequirements,confirmed}={},scope){
+ if(!['ar','en'].includes(locale)||typeof revision!=='string'||revision.length<1||revision.length>128||confirmed!==true)return fail('REVIEW_REQUIRED');
  if(!exact(visibleFacts,['summary','example'])||!Array.isArray(reviewedRequirements)||reviewedRequirements.length>8||!reviewedRequirements.every(r=>safe(r,120))||!unique(reviewedRequirements))return fail('VISIBLE_REVIEW_REQUIRED');
  if(!Array.isArray(selections)||selections.length<1||selections.length>2||!Array.isArray(selectedRequirements)||selectedRequirements.length>3||!selectedRequirements.every(r=>safe(r,120)&&reviewedRequirements.includes(r))||!unique(selectedRequirements))return fail('INVALID_SELECTION');
  const seen=new Set(),facts=[];
@@ -26,7 +36,7 @@ export function prepareCoverSelection({locale,revision,visibleFacts,reviewedRequ
  if(!facts.some(f=>f.required)||!unique(facts.map(f=>f.text)))return fail('REQUIRED_FACT_MISSING');
  const requirements=selectedRequirements.map((text,i)=>({id:'R'+(i+1),text}));
  // immutable source snapshot; no names, role, company, contact, arbitrary JD, hidden fields or local CV IDs.
- const plan=Object.freeze({locale,revision,facts:freezeRows(facts),requirements:freezeRows(requirements)});plans.add(plan);
+ const plan=Object.freeze({locale,revision,facts:freezeRows(facts),requirements:freezeRows(requirements)});plans.set(plan,scope);
  return Object.freeze({ok:true,plan});
 }
 /** No prompt or user facts sent by this source-only helper. A future separately authorized
@@ -62,5 +72,5 @@ export function renderSelectionPreview(plan,rawSelection,currentRevision){
  const ar=plan.locale==='ar',lines=[ar?'السادة فريق التوظيف،':'Dear Hiring Team,','',ar?'أتقدم لهذه الوظيفة، وأود لفت انتباهكم إلى الخبرة المذكورة في سيرتي الذاتية:':'I am applying for the advertised position and would like to highlight the experience described in my CV:','',...facts.map(f=>f.text)];
  if(requirements.length)lines.push('',ar?'يسرني مناقشة متطلبات الوظيفة التالية أثناء المقابلة:':'I would welcome the opportunity to discuss these requirements of the role:',...requirements.map(r=>`• ${r.text}`));
  lines.push('',ar?'أشكركم على وقتكم واهتمامكم.':'Thank you for your time and consideration.');
- return Object.freeze({ok:true,mode:'selection-contract-fixture',proposed:lines.join('\n'),evidence:freezeRows(facts.map(f=>({id:f.id,text:f.text}))),targetRequirements:freezeRows(requirements),requiresUserReview:true,autoApply:false,creditState:'unchanged'});
+ return Object.freeze({ok:true,mode:plans.get(plan)==='product'?'selection-product-review':'selection-contract-fixture',proposed:lines.join('\n'),evidence:freezeRows(facts.map(f=>({id:f.id,text:f.text}))),targetRequirements:freezeRows(requirements),requiresUserReview:true,autoApply:false,creditState:'unchanged'});
 }

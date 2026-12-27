@@ -34,5 +34,5 @@ export function renderClefChoice(plan,response,currentRevision){
  const selected=plan.facts.filter(f=>f.required||response.answers.optional?.choice===f.id).map(f=>f.id);
  const preview=renderSelectionPreview(plan,JSON.stringify({fact_ids:selected,requirement_ids:[requirement]}),currentRevision);
  if(!preview.ok)return preview;
- return Object.freeze({...preview,mode:'typed-choice-contract-fixture',allConfirmedFacts:freezeRows(plan.facts),omittedOptionalFacts:freezeRows(plan.facts.filter(f=>!f.required&&!selected.includes(f.id))),preserveExistingFacts:true});
+ return Object.freeze({...preview,mode:preview.mode==='selection-product-review'?'typed-choice-product-review':'typed-choice-contract-fixture',allConfirmedFacts:freezeRows(plan.facts),omittedOptionalFacts:freezeRows(plan.facts.filter(f=>!f.required&&!selected.includes(f.id))),preserveExistingFacts:true});
 }
