@@ -100,7 +100,13 @@ function quantities(s) {
 function sameList(a,b) {return a.length===b.length && a.every((v,i)=>v===b[i]);}
 const ASSIST = /\b(?:assist(?:ed|ing)?|help(?:ed|ing)?|support(?:ed|ing)?|participat(?:ed|ing)|contribut(?:ed|ing)|volunteer(?:ed|ing)?)\b|(?:ساعد|مساعد|ساهم|مساهم|شارك|مشارك|دعمت|دعم|تطوع|عاون)/iu;
 const LEAD = /\b(?:managed|manager|management|led|lead(?:er|ership)?|supervis(?:ed|or|ion)|direct(?:ed|or)|headed|senior|chief|oversaw|owned|in charge|architect)\b|(?:مدير|إدارة|ادارة|قيادة|قاد|أدار|ادار|أشرف|اشرف|رئيس|مسؤول رئيسي|مسئول رئيسي|مسؤول عن|مسئول عن|كبير)/iu;
-const NEGATIVE = /\b(?:not|never|no authority|did not|without|unconfirmed|unknown|no experience)\b|(?:لم |ليس |ليست |ما ?كنت|ما ?كنتش|ما ?عرفتش|مش |بدون|غير مؤكد|غير معروف|لا أعرف|لا اعرف|لا أملك|لا املك)/iu;
+const NEGATIVE = /\b(?:not|never|no authority|did not|without|unconfirmed|unknown|no experience)\b|(?:لم |ليس |ليست |ما ?كنت|ما ?كنتش|ما ?عرفتش|مش |بدون|دون |غير مؤكد|غير معروف|لا أعرف|لا اعرف|لا أملك|لا املك)/iu;
+// Public synthetic preview kept "supported" but silently dropped "no management role".
+// Mentioning someone else's supervisor is not evidence that the author supervised.
+const NEGATED_ROLE = /\b(?:no|without)\s+(?:a\s+|any\s+)?(?:management role|management responsibility|managerial responsibility|managerial role|leadership role|supervisory authority|supervisory responsibility|direct reports)\b|\b(?:did not|didn't|never|was not|wasn't|not)\s+(?:a\s+|the\s+)?(?:manage(?:d|ment|r)?|lead(?:er|ership)?|led|supervise(?:d|r)?|supervisor|management role|managerial role|supervisory role)\b|(?:لم\s+(?:أدر|ادر|أقد|اقد|أشرف|اشرف|أكن\s+(?:مدير[اًًا]?|مشرف[اًًا]?|قائد[اًًا]?))|(?:دون|بدون)\s+(?:دور\s+إداري|دور\s+اداري|مسؤولية\s+إدارية|مسئولية\s+ادارية|قيادة\s+الفريق)|(?:لا|ليس|ليست)\s+(?:دور\s+إداري|دور\s+اداري|مسؤولية\s+إدارية|مسئولية\s+ادارية))/giu;
+const LEAD_ACTION = /\b(?:managed|managing|led|leading|supervised|supervising|directed|directing|oversaw|overseeing|headed|heading|owned|owning)\b|(?:قاد|أدار|ادار|أشرف|اشرف|إدارة|ادارة|قيادة|أدرت|ادرت|قدت|أشرفت|اشرفت)/iu;
+function hasNegatedRole(s) {return [...s.matchAll(NEGATED_ROLE)].length>0;}
+function positiveLeadAction(s) {return LEAD_ACTION.test(s.replace(NEGATED_ROLE," "));}
 const UNCERTAIN = /\b(?:approximately|about|around|estimated|roughly|unknown|unsure)\b|(?:حوالي|تقريب|نحو |غير معروف|مش فاكر|لا أتذكر|لا اتذكر)/iu;
 const RISK_CLAIMS = [
  /\b(?:certified|certification|licensed|license|degree|diploma|award(?:ed)?|expert|specialist|proficien(?:t|cy)|fluent|native speaker)\b|(?:معتمد|اعتماد|شهادة|شهادات|مرخص|رخصة|درجة علمية|دبلوم|جائزة|خبير|متخصص|محترف|إتقان|اتقان|طلاقة)/iu,
@@ -139,6 +145,8 @@ function anchorsPass(source, rewrite, locale) {
   if (!sameList(numberWords(source),numberWords(rewrite)) || acronyms(rewrite).some(x=>!lower(source).includes(x.toLowerCase()))) return false;
   if (ASSIST.test(source) && !ASSIST.test(rewrite)) return false;
   if (!LEAD.test(source) && LEAD.test(rewrite)) return false;
+  if (hasNegatedRole(source) && !hasNegatedRole(rewrite)) return false;
+  if (!positiveLeadAction(source) && positiveLeadAction(rewrite)) return false;
   if (NEGATIVE.test(source) && !NEGATIVE.test(rewrite)) return false;
   if (UNCERTAIN.test(source) && !UNCERTAIN.test(rewrite)) return false;
   if (RISK_CLAIMS.some(pattern=>pattern.test(rewrite) && !pattern.test(source))) return false;

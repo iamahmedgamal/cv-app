@@ -236,3 +236,27 @@ test("late duplicate reserve cancellation by different attempt cannot refund a p
   await new Promise(r=>setTimeout(r,35));assert.equal(h.requests.length,0);
   assert.equal(underlying.stats().balance,4);assert.equal(underlying.records.get(base.idempotencyKey).status,"committed");
 });
+
+test("actual public preview omission of explicit nonmanagement role fails closed",async()=>{
+  const req={...base,action:"paragraph",sourceSnippet:"Supported a team preparing 3 weekly reports; no management role.",jobExcerpt:""};
+  for(const rewrite of ["Supported a team in preparing 3 weekly reports.","Supported a team preparing 3 weekly reports and managed the team; no management role."]){
+    const h=harness({req,run:()=>response({rewrite,evidence:[req.sourceSnippet],missing_info:[]})});
+    assert.equal((await h.call()).reason,"FACT_CHECK_FAILED");assertReleased(h);
+  }
+  const h=harness({req,run:()=>response({rewrite:"Supported a team in preparing 3 weekly reports without a management role.",evidence:[req.sourceSnippet],missing_info:[]})});
+  assert.equal((await h.call()).ok,true);
+});
+test("reporting to a supervisor is not proof of managing or supervising",async()=>{
+  const req={...base,action:"paragraph",sourceSnippet:"Reported 5 weekly reports to the supervisor.",jobExcerpt:""};
+  const h=harness({req,run:()=>response({rewrite:"Supervised 5 weekly reports.",evidence:[req.sourceSnippet],missing_info:[]})});
+  assert.equal((await h.call()).reason,"FACT_CHECK_FAILED");assertReleased(h);
+});
+test("Arabic nonmanagement scope cannot be removed or contradicted",async()=>{
+  const req={...arReq,sourceSnippet:"ساعدت في إعداد 3 تقارير أسبوعياً بدون دور إداري."};
+  for(const rewrite of ["ساعدت في إعداد 3 تقارير أسبوعياً.","ساعدت في إعداد 3 تقارير أسبوعياً وأدرت الفريق بدون دور إداري."]){
+    const h=harness({req,run:()=>response({rewrite,evidence:[req.sourceSnippet],missing_info:[]})});
+    assert.equal((await h.call()).reason,"FACT_CHECK_FAILED");assertReleased(h);
+  }
+  const h=harness({req,run:()=>response({rewrite:"ساعدت في إعداد 3 تقارير أسبوعياً دون دور إداري.",evidence:[req.sourceSnippet],missing_info:[]})});
+  assert.equal((await h.call()).ok,true);
+});
