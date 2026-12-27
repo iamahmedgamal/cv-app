@@ -73,7 +73,13 @@ export function createProductCoverHandler({enabled=false,allowedOrigin,verifyBea
    result=renderClefChoice(p.plan,output,p.plan.revision);
   }catch{unknown=started;}
   let complete;try{complete=await authority.complete({uid,id:b.idempotencyKey,mode,attempt:hold.attempt,now:clock(),valid:result?.ok===true&&result.mode==='typed-choice-product-review',unknown});}catch{return unavailable();}
-  if(result?.ok!==true||result.mode!=='typed-choice-product-review'||complete?.ok!==true||!receiptValid(complete.receipt)||!Number.isSafeInteger(complete.expiresAt)||complete.expiresAt<=clock()||complete.expiresAt>clock()+120000)return deny(422,'NO_VERIFIED_PREVIEW');
+  if(unknown)return deny(503,'PROVIDER_UNVERIFIED');
+  if(result?.ok!==true||result.mode!=='typed-choice-product-review'){
+   // Only known quality refusals may guide revision; never expose provider
+   // text or infer credit state from a lost/failed completion.
+   return deny(422,['UNCERTAIN_CHOICE','NO_SUPPORTED_REQUIREMENT'].includes(result?.reason)?result.reason:'NO_VERIFIED_PREVIEW');
+  }
+  if(complete?.ok!==true||!receiptValid(complete.receipt)||!Number.isSafeInteger(complete.expiresAt)||complete.expiresAt<=clock()||complete.expiresAt>clock()+120000)return deny(503,'DELIVERY_UNCONFIRMED');
   return reply(200,{ok:true,mode,proposed:result.proposed,evidence:result.evidence,targetRequirements:result.targetRequirements,receipt:complete.receipt,expiresAt:complete.expiresAt,trialState:'pending_delivery_ack',requiresUserReview:true,autoApply:false});
  };
  return async req=>{const response=await handle(req);if(!ready||req.headers.get('origin')!==allowedOrigin)return response;const headers=new Headers(response.headers);headers.set('Access-Control-Allow-Origin',allowedOrigin);headers.set('Vary','Origin');headers.set('Access-Control-Allow-Methods','POST, OPTIONS');headers.set('Access-Control-Allow-Headers','authorization, content-type');headers.set('Access-Control-Max-Age','0');return new Response(response.body,{status:response.status,headers});};

@@ -8,7 +8,22 @@ export const exact=(v,keys)=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&O
 export const idValid=s=>typeof s==='string'&&/^[A-Za-z0-9_-]{16,100}$/.test(s);
 export const fail=reason=>Object.freeze({ok:false,reason});
 const chars=(s,n)=>typeof s==='string'&&s===s.trim()&&s.length>0&&[...s].length<=n;
-const containsName=(name,text)=>typeof name==='string'&&name.trim().length>=3&&text.toLocaleLowerCase().includes(name.trim().toLocaleLowerCase());
+// Local source identifiers are compared as normalized whole tokens/phrases,
+// never added to request payload. No heuristic proves absence of all PII.
+const normalWords=s=>typeof s==='string'?s.normalize('NFKC').toLocaleLowerCase('en-US').replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim():'';
+const containsKnownIdentifier=(terms,text)=>{
+ const hay=' '+normalWords(text)+' ';
+ return terms.some(t=>{const n=normalWords(t);return [...n.replace(/ /g,'')].length>=3&&hay.includes(' '+n+' ');});
+};
+const DENIALS=Object.freeze({400:['INVALID_OR_UNREVIEWED_SELECTION','INVALID_REQUEST'],401:['ACCESS_DENIED'],403:['ORIGIN_DENIED'],404:['NOT_FOUND'],409:['TRIAL_OR_QUOTA_UNAVAILABLE','ACK_UNCONFIRMED','REVOKE_UNCONFIRMED'],422:['UNCERTAIN_CHOICE','NO_SUPPORTED_REQUIREMENT','NO_VERIFIED_PREVIEW'],503:['LIVE_PROVIDER_NOT_VERIFIED','PROVIDER_UNVERIFIED','DELIVERY_UNCONFIRMED']});
+export function safeProductDenial(status,v){
+ if(!exact(v,['ok','reason','mode','autoApply'])||v.ok!==false||v.mode!=='unavailable'||v.autoApply!==false||!DENIALS[status]?.includes(v.reason))return null;
+ return Object.freeze({ok:false,reason:v.reason,mode:'unavailable',autoApply:false});
+}
+export function productDenialCode(v){
+ if(!exact(v,['ok','reason','mode','autoApply'])||v.ok!==false||v.mode!=='unavailable'||v.autoApply!==false)return null;
+ return Object.values(DENIALS).some(codes=>codes.includes(v.reason))?v.reason:null;
+}
 export function planProductRequest(b){
  if(!exact(b,['idempotencyKey','locale','facts','requirements','consent','consentVersion'])||!idValid(b.idempotencyKey)||!['ar','en'].includes(b.locale)||b.consent!==true||b.consentVersion!==PRODUCT_COVER_CONSENT||!Array.isArray(b.facts)||b.facts.length<1||b.facts.length>2||!Array.isArray(b.requirements)||b.requirements.length<1||b.requirements.length>3)return fail('REVIEW_REQUIRED');
  const visibleFacts={summary:'',example:''},selections=[];
@@ -21,10 +36,12 @@ export function planProductRequest(b){
  // actual CV provenance. The product UI checks source equality locally.
  return prepareReviewedProductSelection({locale:b.locale,revision:b.idempotencyKey,visibleFacts,reviewedRequirements:b.requirements,selections,selectedRequirements:b.requirements,confirmed:true,productReview:true});
 }
-export function prepareProductRequest({facts,selections,requirements,locale,consent,idempotencyKey}={}){
+export function prepareProductRequest({facts,selections,requirements,locale,consent,idempotencyKey,localPrivateTerms=[]}={}){
  if(consent!==true||!Array.isArray(selections)||!Array.isArray(requirements))return fail('REVIEW_REQUIRED');
  for(const f of selections){if(!exact(f,['kind','text'])||!['summary','example'].includes(f.kind)||typeof facts?.[f.kind]!=='string'||f.text!==facts[f.kind])return fail('VISIBLE_WHOLE_FACT_REQUIRED');}
- if([...selections.map(x=>x.text),...requirements].some(x=>typeof x!=='string'||containsName(facts?.name,x)))return fail('REDACTION_REQUIRED');
+ if(!Array.isArray(localPrivateTerms)||localPrivateTerms.length>512||localPrivateTerms.some(x=>typeof x!=='string'||x.length>512))return fail('REDACTION_REQUIRED');
+ const localTerms=[...localPrivateTerms, facts?.name].filter(x=>typeof x==='string'&&x.trim());
+ if([...selections.map(x=>x.text),...requirements].some(x=>typeof x!=='string'||containsKnownIdentifier(localTerms,x)))return fail('REDACTION_REQUIRED');
  const request={idempotencyKey,locale,facts:selections.map(x=>Object.freeze({...x})),requirements:[...requirements],consent:true,consentVersion:PRODUCT_COVER_CONSENT};
  const p=planProductRequest(request);return p.ok?Object.freeze({ok:true,request:Object.freeze({...request,facts:Object.freeze(request.facts),requirements:Object.freeze(request.requirements)}),plan:p.plan}):p;
 }
