@@ -24,6 +24,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Slider
@@ -75,7 +76,10 @@ fun CvEditorScreen(vm: AppViewModel, cvId: String, go: (Screen) -> Unit, back: (
     DisposableEffect(cvId) { onDispose { vm.snapshotNow(cvId) } }
     // The export action has one permanent home below the editor, including on narrow/large-font screens.
     // Keep the narrow top bar for the document name and save state; undo/redo remain available in More.
-    val denseBar = LocalDensity.current.fontScale >= 1.3f || androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 400
+    val fontScale = LocalDensity.current.fontScale
+    val screenWidth = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+    val denseBar = fontScale >= 1.3f || screenWidth < 400
+    val scrollTabs = screenWidth < 320 || (screenWidth < 400 && fontScale >= 1.7f)
     // The bar carries the document's own name and nothing else, on one line. It used to compose the name with the CV's
     // headline, which put a role ("مدير حسابات") above the name in the bar and wrapped it onto a second line that was
     // clipped by the top edge. The headline is a fact about the CV, not its title: it lives at the top of the page tab.
@@ -98,7 +102,7 @@ fun CvEditorScreen(vm: AppViewModel, cvId: String, go: (Screen) -> Unit, back: (
         // The page count is a fact worth keeping, but not at the price of the title: on a narrow bar it moves into the
         // overflow menu, where it still reads, instead of pushing the CV's name off the bar.
         if (pageCount != null && !denseBar) Text(env.t("ui.prev.pages", pageCount), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        SaveBadge(save, Modifier.weight(1f, fill = false), dense = denseBar)
+        if (!denseBar) SaveBadge(save, Modifier.weight(1f, fill = false))
         Box {
             AppIconButton(AppIcons.MoreVert, env.t("ui.common.more"), { menu = true })
             DropdownMenu(menu, { menu = false }) {
@@ -119,14 +123,18 @@ fun CvEditorScreen(vm: AppViewModel, cvId: String, go: (Screen) -> Unit, back: (
         }
     }) { pad ->
         Column(Modifier.padding(pad)) {
-            TabRow(tab) {
+            // At large font scales the title needs the whole app-bar width. Keep live save status in its own line.
+            if (denseBar) SaveBadge(save, Modifier.fillMaxWidth().padding(horizontal = 16.dp), dense = true)
+            val tabs: @Composable () -> Unit = {
                 listOf("ui.mode.write", "ui.mode.design", "ui.mode.check").forEachIndexed { i, k ->
-                    // same FitTitle as the app bar: shrink to the 0.7 floor, then a second line, never a mid-word break
                     Tab(tab == i, { if (tab != i) { tab = i; showPreview = false } }, Modifier.minTouch(), text = {
-                        FitTitle(env.t(k), style = MaterialTheme.typography.titleSmall, heading = false)
+                        if (scrollTabs) Text(env.t(k), style = MaterialTheme.typography.titleSmall, maxLines = 1, softWrap = false)
+                        else FitTitle(env.t(k), style = MaterialTheme.typography.titleSmall, heading = false)
                     })
                 }
             }
+            // A narrow equal-width tab row split words/Arabic letters at 2×. Scrollable tabs keep text intact.
+            if (scrollTabs) ScrollableTabRow(tab, edgePadding = 0.dp) { tabs() } else TabRow(tab) { tabs() }
             if (tab != 2) {
                 SecondaryButton(env.t(if (!showPreview) "ui.cv.quickPreview" else if (tab == 0) "ui.cv.backToWrite" else "ui.cv.backToDesign"),
                     { showPreview = !showPreview }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).testTag("cv.editor.preview"))
@@ -311,9 +319,9 @@ private fun ContentTab(vm: AppViewModel, cv: CvView, doc: CvDocument, go: (Scree
         item {
             SectionCard {
                 RowTitle(env.t("ui.profile.personal"))
-                Muted(env.t("ui.cv.sharedContentNotice"))
                 SecondaryButton(env.t("ui.cv.editPersonal"), { go(Screen.ProfilePersonalFromCv(cv.locale)) },
                     Modifier.fillMaxWidth().testTag("cv.editor.edit.personal"))
+                Muted(env.t("ui.cv.sharedContentNotice"))
                 Muted(env.t("ui.cv.includeHint"))
                 Muted(env.t("ui.cv.sensitiveNote"))
                 val p = doc.profile.personal

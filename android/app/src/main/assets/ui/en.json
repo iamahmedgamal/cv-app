@@ -273,7 +273,7 @@
   "ui.cv.backToWrite": "Back to writing",
   "ui.cv.backToDesign": "Back to design",
   "ui.cv.quickPreviewNotice": "This is a quick layout preview. Export uses the print engine, so the final PDF may differ.",
-  "ui.cv.sharedContentNotice": "Edit your shared details here. Changes apply to all CVs that use them. Visibility choices below affect this CV only.",
+  "ui.cv.sharedContentNotice": "Shared edits affect all CVs that use them. Switches affect this CV only.",
   "ui.cv.editPersonal": "Edit shared details",
   "ui.cv.editSection": "Edit {0} (shared)"
 }
