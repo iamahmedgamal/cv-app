@@ -176,7 +176,7 @@ function exactJsonKeys(raw) {
   }
   return sameList(collected.sort(),["evidence","missing_info","rewrite"]);
 }
-function parseOutput(result, req) {
+export function parseOutput(result, req) {
   // A direct binding chat-completion response. No streaming, tool invocation, implicit success,
   // fallback text from a different envelope, or repair of malformed/model-invented output.
   if (result?.model!==MODEL || !Array.isArray(result?.choices) || result.choices.length!==1) return [ERROR.malformed];

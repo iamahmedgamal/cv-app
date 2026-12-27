@@ -21,9 +21,9 @@ function advance(state,now){
 }
 export class TrialLedger {
  constructor(store){this.store=store}
- reserve({uid,id,action,now,sharedRemaining,cap=MAX_NEURONS}){
+ reserve({uid,id,action,now,sharedRemaining,cap=MAX_NEURONS,mode="synthetic-fixture"}){
   return this.store.mutate(s=>{
-   advance(s,now);const k=key(uid,id),prior=s.requests[k];if(prior)return {ok:false,reason:'DUPLICATE',state:prior.state};
+   advance(s,now);if(!["synthetic-fixture","ai_preview"].includes(mode))return {ok:false,reason:"MODE_INVALID"};const k=key(uid,id),prior=s.requests[k];if(prior)return {ok:false,reason:'DUPLICATE',state:prior.state};
    if(s.blocked||s.inflight)return {ok:false,reason:'BUSY_OR_RECONCILIATION'};
    if(Object.keys(s.users).length>=1&&!s.users[uid])return {ok:false,reason:'QA_ONLY'}; // single approved staging identity
    if(Object.keys(s.requests).length>=1000)return {ok:false,reason:'STAGING_CAPACITY'};
@@ -35,7 +35,7 @@ export class TrialLedger {
       s.spent+RESERVE>Math.min(cap,MAX_NEURONS)||s.globalSpent+RESERVE>GLOBAL_NEURONS||
       (s.todayCalls[uid]||0)>=MAX_CALLS||now+TTL_MS>=Date.parse(s.day+'T00:00:00Z')+86400000)return {ok:false,reason:'QUOTA'};
    const attempt=randomBytes(16).toString('hex');
-   s.requests[k]={uid,action,state:'inflight',attempt,expiresAt:now+TTL_MS};
+   s.requests[k]={uid,action,mode,state:'inflight',attempt,expiresAt:now+TTL_MS};
    s.inflight=k;s.spent+=RESERVE;s.globalSpent+=RESERVE;s.todayCalls[uid]=(s.todayCalls[uid]||0)+1;
    return {ok:true,attempt};
   });
@@ -51,10 +51,10 @@ export class TrialLedger {
    return {ok:true,receipt,expiresAt:r.expiresAt};
   });
  }
- ack({uid,id,receipt,now}){
+ ack({uid,id,receipt,now,mode="synthetic-fixture"}){
   return this.store.mutate(s=>{
    advance(s,now);const r=s.requests[key(uid,id)];
-   if(!r||typeof receipt!=='string'||r.receiptHash!==hash(receipt))return {ok:false,reason:'RECEIPT_INVALID'};
+   if(!r||(r.mode??'synthetic-fixture')!==mode||typeof receipt!=='string'||r.receiptHash!==hash(receipt))return {ok:false,reason:'RECEIPT_INVALID'};
    if(r.state==='delivered')return {ok:true,state:'delivered',trialConsumed:r.action==='cover_letter'};
    if(r.state!=='awaiting_ack')return {ok:false,reason:'RECEIPT_EXPIRED'};
    if(r.action==='cover_letter'){

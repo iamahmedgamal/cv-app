@@ -101,3 +101,79 @@ plural instruction injection guarding and was corrected; final 10/10.
 No actual Cloudflare workerd/DO deployment or provider call, no live Firebase
 token/project/real candidate data. Existing strict provider adapter tests and
 true durable global account integration remain separate.
+
+## 2026-12-27 real provider smoke and source-only binding seam (still HOLD)
+The approved isolated Worker `cvlineo-ai-smoke-20261227` used authenticated
+Cloudflare dashboard *draft preview* (the AI fixture code was never deployed).
+The initial inert Hello World URL was disabled before AI binding; before and
+after the test both production and version-preview URLs were off, and no custom
+routes existed. The account was Workers Free, daily meter 20.66/10,000;
+three actual direct binding calls returned HTTP 200, finish `stop`, JSON, and
+response-reported 3.23636365 + 2.44545460 + 3.11818171 = 8.80 neurons. The
+account meter did not immediately refresh, so no claim of accounted delta.
+The final active deployed version 3d5f6771 is unconditional HTTP 404; the
+original QA Worker and secret were not changed. Only fictional snippets used.
+No additional live model request has been made in this source checkpoint.
+
+| Fixture | Content outcome | Returned model ID | Strict gate |
+|---|---|---|---|
+| Arabic rewrite, helped review 15 invoices per week | Role changed from assistance to sole review; added financial qualifier and nonliteral missing info | exact Gemma4 | reject |
+| English rewrite, weekly Excel stock list for 3 stores; explicitly not managing staff | Main facts preserved; changed digit to word and omitted explicit negative scope | Gemma4 `-external` | reject |
+| English cover, volunteered at event for 20, registration support | Faithful aspiration and evidence | Gemma4 `-external` | reject pending routing/privacy |
+
+Transport/inference passed 3/3. Human content sanity review 2/3 (strict
+validation 0/3); this is not the 6+30 gate, nor a real user-data release.
+The new `provider-binding.mjs` consumes the selected-text staging contract.
+It invokes only `env.AI.run(exactModel, {messages, ...})`, no gateway, fallback,
+retry, stream, function call, user identifier, or body logging. Preview validation
+requires a single final assistant JSON, exact model ID, bounded reported token
+and neuron usage, evidence literal in source, missing requirements literal in
+job only, numeric and known role/negation/tool/time anchors plus explicit
+financial-qualifier guard. Any unexpected model (including `-external`) or
+unverified billing telemetry denies and latches reconciliation; no trial debit
+or output. The heuristics catch specific audited errors, **not arbitrary semantic
+fabrication**. User must compare and explicitly choose Apply after preview;
+ACK confirms display only and must never itself apply/save the draft.
+
+The existing synthetic handler remains `mode:synthetic-fixture`; actual-binding
+contract seam returns `mode:ai_preview`, top-level proposed/evidence/missingInfo,
+receipt, expiresAt, trialState pending_delivery_ack, requiresUserReview=true,
+autoApply=false. ACK uses the same body and `mode:ai_preview` response, receipts
+are bound to the server mode so fixture receipts cannot be renamed real. A
+server-owned literal synthetic fixture allowlist prevents arbitrary submitted
+snippets from reaching the seam, even with a valid staging JWT. The public
+Worker and DO fetch are still unconditional 503. All proof conditions must be
+supplied by a trusted server capability bridge, not client flags. Current proof
+is **insufficient** and not stored as ready. No real account/global durable
+meter, route attestation, capability provider or hosted HTTP activation is wired.
+The staging ledger is not a separate production wallet, and the current
+loopback evaluator is not a substitute for atomic account-wide permit+settlement.
+
+### Routing/privacy decision
+- https://developers.cloudflare.com/workers-ai/platform/data-usage/ (Oct 16):
+  standard stateless Workers AI inference has no content retention after serving
+  and no model training, subject to legal/security exceptions; customer-directed
+  storage, prompt logging/caching and third parties are different cases. Metadata
+  can be retained. This is not a blanket guarantee for external routing.
+- https://developers.cloudflare.com/changelog/post/2026-08-07-workers-ai-unified-billing/
+  documents a unified binding/API for hosted or supported third-party models;
+  https://developers.cloudflare.com/ai-gateway/features/routing/multi-provider-routing/
+  (Dec 24) describes routing and allowlist headers for AI Gateway, not a guarantee
+  that a direct Workers AI `-external` suffix is safe or a hosted-only pin.
+  No primary documentation located that explains this exact returned suffix or
+  proves exclusive Cloudflare-hosted processing on this direct binding. Do not
+  infer a particular external processor or automatically use a gateway. A
+  post-response model check cannot protect data already sent; no real applicant
+  text while routing is unresolved. Require verified hosted-only routing and
+  applicable privacy/retention terms BEFORE any user-provided text can leave app.
+- https://developers.cloudflare.com/workers-ai/platform/pricing/ (Dec 23): Free
+  10k/day UTC reset; over-limit requests fail. Gemma4 remains Free per July 28
+  changelog above. Do not activate paid, credits, automatic fallback or add keys.
+
+Node v24.24.0: focused 72/72 passing (16 staging gate tests, 28 existing adapter,
+28 existing capability gate), including deterministic replay of observed Arabic
+role/financial error and returned `-external` IDs; exact staging authorization,
+synthetic allowlist, stale/missing capability, receipt mode isolation, live
+adapter seam mocked binding, reconciliation latch and no persistence. No actual
+additional provider execution or app integration/deployment. The report records
+actual smoke separately from all later deterministic tests.
