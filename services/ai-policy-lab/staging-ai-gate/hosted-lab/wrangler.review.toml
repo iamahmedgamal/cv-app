@@ -1,0 +1,19 @@
+# REVIEW ONLY - do not deploy. No production routes or credentials.
+name = "cvlineo-typed-hosted-review"
+main = "disabled-entry.mjs"
+compatibility_date = "2026-12-17"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+preview_urls = false
+
+[observability]
+enabled = false
+
+[[durable_objects.bindings]]
+name = "ACCOUNT_LEDGER"
+class_name = "StagingTypedAccountObject"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["StagingTypedAccountObject"]
+# No [ai], no token/UID, no public routes, no account attestation source.

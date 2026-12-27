@@ -1,0 +1,1 @@
+{"name":"cvlineo-typed-hosted-fixture-lab","private":true,"type":"module","scripts":{"test":"node --test hosted.test.mjs"},"devDependencies":{"miniflare":"5.20261217.1"}}
