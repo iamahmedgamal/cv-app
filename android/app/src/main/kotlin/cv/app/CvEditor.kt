@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
@@ -42,6 +43,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,15 +69,12 @@ fun CvEditorScreen(vm: AppViewModel, cvId: String, go: (Screen) -> Unit, back: (
     val pages by vm.pages.collectAsState()
     val cv = doc.cvs.firstOrNull { it.id == cvId }
     if (cv == null) { back(); return }
-    var tab by remember { mutableStateOf(0) }
-    var showPreview by remember { mutableStateOf(false) }
-    var menu by remember { mutableStateOf(false) }
+    var tab by remember(cvId) { mutableStateOf(0) }
+    var showPreview by remember(cvId) { mutableStateOf(false) }
+    var menu by remember(cvId) { mutableStateOf(false) }
     DisposableEffect(cvId) { onDispose { vm.snapshotNow(cvId) } }
-    // At a large system font the actions row squeezes the CV name in the bar until it reads "…name", which looks
-    // broken rather than short. Above 1.3 the export action moves into the overflow menu so the title keeps room.
-    // A narrow screen crowds the bar the same way a large font does: the actions row took every dp and the CV's own
-    // name was squeezed out of the title entirely at 320dp, so the bar never said which CV was open. Width counts now,
-    // not only font scale.
+    // The export action has one permanent home below the editor, including on narrow/large-font screens.
+    // Keep the narrow top bar for the document name and save state; undo/redo remain available in More.
     val denseBar = LocalDensity.current.fontScale >= 1.3f || androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 400
     // The bar carries the document's own name and nothing else, on one line. It used to compose the name with the CV's
     // headline, which put a role ("مدير حسابات") above the name in the bar and wrapped it onto a second line that was
@@ -85,8 +84,10 @@ fun CvEditorScreen(vm: AppViewModel, cvId: String, go: (Screen) -> Unit, back: (
         ?: ""
     Page(barTitle, back, actions = {
         val canUndo by vm.canUndo.collectAsState(); val canRedo by vm.canRedo.collectAsState()
-        AppIconButton(AppIcons.Undo, env.t("ui.editor.undo"), { if (canUndo) vm.undoEdit() }, enabled = canUndo)
-        AppIconButton(AppIcons.Redo, env.t("ui.editor.redo"), { if (canRedo) vm.redoEdit() }, enabled = canRedo)
+        if (!denseBar) {
+            AppIconButton(AppIcons.Undo, env.t("ui.editor.undo"), { if (canUndo) vm.undoEdit() }, enabled = canUndo)
+            AppIconButton(AppIcons.Redo, env.t("ui.editor.redo"), { if (canRedo) vm.redoEdit() }, enabled = canRedo)
+        }
         // The page count is a fact about the document, not a mode: beside the preview chip it read as something the
         // user had chosen. It belongs in the bar with the document's other state.
         val pageCount = pages[cvId]
@@ -98,40 +99,42 @@ fun CvEditorScreen(vm: AppViewModel, cvId: String, go: (Screen) -> Unit, back: (
         // overflow menu, where it still reads, instead of pushing the CV's name off the bar.
         if (pageCount != null && !denseBar) Text(env.t("ui.prev.pages", pageCount), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         SaveBadge(save, Modifier.weight(1f, fill = false), dense = denseBar)
-        if (!denseBar) AppIconButton(AppIcons.Doc, env.t("ui.export.title"), { go(Screen.Export(cvId)) })
         Box {
             AppIconButton(AppIcons.MoreVert, env.t("ui.common.more"), { menu = true })
             DropdownMenu(menu, { menu = false }) {
                 if (denseBar && pageCount != null) DropdownMenuItem(text = { Text(env.t("ui.prev.pages", pageCount)) }, onClick = {}, enabled = false)
-                if (denseBar) DropdownMenuItem(text = { Text(env.t("ui.export.title")) }, onClick = { menu = false; go(Screen.Export(cvId)) })
+                if (denseBar) {
+                    DropdownMenuItem(text = { Text(env.t("ui.editor.undo")) }, enabled = canUndo, onClick = { menu = false; vm.undoEdit() })
+                    DropdownMenuItem(text = { Text(env.t("ui.editor.redo")) }, enabled = canRedo, onClick = { menu = false; vm.redoEdit() })
+                }
                 DropdownMenuItem(text = { Text(env.t("ui.versions.title")) }, onClick = { menu = false; go(Screen.Versions(cvId)) })
                 DropdownMenuItem(text = { Text(env.t("ui.snapshots.title")) }, onClick = { menu = false; go(Screen.Snapshots(cvId)) })
             }
+        }
+    }, bottomBar = {
+        Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).navigationBarsPadding()) {
+            Hairline()
+            PrimaryButton(env.t("ui.export.title"), { go(Screen.Export(cvId)) },
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("cv.editor.export"))
         }
     }) { pad ->
         Column(Modifier.padding(pad)) {
             TabRow(tab) {
                 listOf("ui.mode.write", "ui.mode.design", "ui.mode.check").forEachIndexed { i, k ->
                     // same FitTitle as the app bar: shrink to the 0.7 floor, then a second line, never a mid-word break
-                    Tab(tab == i, { tab = i }, Modifier.minTouch(), text = {
+                    Tab(tab == i, { if (tab != i) { tab = i; showPreview = false } }, Modifier.minTouch(), text = {
                         FitTitle(env.t(k), style = MaterialTheme.typography.titleSmall, heading = false)
                     })
                 }
             }
-            // At the largest system font this row used to measure wider than the screen, and a Row that cannot shrink
-            // makes its parent wider: every card below it was drawn off the right edge. The chip takes whatever width is
-            // left and scrolls inside it; the counter keeps its own width and ellipsizes rather than pushing out.
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = env.tokens.space("s3").dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (tab != 2) {
-                    ChipRow(listOf("p" to env.t("ui.edit.preview")), if (showPreview) "p" else null) { showPreview = !showPreview }
-                }
+            if (tab != 2) {
+                SecondaryButton(env.t(if (!showPreview) "ui.cv.quickPreview" else if (tab == 0) "ui.cv.backToWrite" else "ui.cv.backToDesign"),
+                    { showPreview = !showPreview }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).testTag("cv.editor.preview"))
             }
             if (tab != 2 && !showPreview) PageMeasure(vm, cvId)
             val previewPane: @Composable () -> Unit = {
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(LocalEnv.current.tokens.space("s3").dp)) {
+                    Muted(env.t("ui.cv.quickPreviewNotice"), Modifier.padding(bottom = 8.dp))
                     FitPanel(vm, cvId)
                     val resolved = vm.resolved(cvId)
                     // A CV prints in one language. When its own language is empty and the other one holds the text, the
@@ -163,11 +166,13 @@ fun CvEditorScreen(vm: AppViewModel, cvId: String, go: (Screen) -> Unit, back: (
                 }
             }
             when (tab) {
-                0 -> if (showPreview) previewPane() else ContentTab(vm, cv, doc)
+                0 -> if (showPreview) previewPane() else ContentTab(vm, cv, doc, go)
                 1 -> if (showPreview) previewPane() else DesignTab(vm, cv)
-                // A missing field is tappable and takes the user to the editor it belongs to, rather than naming a
-                // field they then have to hunt for. It lands on the content tab; it does not scroll to the field yet.
-                else -> CheckPanel(vm, cvId, { go(Screen.Ats(cvId)) }, { tab = 0 })
+                // Known finding/missing paths open the correct editor; unknown paths stay on the content tab.
+                else -> CheckPanel(vm, cvId, { go(Screen.Ats(cvId)) }, { path ->
+                    val target = cvFindingDestination(doc, cv, path)
+                    if (target != null) go(target) else { tab = 0; showPreview = false }
+                })
             }
         }
     }
@@ -290,7 +295,7 @@ private fun PersonalFieldRow(label: String, sensitive: Boolean, shown: Boolean, 
 }
 
 @Composable
-private fun ContentTab(vm: AppViewModel, cv: CvView, doc: CvDocument) {
+private fun ContentTab(vm: AppViewModel, cv: CvView, doc: CvDocument, go: (Screen) -> Unit) {
     val env = LocalEnv.current
     val tk = env.tokens
     val id = cv.id
@@ -306,6 +311,9 @@ private fun ContentTab(vm: AppViewModel, cv: CvView, doc: CvDocument) {
         item {
             SectionCard {
                 RowTitle(env.t("ui.profile.personal"))
+                Muted(env.t("ui.cv.sharedContentNotice"))
+                SecondaryButton(env.t("ui.cv.editPersonal"), { go(Screen.ProfilePersonalFromCv(cv.locale)) },
+                    Modifier.fillMaxWidth().testTag("cv.editor.edit.personal"))
                 Muted(env.t("ui.cv.includeHint"))
                 Muted(env.t("ui.cv.sensitiveNote"))
                 val p = doc.profile.personal
@@ -354,6 +362,10 @@ private fun ContentTab(vm: AppViewModel, cv: CvView, doc: CvDocument) {
                         )
                     }.semantics { contentDescription = env.t("ui.cv.dragHandle") })
                     RowTitle(name, Modifier.weight(1f))
+                }
+                cvSectionDestination(cv, s)?.let { target ->
+                    SecondaryButton(env.t("ui.cv.editSection", name), { go(target) },
+                        Modifier.fillMaxWidth().testTag("cv.editor.edit.section.${s.id}"))
                 }
                 // The three controls get their own line. Sharing one row with the title squeezed it to a few characters
                 // at 320dp and broke section names mid-word ("Summa ry", "Experie nce"), and at the largest system font

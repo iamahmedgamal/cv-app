@@ -62,6 +62,9 @@ private fun suggestDomainFor(kind: String, field: String): String? = when ("$kin
     "education.field" -> "majors"; "skills.name" -> "skills"; "languages.name" -> "languages"; else -> null
 }
 
+private fun profileWritingLocale(vm: AppViewModel, requested: String?): String =
+    requested?.takeIf { code -> vm.strings.locales.any { it.code == code && it.tier <= 2 } } ?: vm.uiLang.value
+
 @Composable
 fun EditLangRow(vm: AppViewModel, current: String, onSelect: (String) -> Unit) {
     val env = LocalEnv.current
@@ -137,11 +140,11 @@ fun ProfileHub(vm: AppViewModel, go: (Screen) -> Unit, back: () -> Unit) {
 }
 
 @Composable
-fun PersonalEditor(vm: AppViewModel, back: () -> Unit) {
+fun PersonalEditor(vm: AppViewModel, back: () -> Unit, initialLocale: String? = null) {
     val env = LocalEnv.current
     val doc by vm.doc.collectAsState()
     val save by vm.saveState.collectAsState()
-    var loc by remember { mutableStateOf(vm.uiLang.value) }
+    var loc by rememberSaveable(initialLocale) { mutableStateOf(profileWritingLocale(vm, initialLocale)) }
     val p = personalJson(doc)
     var linkEditorOpen by rememberSaveable { mutableStateOf(false) }
     var editingLinkId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -161,6 +164,7 @@ fun PersonalEditor(vm: AppViewModel, back: () -> Unit) {
     }
     Page(env.t("ui.profile.personal"), back, actions = { SaveBadge(save) }) { pad ->
         ListPage(pad) {
+            if (initialLocale != null) item { Muted(env.t("ui.profile.intro")) }
             item { EditLangRow(vm, loc) { loc = it } }
             item {
                 SectionCard {
@@ -253,15 +257,16 @@ fun downscale(bytes: ByteArray): ByteArray {
 
 
 @Composable
-fun ProfileList(vm: AppViewModel, key: String, go: (Screen) -> Unit, back: () -> Unit) {
+fun ProfileList(vm: AppViewModel, key: String, go: (Screen) -> Unit, back: () -> Unit, initialLocale: String? = null) {
     val env = LocalEnv.current
     val doc by vm.doc.collectAsState()
     val save by vm.saveState.collectAsState()
-    var loc by remember { mutableStateOf(vm.uiLang.value) }
+    var loc by rememberSaveable(initialLocale) { mutableStateOf(profileWritingLocale(vm, initialLocale)) }
     val kind = if (key.startsWith("custom/")) "custom" else key
     val title = if (kind == "custom") env.t("ui.profile.customSection") else env.t("section.$kind")
     Page(title, back, actions = { SaveBadge(save) }) { pad ->
         ListPage(pad) {
+            if (initialLocale != null) item { Muted(env.t("ui.profile.intro")) }
             item { EditLangRow(vm, loc) { loc = it } }
             if (kind == "summary") {
                 item {
@@ -277,12 +282,12 @@ fun ProfileList(vm: AppViewModel, key: String, go: (Screen) -> Unit, back: () ->
                     val o = itemJson(doc, key, id)
                     val f = SchemaInfo.itemTitleField(kind)
                     val shown = lt(o, f, loc).ifEmpty { (o?.get(f) as? JsonObject)?.values?.firstOrNull()?.jsonPrimitive?.content ?: env.t("ui.profile.untitled") }
-                    SectionCard { ClickRow({ go(Screen.ProfileItem(key, id)) }) {
-                        RowTitle(shown, Modifier.weight(1f))
+                    SectionCard { ClickRow({ go(Screen.ProfileItem(key, id, loc)) }) {
+                        RowTitle(shown, Modifier.weight(1f)); Chevron()
                     } }
                 }
                 item { PrimaryButton(env.t("ui.profile.addItem"), {
-                    var nid = ""; vm.edit(null) { d -> val (nd, i) = Edit.addItem(d, key); nid = i; nd }; go(Screen.ProfileItem(key, nid))
+                    var nid = ""; vm.edit(null) { d -> val (nd, i) = Edit.addItem(d, key); nid = i; nd }; go(Screen.ProfileItem(key, nid, loc))
                 }, Modifier.fillMaxWidth()) }
             }
         }
@@ -290,11 +295,11 @@ fun ProfileList(vm: AppViewModel, key: String, go: (Screen) -> Unit, back: () ->
 }
 
 @Composable
-fun ItemEditor(vm: AppViewModel, key: String, id: String, back: () -> Unit) {
+fun ItemEditor(vm: AppViewModel, key: String, id: String, back: () -> Unit, initialLocale: String? = null) {
     val env = LocalEnv.current
     val doc by vm.doc.collectAsState()
     val save by vm.saveState.collectAsState()
-    var loc by remember { mutableStateOf(vm.uiLang.value) }
+    var loc by rememberSaveable(initialLocale) { mutableStateOf(profileWritingLocale(vm, initialLocale)) }
     val kind = if (key.startsWith("custom/")) "custom" else key
     val o = itemJson(doc, key, id)
     Page(env.t(if (kind == "custom") "ui.profile.customSection" else "section.$kind"), back, actions = {
@@ -302,6 +307,7 @@ fun ItemEditor(vm: AppViewModel, key: String, id: String, back: () -> Unit) {
         AppIconButton(Icons.Default.Delete, env.t("ui.common.delete"), { vm.edit(null) { Edit.removeItem(it, key, id) }; back() })
     }) { pad ->
         ListPage(pad) {
+            if (initialLocale != null) item { Muted(env.t("ui.profile.intro")) }
             item { EditLangRow(vm, loc) { loc = it } }
             item {
                 SectionCard {

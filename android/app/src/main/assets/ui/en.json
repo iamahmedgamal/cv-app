@@ -268,5 +268,12 @@
   "ui.account.deleting": "Deleting…",
   "ui.account.deleteFailed": "Deletion did not finish. Some data may already have been erased. Check the connection and try again.",
   "ui.account.deleteAuthPending": "Your account data has been erased, but your sign-in account is not deleted yet. Finish account deletion without erasing data again.",
-  "ui.account.deleteAuthRetry": "Finish account deletion"
+  "ui.account.deleteAuthRetry": "Finish account deletion",
+  "ui.cv.quickPreview": "Quick preview",
+  "ui.cv.backToWrite": "Back to writing",
+  "ui.cv.backToDesign": "Back to design",
+  "ui.cv.quickPreviewNotice": "This is a quick layout preview. Export uses the print engine, so the final PDF may differ.",
+  "ui.cv.sharedContentNotice": "Edit your shared details here. Changes apply to all CVs that use them. Visibility choices below affect this CV only.",
+  "ui.cv.editPersonal": "Edit shared details",
+  "ui.cv.editSection": "Edit {0} (shared)"
 }

@@ -290,5 +290,12 @@
   "ui.account.deleting": "بيحذف…",
   "ui.account.deleteFailed": "الحذف ما كملش. ممكن بعض البيانات تكون اتمسحت. اتأكد من الاتصال وجرّب تاني.",
   "ui.account.deleteAuthPending": "بيانات الحساب اتمسحت. حساب تسجيل الدخول نفسه لسه ما اتحذفش. كمّل حذف الحساب، ومش هنعيد مسح بياناتك.",
-  "ui.account.deleteAuthRetry": "كمّل حذف الحساب"
+  "ui.account.deleteAuthRetry": "كمّل حذف الحساب",
+  "ui.cv.quickPreview": "معاينة سريعة",
+  "ui.cv.backToWrite": "الرجوع للكتابة",
+  "ui.cv.backToDesign": "الرجوع للتصميم",
+  "ui.cv.quickPreviewNotice": "دي معاينة سريعة للتصميم. الملف النهائي بيتصدّر بمحرك الطباعة، وممكن يختلف عن المعاينة.",
+  "ui.cv.sharedContentNotice": "عدّل بياناتك المشتركة من هنا؛ التعديل بيظهر في كل السير اللي بتستخدمها. اختيارات الإظهار تحت بتخص السيرة دي بس.",
+  "ui.cv.editPersonal": "تعديل البيانات المشتركة",
+  "ui.cv.editSection": "تعديل {0} (مشترك)"
 }
