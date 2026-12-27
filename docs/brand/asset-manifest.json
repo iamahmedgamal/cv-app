@@ -1,0 +1,408 @@
+{
+  "version": 3,
+  "originalBaseCommit": "be569382808073cde7571139062d59014dfaddca",
+  "originalBaseTree": "a3a0be218f7cd5d12b4bbbe2ffb5f7bc77ea0e7c",
+  "renderer": "Inkscape 1.4",
+  "files": [
+    {
+      "path": "branding/assets/adaptive-background.svg",
+      "role": "canonical original SVG",
+      "sha256": "9c1a14b614bcdecdc429d48d091778fb022d16e9c9e50c24072e409a02dba3b0",
+      "bytes": 201
+    },
+    {
+      "path": "branding/assets/adaptive-foreground.svg",
+      "role": "canonical original SVG",
+      "sha256": "8e4a60d508bf824a9893116d573764e27ea760b6d50b8d931b7ed4d394bc47a4",
+      "bytes": 267
+    },
+    {
+      "path": "branding/assets/adaptive-monochrome.svg",
+      "role": "canonical original SVG",
+      "sha256": "6f907fb0eff2e2c1ede528c43b353b299dcca147a783d805507f44f581f6ea35",
+      "bytes": 278
+    },
+    {
+      "path": "branding/assets/app-icon.svg",
+      "role": "canonical original SVG",
+      "sha256": "5c83ea66f48a7b90012d5a116f86ee63f145420b1aee8f4343f26e8f832778ea",
+      "bytes": 323
+    },
+    {
+      "path": "branding/assets/favicon.svg",
+      "role": "canonical original SVG",
+      "sha256": "80663e5a721de4d326c367e9b564038f0890d1efe74dad5bae292ec676cb0f49",
+      "bytes": 315
+    },
+    {
+      "path": "branding/assets/mark-forest.svg",
+      "role": "canonical original SVG",
+      "sha256": "2ca8fca6ac0f19500fda3458110d1702383f16e2f7e2d953aed05d5cf8c0e607",
+      "bytes": 252
+    },
+    {
+      "path": "branding/assets/mark-ink.svg",
+      "role": "canonical original SVG",
+      "sha256": "6d17370544e4faab1c31c614a4c59386adf7e3aa6c98c58dca2c97522895c99f",
+      "bytes": 252
+    },
+    {
+      "path": "branding/assets/mark-reverse.svg",
+      "role": "canonical original SVG",
+      "sha256": "5e86295c42e4450190880bcbb72fda86ceff7b498a32915c310b2daaeebcada4",
+      "bytes": 252
+    },
+    {
+      "path": "branding/assets/store-feature-graphic.svg",
+      "role": "canonical original SVG",
+      "sha256": "b8a2a5dd64ea356e8be021bcf84d002e8ee26931a2d3d42fe02548565f487c8c",
+      "bytes": 67654
+    },
+    {
+      "path": "branding/assets/wordmark-ar-forest.svg",
+      "role": "canonical original SVG",
+      "sha256": "821c11cf8c7e6a7a829ce9da956437cc2d3adf46b6cbc56a9a8e6c4c7fc942e8",
+      "bytes": 17181
+    },
+    {
+      "path": "branding/assets/wordmark-en-forest.svg",
+      "role": "canonical original SVG",
+      "sha256": "5b7808a11d89d513d2bdc5d2972cc6028284d4892b0a597ae2278927d9455ee7",
+      "bytes": 11424
+    },
+    {
+      "path": "branding/tokens.json",
+      "role": "canonical identity color, spacing and contrast tokens",
+      "sha256": "4efcc437cd800bd91af98cc02df0b05ab8089f5ef06af76fc652645d7f56d7c1",
+      "bytes": 1272
+    },
+    {
+      "path": "branding/BRAND-GUIDE.md",
+      "role": "original brand rationale",
+      "sha256": "ca850e7ce9d982aef7ad4c8a18e9c84bddb099b84721b8df46bd4c1262c52e40",
+      "bytes": 9381
+    },
+    {
+      "path": "store/icon-512.png",
+      "role": "original store square icon; pixel-identical re-export",
+      "sha256": "5f43f2645b3904ce56245eabd9fff4f67cd503ffd9c85e6e0c879b54a1defbd3",
+      "bytes": 3063,
+      "source": "branding/assets/app-icon.svg",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alphaRange": [
+        255,
+        255
+      ]
+    },
+    {
+      "path": "docs/brand/exports/adaptive-background-432.png",
+      "role": "Inkscape 1.4 source-faithful PNG export",
+      "sha256": "632c6391c638632b1928a4bfdee15ad0972a943c8025d81099585f6b60551b99",
+      "bytes": 1771,
+      "source": "branding/assets/adaptive-background.svg",
+      "width": 432,
+      "height": 432,
+      "mode": "RGBA",
+      "alphaRange": [
+        255,
+        255
+      ]
+    },
+    {
+      "path": "docs/brand/exports/adaptive-foreground-432.png",
+      "role": "Inkscape 1.4 source-faithful PNG export",
+      "sha256": "f9b6caa2b05aa4a72c1cfc815fa78dc9f63a3b070331c1d06617a9ae42000e4a",
+      "bytes": 2441,
+      "source": "branding/assets/adaptive-foreground.svg",
+      "width": 432,
+      "height": 432,
+      "mode": "RGBA",
+      "alphaRange": [
+        0,
+        255
+      ]
+    },
+    {
+      "path": "docs/brand/exports/adaptive-monochrome-432.png",
+      "role": "Inkscape 1.4 source-faithful PNG export",
+      "sha256": "60ab3fef6e49fe4fa4630894d9faf8360a1cec23e43043acbf724aa05e43eb70",
+      "bytes": 2334,
+      "source": "branding/assets/adaptive-monochrome.svg",
+      "width": 432,
+      "height": 432,
+      "mode": "RGBA",
+      "alphaRange": [
+        0,
+        255
+      ]
+    },
+    {
+      "path": "docs/brand/exports/app-icon-512.png",
+      "role": "Inkscape 1.4 source-faithful PNG export",
+      "sha256": "5f43f2645b3904ce56245eabd9fff4f67cd503ffd9c85e6e0c879b54a1defbd3",
+      "bytes": 3063,
+      "source": "branding/assets/app-icon.svg",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alphaRange": [
+        255,
+        255
+      ]
+    },
+    {
+      "path": "docs/brand/exports/favicon-16.png",
+      "role": "Inkscape 1.4 source-faithful PNG export",
+      "sha256": "691ed4e19907ff9919a21b0582d57f62803654de6c6beb47a75a4ce3377adb6e",
+      "bytes": 453,
+      "source": "branding/assets/favicon.svg",
+      "width": 16,
+      "height": 16,
+      "mode": "RGBA",
+      "alphaRange": [
+        30,
+        255
+      ]
+    },
+    {
+      "path": "docs/brand/exports/favicon-32.png",
+      "role": "Inkscape 1.4 source-faithful PNG export",
+      "sha256": "7ae798ff07ae5aa14511184c4b6df96bd1a0b676510790c16b094f40e544a490",
+      "bytes": 618,
+      "source": "branding/assets/favicon.svg",
+      "width": 32,
+      "height": 32,
+      "mode": "RGBA",
+      "alphaRange": [
+        0,
+        255
+      ]
+    },
+    {
+      "path": "docs/brand/exports/mark-forest-512.png",
+      "role": "Inkscape 1.4 source-faithful PNG export",
+      "sha256": "1cbc0b17de5bf536540ad8e57e89c234d81150c84e9689fe62a56ed181f81df3",
+      "bytes": 3489,
+      "source": "branding/assets/mark-forest.svg",
+      "width": 512,
+      "height": 486,
+      "mode": "RGBA",
+      "alphaRange": [
+        0,
+        255
+      ]
+    },
+    {
+      "path": "docs/brand/exports/mark-ink-512.png",
+      "role": "Inkscape 1.4 source-faithful PNG export",
+      "sha256": "64e3bc58aa1ebcc05f4b7f6c3084f823fd6970c112554408a220dede11faa798",
+      "bytes": 3473,
+      "source": "branding/assets/mark-ink.svg",
+      "width": 512,
+      "height": 486,
+      "mode": "RGBA",
+      "alphaRange": [
+        0,
+        255
+      ]
+    },
+    {
+      "path": "docs/brand/exports/mark-reverse-512.png",
+      "role": "Inkscape 1.4 source-faithful PNG export",
+      "sha256": "ac589ab47522c5dc180d39c553945fd6bb8fe87309d8514743f36e2f849c1bd7",
+      "bytes": 3439,
+      "source": "branding/assets/mark-reverse.svg",
+      "width": 512,
+      "height": 486,
+      "mode": "RGBA",
+      "alphaRange": [
+        0,
+        255
+      ]
+    },
+    {
+      "path": "docs/brand/exports/store-feature-graphic-1024.png",
+      "role": "Inkscape 1.4 source-faithful PNG export",
+      "sha256": "7480f927ea8faad89405924195e7f4087f8dda02f9493b043d54d9f3165432a2",
+      "bytes": 44005,
+      "source": "branding/assets/store-feature-graphic.svg",
+      "width": 1024,
+      "height": 500,
+      "mode": "RGBA",
+      "alphaRange": [
+        255,
+        255
+      ]
+    },
+    {
+      "path": "docs/brand/exports/wordmark-ar-forest-1200.png",
+      "role": "Inkscape 1.4 source-faithful PNG export",
+      "sha256": "d8d743cd4ed6c3ee8d5e40bbcb25090c1052ccf0dafccb911f0a4f55a08ab3f4",
+      "bytes": 32418,
+      "source": "branding/assets/wordmark-ar-forest.svg",
+      "width": 1200,
+      "height": 324,
+      "mode": "RGBA",
+      "alphaRange": [
+        0,
+        255
+      ]
+    },
+    {
+      "path": "docs/brand/exports/wordmark-en-forest-1200.png",
+      "role": "Inkscape 1.4 source-faithful PNG export",
+      "sha256": "be704838a66bb6f4072436a9ab71a3fd066e3dc4233ba927d16f7d2fd996ffa9",
+      "bytes": 29149,
+      "source": "branding/assets/wordmark-en-forest.svg",
+      "width": 1200,
+      "height": 353,
+      "mode": "RGBA",
+      "alphaRange": [
+        0,
+        255
+      ]
+    },
+    {
+      "path": "docs/brand/references/identity-board-v3.png",
+      "role": "original approved concept board; not screenshot",
+      "sha256": "9ebb256120c0cac9c090e16b0ac32933378256ff7ba07fcb631dd28e54f4b49d",
+      "bytes": 141397,
+      "width": 1480,
+      "height": 1040,
+      "mode": "RGBA",
+      "alphaRange": [
+        255,
+        255
+      ]
+    },
+    {
+      "path": "docs/brand/references/native-previous-qa-contact-sheet.jpg",
+      "role": "actual earlier synthetic QA capture; not production marketing",
+      "sha256": "b9f0340acf44cd338e329afe497c9700d437a0d381b7e40615fad132ecc285d7",
+      "bytes": 258871,
+      "width": 1200,
+      "height": 1740,
+      "mode": "RGB"
+    },
+    {
+      "path": "docs/brand/references/web-ar-320-light-editor.png",
+      "role": "actual earlier synthetic QA capture; not production marketing",
+      "sha256": "b25d2b481852163a0e30e5d3a939f4ed3ed83c53ff1566ce2ab4a201a0a6c82b",
+      "bytes": 32667,
+      "width": 320,
+      "height": 700,
+      "mode": "RGB"
+    },
+    {
+      "path": "docs/brand/references/web-ar-390-dark-preview.png",
+      "role": "actual earlier synthetic QA capture; not production marketing",
+      "sha256": "20d11069e0e54af2f9e73cf4cd1879d953e5cc13129066ebc323705918eef050",
+      "bytes": 24276,
+      "width": 390,
+      "height": 844,
+      "mode": "RGB"
+    },
+    {
+      "path": "docs/brand/references/web-en-1440-light-editor.png",
+      "role": "actual earlier synthetic QA capture; not production marketing",
+      "sha256": "48396ae78e77fe5c8592ac326243bacfabe20ac48da48562921ff31ee2094e05",
+      "bytes": 59480,
+      "width": 1440,
+      "height": 900,
+      "mode": "RGB"
+    },
+    {
+      "path": "docs/brand/references/web-en-320-template.png",
+      "role": "actual earlier synthetic QA capture; not production marketing",
+      "sha256": "2af61e8489d915d32e7098c6a43c7539bdaa4619f978d8637e5f5590437b0924",
+      "bytes": 27379,
+      "width": 320,
+      "height": 700,
+      "mode": "RGB"
+    },
+    {
+      "path": "web/public/brand/mark-forest.svg",
+      "role": "runtime web copy",
+      "sha256": "2ca8fca6ac0f19500fda3458110d1702383f16e2f7e2d953aed05d5cf8c0e607",
+      "bytes": 252,
+      "source": "branding/assets/mark-forest.svg"
+    },
+    {
+      "path": "web/public/brand/wordmark-ar-forest.svg",
+      "role": "runtime web copy",
+      "sha256": "821c11cf8c7e6a7a829ce9da956437cc2d3adf46b6cbc56a9a8e6c4c7fc942e8",
+      "bytes": 17181,
+      "source": "branding/assets/wordmark-ar-forest.svg"
+    },
+    {
+      "path": "web/public/brand/wordmark-en-forest.svg",
+      "role": "runtime web copy",
+      "sha256": "5b7808a11d89d513d2bdc5d2972cc6028284d4892b0a597ae2278927d9455ee7",
+      "bytes": 11424,
+      "source": "branding/assets/wordmark-en-forest.svg"
+    },
+    {
+      "path": "web/public/favicon.svg",
+      "role": "runtime web copy",
+      "sha256": "80663e5a721de4d326c367e9b564038f0890d1efe74dad5bae292ec676cb0f49",
+      "bytes": 315,
+      "source": "branding/assets/favicon.svg"
+    },
+    {
+      "path": "android/app/src/main/res/drawable/cvlineo_launcher_background.xml",
+      "role": "runtime Android vector / adaptive resource",
+      "sha256": "f43f17d885142db663acc6bd69e69f924f2b4f9b307fe1009d583005c1a75251",
+      "bytes": 133,
+      "source": "branding/assets/adaptive-background.svg"
+    },
+    {
+      "path": "android/app/src/main/res/drawable/cvlineo_launcher_foreground.xml",
+      "role": "runtime Android vector / adaptive resource",
+      "sha256": "15e6f7fd6ea531bedea59006b991f14aeae2353bc65fc64a6bf66ae9d4c578eb",
+      "bytes": 425,
+      "source": "branding/assets/adaptive-foreground.svg"
+    },
+    {
+      "path": "android/app/src/main/res/drawable/cvlineo_launcher_monochrome.xml",
+      "role": "runtime Android vector / adaptive resource",
+      "sha256": "139177526cf52f0ac2dd4a8b37a9b89b46068fc0caa61c5121a6fdd3ffead8e0",
+      "bytes": 425,
+      "source": "branding/assets/adaptive-monochrome.svg"
+    },
+    {
+      "path": "android/app/src/main/res/drawable/ic_launcher.xml",
+      "role": "runtime Android vector / adaptive resource",
+      "sha256": "4437d7200ebf0e68f4349c56bfe83066616fd6ad7c4c208ce1e2303ba55b4a82",
+      "bytes": 497,
+      "source": "branding/assets/app-icon.svg"
+    },
+    {
+      "path": "android/app/src/main/res/drawable-v26/ic_launcher.xml",
+      "role": "runtime Android vector / adaptive resource",
+      "sha256": "8eaa8ce47a5aa12b1724135d662e9c0b6c41e986c64b6afa596609d2e4acea55",
+      "bytes": 242,
+      "source": "branding/assets/adaptive-foreground.svg"
+    },
+    {
+      "path": "android/app/src/main/res/drawable-v33/ic_launcher.xml",
+      "role": "runtime Android vector / adaptive resource",
+      "sha256": "e85d49d919e8c1b237c0dccd49706b3169844165d73f3c562eb28a7320a45243",
+      "bytes": 317,
+      "source": "branding/assets/adaptive-monochrome.svg"
+    },
+    {
+      "path": "android/app/src/main/res/font/ibm_plex_sans_arabic_regular.ttf",
+      "role": "existing shared UI font, not PDF font",
+      "sha256": "8e0f1046c736bf939d4939ee3ae0116acf61cbcd6592deae7656761627080981",
+      "bytes": 236708
+    },
+    {
+      "path": "android/app/src/main/res/font/ibm_plex_sans_arabic_bold.ttf",
+      "role": "existing shared UI font, not PDF font",
+      "sha256": "b74f809dead12442ed56e02a12c3bcc02076c9ad4e32f17d0a9ca6fc1aafc89e",
+      "bytes": 247896
+    }
+  ]
+}
