@@ -3,6 +3,8 @@ package cv.app
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +43,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
@@ -200,7 +204,13 @@ internal fun LookPicker(vm: AppViewModel, cv: CvView) {
     val env = LocalEnv.current
     val tk = env.tokens
     val doc by vm.doc.collectAsState()
-    Column(Modifier.fillMaxWidth()) {
+    val activeLabel = vm.strings.find(env.lang, "ui.template.${cv.templateId}")
+    Column(Modifier.fillMaxWidth().selectableGroup()) {
+        activeLabel?.let { Muted(env.t("ui.cv.templateSelected", it)) }
+        Muted(env.t("ui.cv.templateAtsHint"), Modifier.padding(top = tk.space("s1").dp))
+        if (blankPage(vm.resolved(cv.id))) {
+            Muted(env.t("ui.cv.templateEmptyHint"), Modifier.padding(top = tk.space("s1").dp))
+        }
         for ((family, looks) in vm.lookFamilies) {
             Muted(env.t("ui.template.family.$family"), Modifier.padding(top = tk.space("s2").dp, bottom = tk.space("s1").dp))
             Row(
@@ -220,15 +230,19 @@ internal fun LookPicker(vm: AppViewModel, cv: CvView) {
                                 if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
                                 RoundedCornerShape(tk.radiusMd.dp),
                             )
-                            .clickable { vm.applyTemplate(cv.id, look) }
+                            .selectable(selected = selected, role = Role.RadioButton,
+                                onClick = { if (!selected) vm.applyTemplate(cv.id, look) })
                             .semantics { contentDescription = label }
                             .padding(tk.space("s1").dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Box(Modifier.fillMaxWidth().height(140.dp).background(env.colors.surface)) {
+                        // The page is a visual sketch, not another separately spoken CV per radio option.
+                        Box(Modifier.fillMaxWidth().height(140.dp).background(env.colors.surface).clearAndSetSemantics { }) {
                             CvPreview(resolved)
                         }
                         Text(label, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = tk.space("s1").dp))
+                        if (selected) Text(env.t("ui.cv.templateChosen"), color = env.colors.primary,
+                            style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
@@ -477,27 +491,48 @@ private fun DesignTab(vm: AppViewModel, cv: CvView) {
     val tk = env.tokens
     val id = cv.id
     fun styleStr(k: String) = (cv.style?.get(k) as? JsonPrimitive)?.content
+    val route = if (BuildConfig.CV_VERSIONED_EXPORT) VersionedResolver.route(cv) else null
+    val selected = route as? LayoutVersion.Route.Selected
+    val templateFirst = !BuildConfig.CV_VERSIONED_EXPORT || selected != null
+    val templateCard: @Composable () -> Unit = { SectionCard {
+        RowTitle(env.t("ui.cv.template"))
+        LookPicker(vm, cv)
+    } }
+    val layoutCard: @Composable () -> Unit = { SectionCard {
+        val ar = env.lang == "ar"
+        var pending by remember(cv.id) { mutableStateOf<Pair<String,String>?>(null) }
+        fun choose(v:String,variant:String) {
+            if (selected?.let { it.version==v && it.variant==variant }==true) return
+            if (cv.render!=null) pending=v to variant else vm.chooseLayout(id,v,variant)
+        }
+        RowTitle(env.t("ui.cv.layoutCompatibility"))
+        Muted(env.t(if (selected == null) "ui.cv.layoutOriginHint" else "ui.cv.layoutPinnedHint"))
+        // ATS v2 stays readable for existing pinned documents; never offer it to new or unresolved CVs.
+        val options = buildList {
+            add("native-legacy" to env.t("ui.cv.layoutAndroid"))
+            add("web-legacy" to env.t("ui.cv.layoutWeb"))
+            if (selected?.version=="ats-v2") add("ats-v2" to env.t("ui.cv.layoutOlderAts"))
+            add("ats-v3" to env.t("ui.cv.layoutNewTest"))
+        }
+        ChipRow(options, selected?.version ?: "") { v ->
+            choose(v, if(v=="native-legacy")"a" else selected?.variant?:"b")
+        }
+        if(selected==null) Muted(if((route as? LayoutVersion.Route.Blocked)?.reason=="unsupported-template")
+            env.t("ui.cv.layoutNeedsTemplate") else env.t("ui.cv.layoutNeedsChoice"))
+        else if(selected.version!="native-legacy") {
+            RowTitle(env.t("ui.cv.layoutAppearance"))
+            ChipRow(listOf("a" to env.t("ui.cv.layoutAppearanceA"), "b" to env.t("ui.cv.layoutAppearanceB")),selected.variant) { v -> choose(selected.version,v) }
+        }
+        pending?.let{(v,variant)->androidx.compose.material3.AlertDialog(
+            onDismissRequest={pending=null},text={Text(if(ar)"سيُعاد حساب التصميم مع الاحتفاظ بالمحتوى." else "Recalculate the layout while keeping your CV content?")},
+            confirmButton={androidx.compose.material3.TextButton(onClick={pending=null;vm.chooseLayout(id,v,variant)}){Text(if(ar)"متابعة" else "Continue")}},
+            dismissButton={androidx.compose.material3.TextButton(onClick={pending=null}){Text(if(ar)"إلغاء" else "Cancel")}})
+        }
+    } }
     ListPage(androidx.compose.foundation.layout.PaddingValues(0.dp)) {
-        if(BuildConfig.CV_VERSIONED_EXPORT) item { SectionCard {
-            val route=VersionedResolver.route(cv)
-            val selected=route as? LayoutVersion.Route.Selected
-            val ar=env.lang=="ar"
-            var pending by remember(cv.id){mutableStateOf<Pair<String,String>?>(null)}
-            fun choose(v:String,variant:String){if(selected?.let{it.version==v&&it.variant==variant}==true)return;if(cv.render!=null)pending=v to variant else vm.chooseLayout(id,v,variant)}
-            RowTitle(if(ar)"إصدار التصميم" else "Layout version")
-            ChipRow(listOf("native-legacy" to (if(ar)"التطبيق السابق" else "Previous Android"),"web-legacy" to (if(ar)"الموقع السابق" else "Previous website"),"ats-v3" to (if(ar)"التصميم الجديد (تجريبي)" else "New layout (test)")),selected?.version?:""){v->choose(v,if(v=="native-legacy")"a" else selected?.variant?:"b")}
-            if(selected==null)Muted(if((route as? LayoutVersion.Route.Blocked)?.reason=="unsupported-template"){if(ar)"اختر قالبًا معروفًا أولاً، ثم إصدار التصميم." else "Choose a supported template first, then its layout version."}else if(ar)"اختر التصميم الأصلي قبل تصدير السيرة." else "Choose the original layout before export.")
-            else if(selected.version!="native-legacy")ChipRow(listOf("a" to "A","b" to "B"),selected.variant){v->choose(selected.version,v)}
-            pending?.let{(v,variant)->androidx.compose.material3.AlertDialog(
-                onDismissRequest={pending=null},text={Text(if(ar)"سيُعاد حساب التصميم مع الاحتفاظ بالمحتوى." else "Recalculate the layout while keeping your CV content?")},
-                confirmButton={androidx.compose.material3.TextButton(onClick={pending=null;vm.chooseLayout(id,v,variant)}){Text(if(ar)"متابعة" else "Continue")}},
-                dismissButton={androidx.compose.material3.TextButton(onClick={pending=null}){Text(if(ar)"إلغاء" else "Cancel")}})
-            }
-        } }
-        item { SectionCard {
-            RowTitle(env.t("ui.cv.template"))
-            LookPicker(vm, cv)
-        } }
+        if (templateFirst) item(key = "template") { templateCard() }
+        if (BuildConfig.CV_VERSIONED_EXPORT) item(key = "layout-compatibility") { layoutCard() }
+        if (!templateFirst) item(key = "template") { templateCard() }
         item { SectionCard {
             RowTitle(env.t("ui.cv.preset"))
             ChipRow(SchemaInfo.presets.map { it to env.t("ui.preset.$it") }, cv.preset ?: "custom") { v -> vm.edit(id) { Edit.setPreset(it, id, v) } }

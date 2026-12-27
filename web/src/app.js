@@ -4,7 +4,7 @@
 import { APP_NAME, APP_VERSION, displayBrand } from './brand.js';
 import { onboardingDestination } from './onboarding-gate.js';
 import { loadDoc, saveDoc, blankDoc, currentCv, SECTION_KINDS, uid, watchSaveState, clearLocalDoc, normalizeDoc, beginLocalRestore, commitLocalRestore, withLocalDocumentLock, flushPendingDoc, localDocumentCurrent } from './doc.js';
-import { SIX_TEMPLATES, templateMeta, atsCheck, keywordMatch, duplicateCv, languageTwin, deleteCv, importStartsTicked, arrangeImportedSection, mergeImportedSection, jsonBackup, parseBackup, docxBytes } from './studio.js';
+import { SIX_TEMPLATES, templateMeta, atsCheck, atsTemplateRisk, keywordMatch, duplicateCv, languageTwin, deleteCv, importStartsTicked, arrangeImportedSection, mergeImportedSection, jsonBackup, parseBackup, docxBytes } from './studio.js';
 import { resolve, PRESETS as PRESET_DEFAULTS } from './resolve.generated.js';
 import { resolveVersioned, markAmbiguousLayouts, releaseSnapshotForEdit } from './layout-resolve.js';
 import { layoutRoute } from '../../contracts/layout-versions/route.mjs';
@@ -625,10 +625,12 @@ function templatePicker() {
     !TEMPLATES.some(t=>t.id===c.templateId)?h('p',{class:'import-hint'},(ar?'القالب السابق المحفوظ: ':'Saved previous template: ')+templateLabel(c.templateId)):null,
     h('div', { class: 'tpl-grid' }, TEMPLATES.map(tpl => {
       const on = c.templateId === tpl.id;
+      const risk = atsTemplateRisk(c, tpl.id);
+      const badge = (ar ? {simple:'ترتيب بسيط',check:'راجع الترويسة',complex:'تصميم مركّب',unknown:'اختر الإصدار'} : {simple:'Simple layout',check:'Check header',complex:'Complex layout',unknown:'Choose version'})[risk];
       return h('button', { class: `tpl${on ? ' on' : ''}`, 'aria-pressed': String(on), title: tpl.note[uiLang] || tpl.note.en, onclick: () => { if(c.templateId===tpl.id)return; if(c.render&&!window.confirm(ar?'هل تريد تغيير تصميم النسخة المحفوظة؟':'Change the saved CV layout?'))return; if(!releaseSnapshotForEdit(c)){delete c.render;c.style.layoutVersion='choice-required';delete c.style.variant;} c.templateId = tpl.id; touch(false); rerender(); } },
         h('span', { class: `mini-cv mini-${tpl.kind}`, style: `--look:${tpl.colour}`, 'aria-hidden':'true' }, h('i',{}),h('i',{}),h('i',{})),
         h('span', { class: 'tpl-name' }, tpl.name[uiLang] || tpl.name.en),
-        h('span', { class: `ats-badge ${tpl.ats}` }, tpl.ats === 'safe' ? 'ATS ✓' : tpl.ats === 'caution' ? 'ATS !' : 'ATS ✕'));
+        h('span', { class: `ats-badge ${risk === 'simple' ? 'safe' : 'caution'}` }, badge));
     })),
     h('div', { class: 'variant-row' },
       h('span', { class: 'field-label' }, uiLang === 'ar' ? 'الشكل' : 'Look'),
@@ -636,7 +638,8 @@ function templatePicker() {
         const on = route.status==='ok'&&route.variant===v;
         return h('button', { class: `variant${on ? ' on' : ''}`, disabled:route.status!=='ok'||(route.version==='native-legacy'&&v==='b'),onclick: () => { if(route.variant===v)return;if(c.render&&!window.confirm(ar?'هل تريد تغيير تصميم النسخة المحفوظة؟':'Change the saved CV layout?'))return;if(!releaseSnapshotForEdit(c))return;c.style.variant=v;touch(false); rerender(); schedulePreview(); } }, label);
       })),
-    h('p', { class: `tpl-note${meta.ats !== 'safe' ? ' warn' : ''}` }, meta.note[uiLang] || meta.note.en));
+    h('p', { class: `tpl-note${atsTemplateRisk(c) !== 'simple' ? ' warn' : ''}` }, meta.note[uiLang] || meta.note.en),
+    atsTemplateRisk(c)==='check' ? h('p',{class:'import-hint warn-text'}, ar ? 'بيانات التواصل الطويلة ممكن تفصل الاسم في الشكل ب. الشكل أ أبسط للتقديم.' : 'Long contact details can split the name in Look B. Look A is simpler for applications.') : null);
 }
 
 function versionsCard() {
@@ -668,21 +671,24 @@ function versionsCard() {
 }
 
 const ATS_TEXT = {
-  ar: { title: 'فحص ATS — ما تراه أنظمة الفرز', template: 'ترتيب قراءة القالب', photo: 'الصورة (كثير من الأنظمة تتجاهلها، وبعض الجهات ترفضها)', contact: 'البريد والهاتف كنص في متن السيرة', name: 'الاسم كنص قابل للبحث', headings: 'عناوين أقسام قياسية', order: 'ترتيب أقسام متوقع', pages: 'عدد الصفحات (صفحة أو صفحتان)', dates: 'تواريخ الخبرة مكتملة', skills: 'مهارات مذكورة صراحة', textlayer: 'نص PDF قابل للنسخ والبحث — ليس صورة', ok: 'تمام', warn: 'انتبه', bad: 'مشكلة', unknown: 'يُقاس بعد تحميل PDF',
+  ar: { title: 'مراجعة قبل التقديم — بدون ضمان ATS', template: 'بساطة تصميم القالب', photo: 'الصورة (كثير من الأنظمة تتجاهلها، وبعض الجهات ترفضها)', contact: 'البريد والهاتف كنص في متن السيرة', name: 'الاسم موجود في النسخة المعروضة', headings: 'عناوين الأقسام المعروضة', order: 'ترتيب الأقسام في النسخة', pages: 'عدد الصفحات (حسب احتياج الوظيفة)', dates: 'تواريخ الخبرات المعروضة', skills: 'المهارات المعروضة', textlayer: 'عينات النص الظاهر في PDF (الموجودة/الإجمالي)', ok: 'تمام', warn: 'انتبه', bad: 'مشكلة', unknown: 'لم يُقَس',
     job: 'الصق إعلان الوظيفة لمطابقة الكلمات المفتاحية', matched: 'موجودة في سيرتك', missing: 'غير موجودة — أضف ما ينطبق عليك فعلًا فقط' },
-  en: { title: 'ATS check — what screening systems see', template: 'Template reading order', photo: 'Photo (many systems ignore it, some employers reject it)', contact: 'Email and phone as body text', name: 'Name as searchable text', headings: 'Standard section headings', order: 'Expected section order', pages: 'Page count (one or two)', dates: 'Experience dates complete', skills: 'Skills named explicitly', textlayer: 'PDF text is copyable and searchable — not an image', ok: 'OK', warn: 'Check', bad: 'Problem', unknown: 'measured after PDF download',
+  en: { title: 'Application preflight — no ATS guarantee', template: 'Layout simplicity', photo: 'Photo (many systems ignore it, some employers reject it)', contact: 'Email and phone as body text', name: 'Name in the visible CV', headings: 'Displayed section headings', order: 'Order of displayed sections', pages: 'Page count (role-dependent)', dates: 'Dates of displayed experience', skills: 'Displayed skills', textlayer: 'Visible PDF text samples (found/total)', ok: 'OK', warn: 'Check', bad: 'Problem', unknown: 'Not measured',
     job: 'Paste the job post to match keywords', matched: 'in your CV', missing: 'not in your CV — add only what truly applies to you' },
 };
 function atsCard() {
   const ar = uiLang === 'ar';
   const T = ATS_TEXT[uiLang] || ATS_TEXT.en;
-  const checks = atsCheck({ doc, cv: cv(), pageCount: lastPages, pdfText: lastPdfText });
-  const kw = jobPosting.trim() ? keywordMatch(doc, cv(), jobPosting) : null;
+  let resolved=null;
+  try { resolved=resolveVersioned(doc,cvId,'web-local'); } catch { /* unresolved layout: no content claim */ }
+  const checks = atsCheck({ doc, cv: cv(), resolved, pageCount: renderedRevision===previewRevision?lastPages:0, pdfText: lastPdfText });
+  const kw = jobPosting.trim() && resolved ? keywordMatch(resolved, jobPosting) : null;
   const area = h('textarea', { class: 'field-input cover-posting', placeholder: T.job, dir: 'auto' });
   area.value = jobPosting;
   area.addEventListener('change', () => { jobPosting = area.value; rerender(); });
   return h('section', { class: 'card ats-card', id: 'ats-card' },
     h('h2', {}, T.title),
+    h('p',{class:'import-hint'},ar?'دي مراجعة للنص والترتيب، مش تقييم من نظام توظيف. لو النص العربي اتقرا بترتيب مختلف، جرّب Word أو النص العادي.':'These are text and layout checks, not a hiring-system score. If Arabic extracts out of order, try Word or plain text.'),
     h('ul', { class: 'ats-list' }, checks.map(c =>
       h('li', { class: `ats-item ${c.level}` },
         h('span', { class: 'ats-mark' }, c.level === 'ok' ? '✓' : c.level === 'warn' ? '!' : c.level === 'bad' ? '✕' : '?'),

@@ -1,3 +1,4 @@
+import {FOOTER_DERIVED_SHA256} from '../src/footer-policy.js';
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -50,7 +51,7 @@ async function run(lang,version,variant,showPhoto,template="clean-1",expectPhoto
   const encoded=await p.evaluate(async()=>{const b=new Uint8Array(await window.__pdfs[0].arrayBuffer());let s='';for(const v of b)s+=String.fromCharCode(v);return btoa(s)});
   const f=path.join(out,lang+'-'+version+'-'+variant+'-'+template+'-'+showPhoto+'.pdf');fs.writeFileSync(f,Buffer.from(encoded,'base64'));
   const info=execFileSync('pdfinfo',[f],{encoding:'utf8'}), text=execFileSync('pdftotext',[f,'-'],{encoding:'utf8'});
-  assert.ok(info.includes('tpl-'+manifest.versions[version].sha256.slice(0,12)),info);
+  assert.ok(info.includes('tpl-'+FOOTER_DERIVED_SHA256[version].slice(0,12)),info);
   assert.equal(Number(info.match(/^Pages:\s+(\d+)/m)[1]),canvasCount);
   assert.ok(!/PRIVATE_SENTINEL/.test(text+info));
   const images=execFileSync('pdfimages',['-list',f],{encoding:'utf8'}).trim().split('\n').slice(2).filter(Boolean).length;
@@ -66,7 +67,7 @@ async function run(lang,version,variant,showPhoto,template="clean-1",expectPhoto
    await p.evaluate(()=>window.__pdfs=[]);await p.click('#download');await p.waitForFunction(()=>window.__pdfs.length===1);
    const changed=await p.evaluate(async()=>{const b=new Uint8Array(await window.__pdfs[0].arrayBuffer());let s='';for(const v of b)s+=String.fromCharCode(v);return btoa(s)});
    const next=f.replace('.pdf','-letter.pdf');fs.writeFileSync(next,Buffer.from(changed,'base64'));
-   const info2=execFileSync('pdfinfo',[next],{encoding:'utf8'});assert.match(info2,/Page size:\s+612 x 792 pts/);assert.ok(info2.includes('tpl-'+manifest.versions['native-legacy'].sha256.slice(0,12)));
+   const info2=execFileSync('pdfinfo',[next],{encoding:'utf8'});assert.match(info2,/Page size:\s+612 x 792 pts/);assert.ok(info2.includes('tpl-'+FOOTER_DERIVED_SHA256['native-legacy'].slice(0,12)));
    const stored=await p.evaluate(()=>JSON.parse(localStorage.getItem('cv-studio.document.v1')).cvs[0]);assert.equal(stored.templateId,template);
    console.log('ok',++n,lang,'explicit paper edit preserved native legacy template',template,'and rendered Letter');
   }

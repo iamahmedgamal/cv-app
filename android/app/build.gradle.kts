@@ -160,7 +160,8 @@ tasks.withType<Test>().configureEach {
         "com.cvapp.pdf.LongTokenRenderTest",
         "com.cvapp.pdf.AllCasesRenderTest",
         "app.cv.pdf.NativeLabRenderTest",
-        "app.cv.pdf.NativePhotoLabRenderTest"
+        "app.cv.pdf.NativePhotoLabRenderTest",
+        "app.cv.pdf.NativeFooterNameRenderTest"
     )
     val excluded = mutableListOf<String>()
     if (project.findProperty("importFixturesDir") == null) excluded += needsImportFixturesDir

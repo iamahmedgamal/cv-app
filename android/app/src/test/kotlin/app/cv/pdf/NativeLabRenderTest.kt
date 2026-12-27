@@ -28,7 +28,7 @@ class NativeLabRenderTest {
     }
     private fun extract(pdf: ByteArray): String {
         assertEquals("%PDF",String(pdf,0,4,Charsets.ISO_8859_1))
-        assertTrue(String(pdf,Charsets.ISO_8859_1).contains("tpl-"+PdfBundle.TEMPLATE_SHA_PREFIX))
+        assertTrue(String(pdf,Charsets.ISO_8859_1).contains("tpl-"+FooterNamePolicy.prepare(template).prefix))
         val file = File.createTempFile("cvlab-",".pdf")
         return try {
             file.writeBytes(pdf)

@@ -10,24 +10,22 @@ object JniBackend : TypstBackend, PhotoTypstBackend {
     /** Cleared when the library turns out not to export the footer-aware entry point: it is newer than the .so. */
     @Volatile private var footArg = true
 
-    private fun hash(template: String): String {
-        val full=FontPack.sha256(template.toByteArray(Charsets.UTF_8))
-        check(full in cv.core.LayoutVersion.hashes.values) { "Unknown layout template" };return full.take(12)
-    }
 
     override fun renderPhoto(template: String, data: String, level: Int, fonts: List<ByteArray>, foot: Int, photo: PhotoCandidate): Pair<ByteArray, Int> {
+        val prepared = FooterNamePolicy.prepare(template)
         val r = try {
-            TypstNative.renderLevelPhoto(template, data, level, fonts.toTypedArray(), hash(template), foot, photo.bytes, photo.sizeMm, photo.shape)
+            TypstNative.renderLevelPhoto(prepared.content, data, level, fonts.toTypedArray(), prepared.prefix, foot, photo.bytes, photo.sizeMm, photo.shape)
         } catch (e: UnsatisfiedLinkError) { throw PdfUnavailableException("Photo-enabled renderer unavailable") }
         catch (e: TypstRenderException) { throw PdfUnavailableException("Photo renderer refused the image") }
-        return NativePost.finish(r.pdf, hash(template)) to r.pageCount
+        return NativePost.finish(r.pdf, prepared.prefix) to r.pageCount
     }
 
     override fun render(template: String, data: String, level: Int, fonts: List<ByteArray>, foot: Int): Pair<ByteArray, Int> {
+        val prepared = FooterNamePolicy.prepare(template)
         val r = try {
             when {
-                footArg -> TypstNative.renderLevelFoot(template, data, level, fonts.toTypedArray(), hash(template), foot)
-                foot == 0 -> TypstNative.renderLevel(template, data, level, fonts.toTypedArray(), hash(template))
+                footArg -> TypstNative.renderLevelFoot(prepared.content, data, level, fonts.toTypedArray(), prepared.prefix, foot)
+                foot == 0 -> TypstNative.renderLevel(prepared.content, data, level, fonts.toTypedArray(), prepared.prefix)
                 else -> throw FooterStripUnsupported("this build of libcvtypst has no footer argument")
             }
         } catch (e: UnsatisfiedLinkError) {
@@ -36,9 +34,9 @@ object JniBackend : TypstBackend, PhotoTypstBackend {
             // catches FooterStripUnsupported and stops asking for a reserved strip. docs/OPEN-FOOTER-TWO-PASS.md.
             footArg = false
             if (foot != 0) throw FooterStripUnsupported("libcvtypst does not export renderLevelFoot")
-            TypstNative.renderLevel(template, data, level, fonts.toTypedArray(), hash(template))
+            TypstNative.renderLevel(prepared.content, data, level, fonts.toTypedArray(), prepared.prefix)
         } catch (e: TypstRenderException) { throw IllegalStateException("engine refused the render: " + e.message, e) }
-        return NativePost.finish(r.pdf, hash(template)) to r.pageCount
+        return NativePost.finish(r.pdf, prepared.prefix) to r.pageCount
     }
 }
 

@@ -47,7 +47,7 @@ class NativePhotoLabRenderTest {
         val f=File(output,"$name.native.pdf").apply{writeBytes(result.pdf)}
         assertEquals(expectPhoto,images(f)>0,"$name actual PDF image count")
         assertEquals(expectPhoto,result.photoSizeMm!=null,"$name reported image size")
-        assertTrue(String(result.pdf,Charsets.ISO_8859_1).contains("tpl-"+LayoutVersion.hashes.getValue(resolved.style["layoutVersion"]!!.jsonPrimitive.content).take(12)))
+        assertTrue(String(result.pdf,Charsets.ISO_8859_1).contains("tpl-"+FooterNamePolicy.prepare(File(contracts,"layout-versions/${resolved.style["layoutVersion"]!!.jsonPrimitive.content}.typ").readText()).prefix))
         val input=buildJsonObject{
             put("level",result.fitLevel);put("pages",result.pageCount);put("resolved",Codec.resolvedToElement(resolved))
         }
