@@ -1,4 +1,4 @@
-// Four fixed fictional cases from reviewed hosted fixture-data; no user inputs.
+// Fixed approved fictional examples only.
 export const FIXTURES={
   "final-1": {
     "locale": "ar",
@@ -25,28 +25,28 @@ export const FIXTURES={
       }
     ]
   },
-  "final-3": {
+  "final-2": {
     "locale": "ar",
     "facts": [
       {
         "id": "F1",
-        "text": "أصلحت جهازين تجريبيين",
+        "text": "أعددت 4 تقارير شهرية",
         "required": true
       },
       {
         "id": "F2",
-        "text": "ألعب كرة القدم في الإجازة",
+        "text": "راجعت الأرقام باستخدام إكسل",
         "required": false
       }
     ],
     "requirements": [
       {
         "id": "R1",
-        "text": "صيانة الأجهزة"
+        "text": "إعداد تقارير شهرية"
       },
       {
         "id": "R2",
-        "text": "إدارة المخزون"
+        "text": "قيادة فريق هندسي"
       }
     ]
   },
@@ -75,28 +75,28 @@ export const FIXTURES={
       }
     ]
   },
-  "final-9": {
+  "final-8": {
     "locale": "en",
     "facts": [
       {
         "id": "F1",
-        "text": "Repaired 2 demo devices",
+        "text": "Prepared 4 monthly reports",
         "required": true
       },
       {
         "id": "F2",
-        "text": "Played football on holidays",
+        "text": "Checked figures using Excel",
         "required": false
       }
     ],
     "requirements": [
       {
         "id": "R1",
-        "text": "device maintenance"
+        "text": "monthly reporting"
       },
       {
         "id": "R2",
-        "text": "inventory management"
+        "text": "engineering team leadership"
       }
     ]
   }
