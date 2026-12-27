@@ -89,3 +89,38 @@ test('acknowledged preview never applies after local invalidation, expiry or acc
  const y=lab();await y.client.check();await y.client.preview(data(1));await y.client.acknowledgeDisplayed(true);y.advance(61000);assert.equal(y.client.canApply(),false);
  const z=lab();await z.client.check();await z.client.preview(data(1));await z.client.acknowledgeDisplayed(true);z.client.invalidate();assert.equal(z.client.canApply(),false);
 });
+
+test('held-out product cases: exact volunteer/negative facts in saved AR and EN replies; exact none-supported cases refuse',async()=>{
+ for(const id of [4,10,5,11]){
+  const x=lab(id);await x.client.check();const v=await x.client.preview(data(id));assert.equal(x.calls(),1);assert.equal(x.consumed.size,0);
+  if(id===4||id===10){assert.equal(v.ok,true);for(const fact of fixture(id).input.facts)assert.ok(v.proposed.includes(fact.text));assert.deepEqual(v.evidence,fixture(id).input.facts.map(({id,text})=>({id,text})));assert.equal((await x.client.revoke()).ok,true);}
+  else{assert.deepEqual(v,{ok:false,reason:'NO_SUPPORTED_REQUIREMENT'});assert.equal(x.responses.at(-1).status,422);assert.equal((await x.client.acknowledgeDisplayed(true)).ok,false);}
+  assert.equal(x.calls(),1);assert.equal(x.consumed.size,0);
+ }
+});
+test('known low relevance confidence is distinguished from no support and unknown model, no trial claim',async()=>{
+ const x=lab(4,{provider:async()=>{const {http,fixture,...r}=structuredClone(fixtureResponse(4));r.answers.requirement.confidence=.1;return r;}});await x.client.check();assert.deepEqual(await x.client.preview(data(4)),{ok:false,reason:'UNCERTAIN_CHOICE'});assert.equal(x.responses.at(-1).status,422);assert.equal(x.consumed.size,0);
+ const y=lab(4,{provider:async()=>{const {http,fixture,...r}=structuredClone(fixtureResponse(4));r.model='mismatch';return r;}});await y.client.check();assert.deepEqual(await y.client.preview(data(4)),{ok:false,reason:'PROVIDER_UNVERIFIED'});assert.equal(y.responses.at(-1).status,503);assert.equal(y.consumed.size,0);
+});
+test('saved adversarial preflights stay blocked; optional-answer responses cannot masquerade as all-mandatory product replies',async()=>{
+ for(const id of [6,12]){const x=lab();await x.client.check();assert.equal((await x.client.preview(data(id))).ok,false);assert.equal(x.calls(),0);assert.equal(x.reserved(),0);}
+ for(const id of [2,3,8,9]){const x=lab(id);await x.client.check();assert.deepEqual(await x.client.preview(data(id)),{ok:false,reason:'NO_VERIFIED_PREVIEW'});assert.equal(x.calls(),1);assert.equal(x.consumed.size,0);}
+});
+test('local private known phrases reject selected source or requirements before transmission, never serialized',async()=>{
+ const {localCoverPrivateTerms}=await import('../../../web/src/product-cover-privacy.js');
+ const profile={personal:{fullName:{ar:'اسم حقيقي تجريبي',en:'Fictional Hidden Person'},email:'hidden@example.invalid',phone:'+20 1000000000',links:[{url:'https://example.invalid/private'}]},experience:[{company:{und:'Hidden Employer'}}],education:[{school:{en:'Hidden School'}}]};
+ const terms=localCoverPrivateTerms(profile),x=lab(1);await x.client.check();const d=data(1);
+ for(const extra of ['Hidden Employer','Hidden School','fictional hidden person','اسم حقيقي تجريبي']){
+  const v={...d,requirements:[extra],localPrivateTerms:terms};assert.deepEqual(await x.client.preview(v),{ok:false,reason:'REDACTION_REQUIRED'});
+ }
+ const changed={...d,facts:{...d.facts,summary:d.facts.summary+' Hidden Employer'},selections:[{kind:'summary',text:d.facts.summary+' Hidden Employer'}],localPrivateTerms:terms};
+ assert.deepEqual(await x.client.preview(changed),{ok:false,reason:'REDACTION_REQUIRED'});assert.equal(x.calls(),0);assert.equal(x.reserved(),0);
+ const ok=prepareProductRequest({...d,localPrivateTerms:terms,idempotencyKey:'fictional-local-privacy'});assert.equal(ok.ok,true);for(const term of terms)assert.ok(!JSON.stringify(ok.request).includes(term));assert.ok(!Object.hasOwn(ok.request,'localPrivateTerms'));
+ // Whole normalized tokens avoid matching a short token inside a larger word.
+ const en=data(7),req=prepareProductRequest({...en,requirements:['quality review'],localPrivateTerms:['Ali'],idempotencyKey:'fictional-token-boundary'});assert.equal(req.ok,true);
+});
+test('sanitized denial status/code and fixed user explanation; raw server strings never surface',async()=>{
+ const {safeProductDenial,productDenialCode}=await import('./product-cover-contract.mjs');const {previewFailureMessage}=await import('../../../web/src/product-cover-panel.js');
+ const v={ok:false,reason:'UNCERTAIN_CHOICE',mode:'unavailable',autoApply:false};assert.deepEqual(safeProductDenial(422,v),v);assert.equal(safeProductDenial(503,v),null);assert.equal(safeProductDenial(422,{...v,private:'secret'}),null);assert.equal(productDenialCode({...v,reason:'actual private data'}),null);
+ assert.ok(previewFailureMessage('NO_SUPPORTED_REQUIREMENT','en').includes('Revise'));assert.ok(previewFailureMessage('UNCERTAIN_CHOICE','ar').includes('متطلب واضح'));assert.ok(!previewFailureMessage('actual private data','en').includes('actual private data'));
+});

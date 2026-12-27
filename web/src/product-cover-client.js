@@ -1,5 +1,5 @@
 // Product client source. No provider, endpoint, auth credential or billing config here.
-import {PRODUCT_COVER_MODE,PRODUCT_PATH,exact,fail,prepareProductRequest,validProductPreview} from '../../services/ai-policy-lab/staging-ai-gate/product-cover-contract.mjs';
+import {PRODUCT_COVER_MODE,PRODUCT_PATH,exact,fail,prepareProductRequest,validProductPreview,productDenialCode} from '../../services/ai-policy-lab/staging-ai-gate/product-cover-contract.mjs';
 const sessionValid=s=>s?.target==='staging'&&typeof s.uid==='string'&&!!s.uid&&Number.isSafeInteger(s.epoch)&&typeof s.cvId==='string'&&!!s.cvId&&typeof s.revision==='string'&&typeof s.getToken==='function';
 const same=(a,b)=>sessionValid(a)&&sessionValid(b)&&a.uid===b.uid&&a.epoch===b.epoch&&a.cvId===b.cvId&&a.revision===b.revision;
 const capValid=(v,now)=>exact(v,['ok','mode','available','trialAvailable','remainingToday','expiresAt'])&&v.ok===true&&v.mode===PRODUCT_COVER_MODE&&typeof v.available==='boolean'&&typeof v.trialAvailable==='boolean'&&Number.isInteger(v.remainingToday)&&v.remainingToday>=0&&v.remainingToday<=3&&v.available===(v.trialAvailable&&v.remainingToday>0)&&Number.isSafeInteger(v.expiresAt)&&v.expiresAt>now&&v.expiresAt<=now+60000;
@@ -23,7 +23,9 @@ export function createProductCoverClient({transport,getSession,now=Date.now,newI
   const s={...snapshot()},ticket=generation,p=prepareProductRequest({...selection,idempotencyKey:newId()});if(!p.ok)return p;
   busy=true;controller=new AbortController();active={session:s,id:p.request.idempotencyKey};
   try{const v=await post('/preview',p.request,s,controller.signal);
-   if(ticket!==generation||!current(s)||!validProductPreview(p.plan,v,now()))return fail('NO_VERIFIED_PREVIEW');
+   if(ticket!==generation||!current(s))return fail('SESSION_CHANGED');
+   const refusal=productDenialCode(v);if(refusal)return fail(refusal);
+   if(!validProductPreview(p.plan,v,now()))return fail('NO_VERIFIED_PREVIEW');
    pending={session:s,id:p.request.idempotencyKey,receipt:v.receipt,expiresAt:v.expiresAt};return {ok:true,proposed:v.proposed,evidence:v.evidence,targetRequirements:v.targetRequirements,expiresAt:v.expiresAt};
   }catch{return fail('NO_VERIFIED_PREVIEW');}finally{busy=false;controller=null;capability=null;/* Retain request ID in memory for explicit revocation even if delivery is unknown. */}
  }

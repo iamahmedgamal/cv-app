@@ -10,6 +10,7 @@ import { saveLocalPacketCover } from './local-packet.js';
 import {prepareLocalCoverPreview,acceptLocalCoverPreview} from './cover-draft-review.js';
 import { mountCoverAiPanel } from './cover-ai-panel.js';
 import {mountProductCoverPanel} from './product-cover-panel.js';
+import {localCoverPrivateTerms} from './product-cover-privacy.js';
 
 const h = (tag, props, ...kids) => {
   const el = document.createElement(tag);
@@ -125,7 +126,7 @@ export function mountCover(host, ctx) {
     }
   };
 
-  const productPanel=mountProductCoverPanel({client:ctx.productCoverClient,currentFacts,locale,uiLang,getDraft:()=>out.value,applyDraft:(text,expected)=>{
+  const productPanel=mountProductCoverPanel({client:ctx.productCoverClient,currentFacts,locale,uiLang,getPrivateTerms:()=>localCoverPrivateTerms(doc.profile),getDraft:()=>out.value,applyDraft:(text,expected)=>{
     if(ctx.productCoverClient?.configured?.()!==true||out.value!==expected||!out.isConnected)return false;
     out.value=text;clearProposal();save();out.focus({preventScroll:true});out.scrollIntoView({block:'nearest'});return true;
   }});
