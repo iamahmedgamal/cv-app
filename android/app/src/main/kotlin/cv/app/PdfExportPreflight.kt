@@ -4,9 +4,9 @@ import cv.core.PdfResult
 
 /** UI preflight only; it never chooses or changes a layout. */
 internal object PdfExportPreflight {
-    fun canLaunch(hasSections: Boolean, engineAvailable: Boolean, offlineLab: Boolean,
+    fun canLaunch(hasSections: Boolean, engineAvailable: Boolean, versionedExport: Boolean,
                   selectedLayout: Boolean, measured: Boolean, busy: Boolean): Boolean =
-        hasSections && engineAvailable && !busy && (!offlineLab || (selectedLayout && measured))
+        hasSections && engineAvailable && !busy && (!versionedExport || (selectedLayout && measured))
 }
 
 internal data class PdfExportStamp(val cvId: String, val epoch: Long, val revision: Long, val fit: Boolean)

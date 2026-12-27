@@ -478,7 +478,7 @@ private fun DesignTab(vm: AppViewModel, cv: CvView) {
     val id = cv.id
     fun styleStr(k: String) = (cv.style?.get(k) as? JsonPrimitive)?.content
     ListPage(androidx.compose.foundation.layout.PaddingValues(0.dp)) {
-        if(BuildConfig.CV_OFFLINE_LAB) item { SectionCard {
+        if(BuildConfig.CV_VERSIONED_EXPORT) item { SectionCard {
             val route=VersionedResolver.route(cv)
             val selected=route as? LayoutVersion.Route.Selected
             val ar=env.lang=="ar"

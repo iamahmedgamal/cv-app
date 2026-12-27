@@ -39,7 +39,7 @@ class NativeLabRenderTest {
         } finally { file.delete() }
     }
     @Test fun actualCandidateProducesEnglishAndArabicPdfAndUsesFooterSecondPassForMultipage() {
-        assumeTrue(BuildConfig.CV_OFFLINE_LAB)
+        assumeTrue(BuildConfig.CV_VERSIONED_EXPORT)
         // AGP appends debug/native-test search paths; the JVM loads the first matching library.
         val host = assertNotNull(System.getProperty("java.library.path").orEmpty().split(File.pathSeparator)
             .map { File(it, "libcvtypst.so") }.firstOrNull { it.isFile }, "candidate host JNI library missing from search path")

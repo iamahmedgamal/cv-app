@@ -176,7 +176,7 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit) {
             confirmButton = {
                 TextButton({
                     var id = ""
-                    vm.edit(null) { d -> val (nd, i) = Edit.addCv(d, name.ifBlank { env.t("ui.home.firstCvName") }, loc); id = i; nd }
+                    vm.edit(null) { d -> val (nd, i) = Edit.addCv(d, name.ifBlank { env.t("ui.home.firstCvName") }, loc); id = i; vm.pinNewNativeLayout(nd,i) }
                     newName = false; go(Screen.CvEditor(id))
                 }, Modifier.defaultMinSizeTouch()) { Text(env.t("ui.common.create")) }
             },

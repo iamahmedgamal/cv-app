@@ -31,7 +31,7 @@ object JniBackend : TypstBackend, PhotoTypstBackend {
                 else -> throw FooterStripUnsupported("this build of libcvtypst has no footer argument")
             }
         } catch (e: UnsatisfiedLinkError) {
-            if (cv.app.BuildConfig.CV_OFFLINE_LAB) throw IllegalStateException("Offline lab renderer is missing the required footer-aware JNI entry point", e)
+            if (cv.app.BuildConfig.CV_VERSIONED_EXPORT) throw IllegalStateException("Versioned renderer is missing the required footer-aware JNI entry point", e)
             // The .so predates renderLevelFoot. Render exactly as before instead of failing every export; the engine
             // catches FooterStripUnsupported and stops asking for a reserved strip. docs/OPEN-FOOTER-TWO-PASS.md.
             footArg = false
@@ -48,7 +48,7 @@ object PdfBootstrap {
         Class.forName("com.cvapp.pdf.TypstNative") // loads libcvtypst in its init
         val text: (String) -> String = { p -> am.open(p).use { it.readBytes().toString(Charsets.UTF_8) } }
         val bytes: (String) -> ByteArray = { p -> am.open(p).use { it.readBytes() } }
-        if (cv.app.BuildConfig.CV_OFFLINE_LAB) PdfBundle.createVersioned(text, bytes, JniBackend, JniBackend)
+        if (cv.app.BuildConfig.CV_VERSIONED_EXPORT) PdfBundle.createVersioned(text, bytes, JniBackend, JniBackend)
         else PdfBundle.create(text, bytes, JniBackend)
     } catch (e: Throwable) { UnavailablePdfEngine(e.message ?: e.javaClass.simpleName) }
 }

@@ -153,9 +153,9 @@ fun PageMeasure(vm: AppViewModel, cvId: String) {
 /** User-actionable candidate failures, without exposing native parser text or internal paths. */
 internal fun unavailablePdfLabel(env: Env, reason: String): String {
     val ar=env.lang=="ar"
-    return if(BuildConfig.CV_OFFLINE_LAB && (reason.contains("layout",ignoreCase=true)||reason.contains("snapshot",ignoreCase=true)||reason.contains("variant",ignoreCase=true)||reason.contains("template",ignoreCase=true))) {
+    return if(BuildConfig.CV_VERSIONED_EXPORT && (reason.contains("layout",ignoreCase=true)||reason.contains("snapshot",ignoreCase=true)||reason.contains("variant",ignoreCase=true)||reason.contains("template",ignoreCase=true))) {
         if(ar)"اختر إصدار تصميم صالحًا من إعدادات السيرة قبل تصديرها." else "Choose a supported layout version in CV settings before exporting."
-    } else if(BuildConfig.CV_OFFLINE_LAB && reason.contains("photo",ignoreCase=true)) {
+    } else if(BuildConfig.CV_VERSIONED_EXPORT && reason.contains("photo",ignoreCase=true)) {
         if(ar)"الصورة غير صالحة للتصدير. اختر صورة أخرى أو أخفها." else "The photo cannot be exported. Choose another photo or hide it."
     } else env.t("ui.export.engineUnavailable")
 }

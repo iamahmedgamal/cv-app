@@ -128,7 +128,7 @@ class StyleBlockTest {
         )
     }
     @Test fun candidateLayoutChoiceWritesMatchingHashVariantAndKeepsProfile() {
-        org.junit.Assume.assumeTrue(BuildConfig.CV_OFFLINE_LAB)
+        org.junit.Assume.assumeTrue(BuildConfig.CV_VERSIONED_EXPORT)
         val (vm,id)=vmAndCv()
         val original=vm.doc.value.profile
         vm.chooseLayout(id,"ats-v3","b")

@@ -55,7 +55,7 @@ class NativePhotoLabRenderTest {
         return result
     }
     @Test fun actualPhotosHiddenPhotosAndLegacySlotsAcrossBilingualLayouts(){
-        assumeTrue(BuildConfig.CV_OFFLINE_LAB)
+        assumeTrue(BuildConfig.CV_VERSIONED_EXPORT)
         val host=assertNotNull(System.getProperty("java.library.path").orEmpty().split(File.pathSeparator).map{File(it,"libcvtypst.so")}.firstOrNull{it.isFile},"Verified candidate host JNI missing")
         assertEquals("a4dc71715074f6cd7d11033208b8542f3bb0b2c7c4db3b9f4c48d8757ef952a4",FontPack.sha256(host.readBytes()))
         output.mkdirs()

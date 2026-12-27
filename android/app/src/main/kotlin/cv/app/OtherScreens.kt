@@ -70,8 +70,8 @@ fun ExportScreen(vm: AppViewModel, cvId: String, back: () -> Unit) {
     var pdfBusy by remember { mutableStateOf(false) }
     val fit by vm.fitOn.collectAsState()
     val measured by vm.measure.collectAsState()
-    val checking=BuildConfig.CV_OFFLINE_LAB&&(measured[cvId]==null||measured[cvId] is AppViewModel.MeasureState.Busy)
-    androidx.compose.runtime.LaunchedEffect(doc,fit) { if(BuildConfig.CV_OFFLINE_LAB)vm.measure(cvId) }
+    val checking=BuildConfig.CV_VERSIONED_EXPORT&&(measured[cvId]==null||measured[cvId] is AppViewModel.MeasureState.Busy)
+    androidx.compose.runtime.LaunchedEffect(doc,fit) { if(BuildConfig.CV_VERSIONED_EXPORT)vm.measure(cvId) }
     fun omitted(reason:String?):String = if(reason=="legacy-layout") {
         if(env.lang=="ar")"هذا التصميم السابق لا يدعم الصورة." else "This previous layout has no photo slot."
     } else if(env.lang=="ar")"لم تُدرج الصورة حتى لا تزيد عدد الصفحات." else "Photo omitted to avoid adding a page."
@@ -133,14 +133,14 @@ fun ExportScreen(vm: AppViewModel, cvId: String, back: () -> Unit) {
                 fun guard(go: () -> Unit) { if (noSections) msg = env.t("ui.export.needsSection") else go() }
                 if (noSections) Muted(env.t("ui.export.needsSection"))
                 val measurement=measured[cvId] as? AppViewModel.MeasureState.Done
-                val selectedLayout = !BuildConfig.CV_OFFLINE_LAB || VersionedResolver.route(cv) is LayoutVersion.Route.Selected
-                val pdfReady = PdfExportPreflight.canLaunch(!noSections, !unavailable, BuildConfig.CV_OFFLINE_LAB,
+                val selectedLayout = !BuildConfig.CV_VERSIONED_EXPORT || VersionedResolver.route(cv) is LayoutVersion.Route.Selected
+                val pdfReady = PdfExportPreflight.canLaunch(!noSections, !unavailable, BuildConfig.CV_VERSIONED_EXPORT,
                     selectedLayout, measurement != null, pdfBusy || vm.hasPreparedPdf(cvId))
                 if(checking)Muted(if(env.lang=="ar")"جارٍ تجهيز ملف PDF…" else "Preparing PDF…")
                 (measured[cvId] as? AppViewModel.MeasureState.Unavailable)?.let{Muted(unavailablePdfLabel(env,it.why))}
                 if (measured[cvId] is AppViewModel.MeasureState.Failed) Muted(env.t("ui.export.failed"))
                 if(measurement?.photoDropped==true)Muted(omitted(measurement.photoDroppedReason))
-                UncoveredNote(if(BuildConfig.CV_OFFLINE_LAB)measurement?.uncovered?:emptyList()else remember(doc) { Engines.uncovered(vm.resolved(cvId)) })
+                UncoveredNote(if(BuildConfig.CV_VERSIONED_EXPORT)measurement?.uncovered?:emptyList()else remember(doc) { Engines.uncovered(vm.resolved(cvId)) })
                 // contracts 1.0.63: the PDF text layer carries the unmarked form (the renderer projects harakat out), so the
                 // export says so whenever this CV carries marks. The model keeps them; only the delivered text layer differs.
                 val hasMarks = remember(doc) {
@@ -183,7 +183,7 @@ fun ExportScreen(vm: AppViewModel, cvId: String, back: () -> Unit) {
                 val other = doc.cvs.firstOrNull { it.id != cvId && it.locale != cv.locale }
                 if (other == null) Muted(env.t("ui.export.bothNeedTwo"))
                 val otherHasSections = other?.let { remember(doc,it.id) { vm.resolved(it.id).sections.isNotEmpty() } } ?: false
-                val pairReady = pdfReady && other != null && otherHasSections && (!BuildConfig.CV_OFFLINE_LAB || VersionedResolver.route(other) is LayoutVersion.Route.Selected)
+                val pairReady = pdfReady && other != null && otherHasSections && (!BuildConfig.CV_VERSIONED_EXPORT || VersionedResolver.route(other) is LayoutVersion.Route.Selected)
                 SecondaryButton(env.t("ui.export.bothLanguages"), {
                     if (!pairReady || other == null) return@SecondaryButton
                     val opts = PdfOptions(if (cvId in vm.fitOn.value) "auto" else "none", 1)
@@ -544,7 +544,7 @@ fun ImportScreen(vm: AppViewModel, go: (Screen) -> Unit, back: () -> Unit) {
                             vm.doc.value.cvs.forEach { vm.snapshotNow(it.id) }
                             val l = if (vm.strings.locales.any { it.code == x.locale }) x.locale else "en"
                             var newId = ""
-                            vm.edit(null) { d -> val (nd, i) = Edit.addCv(d.copy(profile = p), p.personal.fullName.let { m -> m[l] ?: m.values.firstOrNull() }.orEmpty().ifBlank { env.t("ui.home.firstCvName") }, l); newId = i; nd }
+                            vm.edit(null) { d -> val (nd, i) = Edit.addCv(d.copy(profile = p), p.personal.fullName.let { m -> m[l] ?: m.values.firstOrNull() }.orEmpty().ifBlank { env.t("ui.home.firstCvName") }, l); newId = i; vm.pinNewNativeLayout(nd,i) }
                             go(Screen.CvEditor(newId))
                         }
                         if (confirm) androidx.compose.material3.AlertDialog(

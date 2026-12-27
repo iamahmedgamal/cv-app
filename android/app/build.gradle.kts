@@ -10,6 +10,11 @@ plugins {
 
 // A deliberately offline, debug-only engine lab; never substitute the main library or signing identity.
 val offlineLab = providers.gradleProperty("cvOfflineLab").orNull == "true"
+// Renderer capability and account/network isolation are independent.
+val requestedVersionedExport = providers.gradleProperty("cvVersionedExport").orNull
+check(requestedVersionedExport == null || requestedVersionedExport in setOf("true", "false")) { "cvVersionedExport must be true or false" }
+check(!offlineLab || requestedVersionedExport != "false") { "Offline lab requires the strict versioned renderer" }
+val versionedExport = offlineLab || requestedVersionedExport == "true"
 val aiPolicyLab = providers.gradleProperty("cvAiPolicyLab").orNull == "true"
 val onboardingLab = providers.gradleProperty("cvOnboardingLab").orNull == "true"
 val restoreLab = providers.gradleProperty("cvRestoreLab").orNull == "true"
@@ -24,14 +29,18 @@ val aiLabPort = if (aiConnectedLab) requireNotNull(providers.gradleProperty("cvA
 check(!aiConnectedLab || (project.findProperty("cvPackageId") == null || project.findProperty("cvPackageId") == "app.cvbuilder.local")) {
     "Connected mock has one dedicated package"
 }
-val labNativeDir = if (offlineLab) file(requireNotNull(providers.gradleProperty("cvLabNativeDir").orNull) {
-    "cvOfflineLab requires a separately materialized candidate native directory"
+val labNativePath = providers.gradleProperty("cvLabNativeDir").orNull
+val onlineNativePath = providers.gradleProperty("cvVersionedNativeDir").orNull
+check(labNativePath == null || offlineLab) { "cvLabNativeDir is only for the offline lab" }
+check(onlineNativePath == null || (versionedExport && !offlineLab)) { "cvVersionedNativeDir requires an explicit online versioned candidate" }
+val versionedNativeDir = if (versionedExport) file(requireNotNull(if (offlineLab) labNativePath else onlineNativePath) {
+    "Versioned export requires a separately materialized, validated candidate native directory"
 }) else null
-if (offlineLab) {
-    val candidate = requireNotNull(labNativeDir).resolve("arm64-v8a/libcvtypst.so")
-    check(candidate.isFile) { "Offline lab native candidate is missing" }
+if (versionedExport) {
+    val candidate = requireNotNull(versionedNativeDir).resolve("arm64-v8a/libcvtypst.so")
+    check(candidate.isFile) { "Versioned native candidate is missing" }
     val hash = MessageDigest.getInstance("SHA-256").digest(candidate.readBytes()).joinToString("") { "%02x".format(it) }
-    check(hash == "e168baa299c6204870a5a0163c7d1a5435d9857eb97f8f03d810428706b67ba6") { "Offline lab candidate SHA-256 mismatch" }
+    check(hash == "e168baa299c6204870a5a0163c7d1a5435d9857eb97f8f03d810428706b67ba6") { "Versioned native candidate SHA-256 mismatch" }
 }
 
 android {
@@ -40,6 +49,7 @@ android {
     defaultConfig {
         applicationId = ((project.findProperty("cvPackageId") as String?) ?: "app.cvbuilder.local") + if (aiConnectedLab) ".lab.ai" else if (onboardingLab) ".lab.onboarding" else if (restoreLab) ".lab.restore" else if (offlineLab) ".lab" else ""
         buildConfigField("boolean", "CV_OFFLINE_LAB", offlineLab.toString())
+        buildConfigField("boolean", "CV_VERSIONED_EXPORT", versionedExport.toString())
         buildConfigField("boolean", "CV_AI_POLICY_LAB", aiPolicyLab.toString())
         buildConfigField("boolean", "CV_ONBOARDING_LAB", onboardingLab.toString())
         buildConfigField("boolean", "CV_RESTORE_LAB", restoreLab.toString())
@@ -65,11 +75,13 @@ android {
     }
     testOptions { unitTests { isIncludeAndroidResources = true } }
     buildFeatures { compose = true; buildConfig = true }
+    if (versionedExport) {
+        sourceSets.getByName("main").jniLibs.setSrcDirs(listOf(requireNotNull(versionedNativeDir)))
+        sourceSets.getByName("debug").assets.srcDir(file("../../contracts/layout-versions"))
+    }
     if (offlineLab) {
-        sourceSets.getByName("main").jniLibs.setSrcDirs(listOf(requireNotNull(labNativeDir)))
         sourceSets.getByName("debug").manifest.srcFile(if (aiConnectedLab) "src/connectedPolicyLab/AndroidManifest.xml" else "src/offlineLab/AndroidManifest.xml")
         sourceSets.getByName("debug").res.srcDir(if (aiConnectedLab) "src/connectedPolicyLab/res" else if(onboardingLab) "src/onboardingLab/res" else if(restoreLab) "src/restoreLab/res" else "src/offlineLab/res")
-        sourceSets.getByName("debug").assets.srcDir(file("../../contracts/layout-versions"))
         if (aiPolicyLab) sourceSets.getByName("debug").assets.srcDir("src/aiPolicyLab/assets")
     }
     packaging {
@@ -83,7 +95,7 @@ android {
 
 androidComponents {
     beforeVariants(selector().withBuildType("release")) { variant ->
-        if (offlineLab) variant.enable = false
+        if (versionedExport) variant.enable = false // strict candidate remains debug-only until independently validated for release
     }
 }
 

@@ -2,7 +2,7 @@ package cv.core
 
 import kotlinx.serialization.json.*
 
-/** Candidate-only adapter; original frozen Resolver.resolve defaults are untouched. */
+/** Versioned adapter; original frozen Resolver.resolve defaults are untouched. */
 object VersionedResolver {
     fun route(cv: CvView, origin: LayoutVersion.Origin = LayoutVersion.Origin.NATIVE_LOCAL): LayoutVersion.Route {
         fun style(k: String) = (cv.style?.get(k) as? JsonPrimitive)?.contentOrNull
@@ -23,14 +23,23 @@ object VersionedResolver {
         return Resolver.resolve(patched,cvId,locales,catalogs,templateColours=colours)
     }
     /** Pin the already-known local appearance for newly created/native-local views, before backup or transfer. */
-    fun pinNativeLocal(doc:CvDocument):CvDocument = doc.copy(cvs=doc.cvs.map { cv ->
+    fun pinNativeLocal(cv:CvView):CvView =
         if(cv.style?.containsKey("layoutVersion")==true)cv else {
             val route=route(cv)
             if(route is LayoutVersion.Route.Selected)
                 cv.copy(style=JsonObject((cv.style?:JsonObject(emptyMap()))+mapOf("layoutVersion" to JsonPrimitive(route.version),"variant" to JsonPrimitive(route.variant))))
             else cv
         }
-    })
+    fun pinNativeLocal(doc:CvDocument):CvDocument = doc.copy(cvs=doc.cvs.map(::pinNativeLocal))
+    /**
+     * Only the explicit native creation call site knows this ID was authored locally.
+     * Never apply native provenance to the other CVs in a shared account.
+     */
+    fun pinNewNativeView(doc:CvDocument,cvId:String):CvDocument =
+        doc.copy(cvs=doc.cvs.map{if(it.id==cvId)pinNativeLocal(it)else it})
+    /** Shared/synced documents may come from web, Android, old backups or another device. */
+    fun normalizeWorkspace(doc:CvDocument,knownNativeLocal:Boolean):CvDocument =
+        if(knownNativeLocal)pinNativeLocal(doc)else markUnknown(doc)
     fun markUnknown(cv:CvView):CvView =
         if(route(cv,LayoutVersion.Origin.UNKNOWN)==LayoutVersion.Route.ChoiceRequired)
             cv.copy(style=JsonObject((cv.style?:JsonObject(emptyMap()))+("layoutVersion" to JsonPrimitive("choice-required"))))

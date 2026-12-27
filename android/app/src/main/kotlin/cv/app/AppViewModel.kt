@@ -66,8 +66,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val coverStore: CoverLetterStore get() = collections.covers
     val photos: PhotoStore get() = collections.photos
 
-    private fun knownNativeLayouts(d:CvDocument)=if(BuildConfig.CV_OFFLINE_LAB)VersionedResolver.pinNativeLocal(d)else d
-    private fun emptyCollection() = Edit.emptyDocument(settings.uiLang, strings.get(settings.uiLang, "ui.home.firstCvName"))
+    private fun knownNativeLayouts(d:CvDocument)=if(BuildConfig.CV_VERSIONED_EXPORT)
+        VersionedResolver.normalizeWorkspace(d,BuildConfig.CV_OFFLINE_LAB||collections.uid==null) else d
+    /** New view explicitly constructed by this native app; never guesses origin of other account CVs. */
+    internal fun pinNewNativeLayout(d:CvDocument,cvId:String)=if(BuildConfig.CV_VERSIONED_EXPORT)
+        VersionedResolver.pinNewNativeView(d,cvId)else d
+    private fun emptyCollection() = Edit.emptyDocument(settings.uiLang, strings.get(settings.uiLang, "ui.home.firstCvName")).let {
+        if(BuildConfig.CV_VERSIONED_EXPORT)VersionedResolver.pinNativeLocal(it)else it
+    }
     private val _doc = MutableStateFlow(knownNativeLayouts(if (collections.recoveryRequired) emptyCollection() else store.load() ?: emptyCollection()))
     val doc: StateFlow<CvDocument> = _doc.asStateFlow()
     private val _save = MutableStateFlow(SaveState.IDLE)
@@ -185,7 +191,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun redoEdit() { if (!undo.canRedo) return; applyHistory(undo.redo()) }
     private fun applyHistory(d: CvDocument) = synchronized(persistenceLock) {
         if(!currentWriter()) return
-        _doc.value = d; lastEditAt = 0L; undoFlags(); writeDraft(d)
+        val safe=knownNativeLayouts(d)
+        _doc.value = safe; lastEditAt = 0L; undoFlags(); writeDraft(safe)
         d.cvs.forEach { dirtyCvs.add(it.id) }
         scheduleSave()
     }
@@ -671,7 +678,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             synchronized(persistenceLock) {
             if (epoch != sessionEpoch || revision != draftRevision || !currentWriter()) return@withContext false
             target.applyMerged(merged)
-            _doc.value = target.load() ?: _doc.value
+            _doc.value = knownNativeLayouts(target.load() ?: _doc.value)
             // The merge replaces the document with something this device did not type. Undoing across that boundary
             // would put a pre-sync copy back on the screen and make the CVs that just arrived from another device look
             // like a local edit of this one - and the next tick would then have to fight the undo. The merged document
@@ -706,7 +713,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private val layoutSources: Map<String,String> by lazy {
-        if(BuildConfig.CV_OFFLINE_LAB) LayoutVersion.hashes.mapValues{(id,hash)->
+        if(BuildConfig.CV_VERSIONED_EXPORT) LayoutVersion.hashes.mapValues{(id,hash)->
             getApplication<Application>().assets.open("$id.typ").bufferedReader().use{it.readText()}.also { source ->
                 check(FontPack.sha256(source.toByteArray(Charsets.UTF_8))==hash){"Layout hash mismatch"}
             }
@@ -728,8 +735,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** The block this CV would render with at [level]; null when the template cannot be read as expected, and then nothing is written. */
     fun snapshotFor(cv: CvView, level: Int): kotlinx.serialization.json.JsonObject? {
         fun styleStr(k: String): String? = (cv.style?.get(k) as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull
-        val route = if(BuildConfig.CV_OFFLINE_LAB) VersionedResolver.route(cv) else null
-        if(BuildConfig.CV_OFFLINE_LAB && route !is LayoutVersion.Route.Selected)return null
+        val route = if(BuildConfig.CV_VERSIONED_EXPORT) VersionedResolver.route(cv) else null
+        if(BuildConfig.CV_VERSIONED_EXPORT && route !is LayoutVersion.Route.Selected)return null
         val selected=route as? LayoutVersion.Route.Selected
         val colours=if(selected!=null)LayoutVersion.colours(selected)else tokens.templateColours
         val accent = styleStr("accent") ?: colours[cv.templateId] ?: "#141414"
@@ -749,8 +756,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun applyTemplate(cvId: String, templateId: String) {
         val cv = _doc.value.cvs.firstOrNull { it.id == cvId } ?: return
-        val route=if(BuildConfig.CV_OFFLINE_LAB)VersionedResolver.route(cv) as? LayoutVersion.Route.Selected else null
-        if(BuildConfig.CV_OFFLINE_LAB && route==null){
+        val route=if(BuildConfig.CV_VERSIONED_EXPORT)VersionedResolver.route(cv) as? LayoutVersion.Route.Selected else null
+        if(BuildConfig.CV_VERSIONED_EXPORT && route==null){
             if(templateId in LayoutVersion.templateIds)edit(cvId){d->d.copy(cvs=d.cvs.map{if(it.id==cvId)it.copy(templateId=templateId,render=null,style=layoutStyle(it,"choice-required","a").let{kotlinx.serialization.json.JsonObject(it.filterKeys{k->k!="variant"})})else it})}
             return
         }
@@ -758,21 +765,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val next = cv.copy(templateId = templateId, style=style, render=if(route!=null)null else cv.render)
         val block = snapshotFor(next, RenderSnapshot.levelOf(cv.render) ?: 0)
         if(route!=null && block!=null) edit(cvId){d->d.copy(cvs=d.cvs.map{if(it.id==cvId)next.copy(render=block)else it})}
-        else if(!BuildConfig.CV_OFFLINE_LAB)edit(cvId) { Edit.setTemplate(it, cvId, templateId, block) }
+        else if(!BuildConfig.CV_VERSIONED_EXPORT)edit(cvId) { Edit.setTemplate(it, cvId, templateId, block) }
     }
 
     private fun layoutStyle(cv: CvView, version: String, variant: String) = kotlinx.serialization.json.JsonObject(
         (cv.style ?: kotlinx.serialization.json.JsonObject(emptyMap()))+mapOf("layoutVersion" to kotlinx.serialization.json.JsonPrimitive(version),"variant" to kotlinx.serialization.json.JsonPrimitive(variant))
     )
     fun chooseLayout(cvId:String,version:String,variant:String) {
-        if(!BuildConfig.CV_OFFLINE_LAB || version !in LayoutVersion.hashes || variant !in setOf("a","b") || (version=="native-legacy"&&variant!="a"))return
+        if(!BuildConfig.CV_VERSIONED_EXPORT || version !in LayoutVersion.hashes || variant !in setOf("a","b") || (version=="native-legacy"&&variant!="a"))return
         val old=_doc.value.cvs.firstOrNull{it.id==cvId}?:return
         val next=old.copy(style=layoutStyle(old,version,variant),render=null)
         val block=snapshotFor(next,RenderSnapshot.levelOf(old.render)?:0)?:return
         edit(cvId){d->d.copy(cvs=d.cvs.map{if(it.id==cvId)next.copy(render=block)else it})}
     }
     private fun resolveDocument(d:CvDocument,cvId:String):ResolvedCv =
-        if(BuildConfig.CV_OFFLINE_LAB)VersionedResolver.resolve(d,cvId,strings.locales,strings.catalogs,tokens.templateColours)
+        if(BuildConfig.CV_VERSIONED_EXPORT)VersionedResolver.resolve(d,cvId,strings.locales,strings.catalogs,tokens.templateColours)
         else Resolver.resolve(d,cvId,strings.locales,strings.catalogs,templateColours=tokens.templateColours)
     fun resolved(cvId: String): ResolvedCv = resolveDocument(_doc.value,cvId)
 
@@ -792,8 +799,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun resolvedAs(cvId: String, templateId: String): ResolvedCv {
         val d = _doc.value
         val patched = d.copy(cvs = d.cvs.map { if (it.id == cvId) {
-            val route=if(BuildConfig.CV_OFFLINE_LAB)VersionedResolver.route(it) as? LayoutVersion.Route.Selected else null
-            it.copy(templateId=templateId,style=if(route!=null)layoutStyle(it,route.version,route.variant)else it.style,render=if(BuildConfig.CV_OFFLINE_LAB)null else it.render)
+            val route=if(BuildConfig.CV_VERSIONED_EXPORT)VersionedResolver.route(it) as? LayoutVersion.Route.Selected else null
+            it.copy(templateId=templateId,style=if(route!=null)layoutStyle(it,route.version,route.variant)else it.style,render=if(BuildConfig.CV_VERSIONED_EXPORT)null else it.render)
         } else it })
         return resolveDocument(patched, cvId)
     }
@@ -852,8 +859,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             synchronized(persistenceLock) {
                 if(_recoveryRequired.value) return@synchronized "recovery_required"
                 if(stamp!=backupRestoreStamp()) return@synchronized "stale"
-                val d=if(BuildConfig.CV_OFFLINE_LAB)VersionedResolver.markUnknown(loaded)else loaded
-                val versions=if(BuildConfig.CV_OFFLINE_LAB)v.map{it.copy(cv=VersionedResolver.markUnknown(it.cv))}else v
+                val d=if(BuildConfig.CV_VERSIONED_EXPORT)VersionedResolver.markUnknown(loaded)else loaded
+                val versions=if(BuildConfig.CV_VERSIONED_EXPORT)v.map{it.copy(cv=VersionedResolver.markUnknown(it.cv))}else v
                 try {
                     if(needsSessionFlush(draftRevision,persistedRevision)) cv.core.Draft.write(root,_doc.value)
                     // App-only files are outside the backup contract; drain queued writes before invalidating callbacks.
