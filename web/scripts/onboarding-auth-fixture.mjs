@@ -1,4 +1,5 @@
 // Test-only provider replacement, never imported by production Vite config.
+export const authConfiguration=Object.freeze({target:"synthetic-fixture",ready:true,reason:null});
 let listener;
 let writes=0;
 const KEY='cv-onboarding-qa-provider';

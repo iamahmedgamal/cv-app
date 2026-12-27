@@ -7,7 +7,7 @@ plan, no custom domain and nothing paid. The existing hostname and Cloudflare pr
 
 ```bash
 cd web
-npm run build                                   # writes dist/, ~14 MB, including the wasm engine
+CV_WEB_TARGET=production npm run build           # explicit; only the existing production origin may initialize Firebase
 CLOUDFLARE_API_TOKEN=… CLOUDFLARE_ACCOUNT_ID=… \
   ./node_modules/.bin/wrangler pages deploy dist --project-name=cv-studio --branch=main
 ```

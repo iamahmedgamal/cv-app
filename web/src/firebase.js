@@ -7,18 +7,27 @@ import { getFirestore, doc, getDocFromServer, setDoc, collection, getDocsFromSer
 import { readAccount } from './shape.js';
 import { baselineOf, planGuardedWrites, verifyGuardedWrites, committedBaseline, isCleanAgainstBaseline, SyncConflictError } from './sync-guard.js';
 
-const firebaseConfig = {
-  apiKey: 'AIzaSyB9O4iA5EFr39TQSl4tnsj46U-V6CGmaCo',
-  authDomain: 'rafeeq-cv.firebaseapp.com',
-  projectId: 'rafeeq-cv',
-  storageBucket: 'rafeeq-cv.firebasestorage.app',
-  messagingSenderId: '32466981374',
-  appId: '1:32466981374:web:7d740454d6ce2a0fd830af',
-};
+// The target is chosen by the build, never by a URL parameter, local storage or an auth fallback.
+import { selectFirebaseRuntime } from './firebase-target.js';
+const buildTarget = typeof __CV_FIREBASE_BUILD__ === 'undefined' ? null : __CV_FIREBASE_BUILD__;
+const selection = selectFirebaseRuntime(buildTarget, typeof location === 'undefined' ? '' : location.origin);
+let auth = null, db = null;
+let configReason = selection.reason;
+if (selection.config) {
+  try {
+    const app = initializeApp(selection.config);
+    auth = getAuth(app);
+    db = getFirestore(app);
+  } catch {
+    auth = null; db = null; configReason = 'initialization-failed';
+  }
+}
+export { auth };
+export const authConfiguration = Object.freeze({ target: selection.target, ready: !!auth && !!db, reason: configReason });
+function requireConfigured() {
+  if (!authConfiguration.ready) { const err = new Error('Sign-in is unavailable in this build.'); err.code = 'cv-auth-unavailable'; throw err; }
+}
 
-const app = initializeApp(firebaseConfig);
-export const auth = getAuth(app);
-const db = getFirestore(app);
 
 // The editor requires provider identity before first setup; signed-in cached sessions may edit offline. Sync consent is separate.
 // Firestore rules scope every document to its owner's uid, so one account can never read another's CVs. (The
@@ -35,6 +44,7 @@ const cvsRef = (uid) => collection(db, 'users', uid, 'cvs');
 const cvRef = (uid, cvId) => doc(db, 'users', uid, 'cvs', cvId);
 
 export function watchAuth(cb) {
+  if (!authConfiguration.ready) { queueMicrotask(() => cb(null)); return () => {}; }
   return onAuthStateChanged(auth, user => { identityEpoch++; seenByAccount.clear(); cb(user); });
 }
 
@@ -43,6 +53,7 @@ export function watchAuth(cb) {
 // the app never changes. A blocked popup is its own answer, so the app can ask for permission and let the person try
 // again in the tab they are already looking at.
 export async function signIn() {
+  requireConfigured();
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
   try {
@@ -61,11 +72,13 @@ export async function signIn() {
 }
 
 export async function finishRedirect() {
+  if (!authConfiguration.ready) return null;
   const result = await getRedirectResult(auth);
   return result ? result.user : null;
 }
 
 export function signOutNow() {
+  requireConfigured();
   return signOut(auth);
 }
 
@@ -75,6 +88,7 @@ const savingAccounts = new Set();
 let identityEpoch=0;
 
 export async function loadRemote(uid) {
+  requireConfigured();
   const epoch=identityEpoch;
   if(auth.currentUser?.uid!==uid)throw new Error('account changed');
   const profileSnap = await getDocFromServer(profileRef(uid));
@@ -96,6 +110,7 @@ export async function loadRemote(uid) {
 // — and a stale copy cannot quietly write over a newer one. The snapshots carry the data, so a change costs no extra
 // reads beyond the documents Firestore sends.
 export function watchRemote(uid, onChange) {
+  requireConfigured();
   const epoch=identityEpoch;
   let profileData=null,cvs=new Map(),stopped=false,profileReady=false,cvsReady=false,timer=0;
   const emit=()=>{
@@ -123,6 +138,7 @@ export function watchRemote(uid, onChange) {
 }
 
 export async function saveRemote(uid, document, deleteIds=[]) {
+  requireConfigured();
   const epoch=identityEpoch;
   const current=()=>auth.currentUser?.uid===uid&&identityEpoch===epoch;
   if(!current())throw new Error('account changed');
@@ -160,6 +176,7 @@ export async function saveRemote(uid, document, deleteIds=[]) {
 // the error carries dataWiped so the UI can say "data gone, account not yet" and clear locally; signing in
 // again later finds the marker (loadRemote {deleted:true}) and resumes this same idempotent wipe.
 export async function deleteAccountData(user) {
+  requireConfigured();
   const uid = user.uid;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     const err = new Error('offline'); err.stage = 'offline'; err.dataWiped = false; throw err;

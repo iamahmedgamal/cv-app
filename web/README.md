@@ -12,5 +12,5 @@ The same document, the same resolver, the same template the Android app prints w
   so a blank or mis-sized preview is caught by pixels rather than by a green build.
 
     npm install
-    npx vite build          # dist/
+    CV_WEB_TARGET=disabled npm run build  # local QA only; account connection disabled
     node scripts/shoot.mjs http://localhost:4173/ /tmp/shots <doc.json>

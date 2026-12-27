@@ -9,7 +9,7 @@ import { resolve, PRESETS as PRESET_DEFAULTS } from './resolve.generated.js';
 import { resolveVersioned, markAmbiguousLayouts, releaseSnapshotForEdit } from './layout-resolve.js';
 import { layoutRoute } from '../../contracts/layout-versions/route.mjs';
 import { preview, pdf, warmUp } from './engine.js';
-import { watchAuth, signIn, signOutNow, loadRemote, saveRemote, watchRemote, finishRedirect, deleteAccountData } from './firebase.js';
+import { authConfiguration, watchAuth, signIn, signOutNow, loadRemote, saveRemote, watchRemote, finishRedirect, deleteAccountData } from './firebase.js';
 import { persistableDocument, replaceDocument, remoteDocument, survivingCvs, canClearAccountLocal } from './document-state.js';
 import { mergeOnSignIn, pdfFileName, hasNewRemoteChanges } from './shape.js';
 import { parseCv } from './import/parse.js';
@@ -184,7 +184,7 @@ function queueRemote() {
 }
 
 function workspaceAllowed() {
-  return onboardingDestination({ready:authReady, uid:user?.uid, linkedUid:localOwner(), hasLocalWork:hasLocalWork(), deletionPending:deletionInProgress, ownerStorageFailed:localOwnerError}) === 'workspace';
+  return authConfiguration.ready && onboardingDestination({ready:authReady, uid:user?.uid, linkedUid:localOwner(), hasLocalWork:hasLocalWork(), deletionPending:deletionInProgress, ownerStorageFailed:localOwnerError}) === 'workspace';
 }
 
 // The real Firebase observer, not URL parameters or local flags, controls this outer gate.
@@ -193,7 +193,7 @@ function paintAuthGate() {
   if (!app || !gate) return;
   const ar=uiLang==='ar';
   const mode=onboardingDestination({ready:authReady,uid:user?.uid,linkedUid:localOwner(),hasLocalWork:hasLocalWork(),deletionPending:deletionInProgress,ownerStorageFailed:localOwnerError});
-  const open=mode==='workspace';
+  const open=authConfiguration.ready && mode==='workspace';
   app.hidden=!open; app.inert=!open; gate.hidden=open;
   if(!open&&lastGateMode==='workspace'){
     clearTimeout(previewTimer);previewRevision++;lastPdf=null;lastPdfText=null;
@@ -207,23 +207,25 @@ function paintAuthGate() {
   // Close old editor overlays on account changes; never show a prior account's document.
   document.querySelectorAll('.modal').forEach(el=>el.remove());
   const copy=(en,a)=>ar?a:en;
-  const desc=mode==='checking'?copy('Checking your account…','بنتحقق من حسابك…'):
+  const desc=!authConfiguration.ready?copy('Sign-in is not configured for this build. No account connection was opened. Existing drafts are unchanged.','تسجيل الدخول مش متاح في النسخة دي. مفيش اتصال بحساب اتفتح، ومسوداتك محفوظة زي ما هي.'):
+    mode==='checking'?copy('Checking your account…','بنتحقق من حسابك…'):
     mode==='different-owner'?copy('This device has drafts linked to another account. Sign out and use the original account. No drafts have been removed or uploaded.','الجهاز عليه مسودات مرتبطة بحساب تاني. سجّل الخروج وادخل بالحساب الأصلي. ما مسحناش ولا رفعنا أي مسودة.'):
     mode==='deletion'?copy(deletionGateError?'Deletion needs a retry. Sign out and sign in again; no new CV will sync until then.':'Account deletion is being checked. Your workspace remains locked until it finishes.',deletionGateError?'الحذف محتاج محاولة تانية. سجّل الخروج وادخل من جديد، ومش هنزامن أي سيرة جديدة لحد ما الحذف يكتمل.':'بنتحقق من حذف الحساب. مساحة العمل هتفضل مقفولة لحد ما العملية تخلص.'):
     mode==='guest-migration'?copy('This device has earlier drafts. Choose to keep them locally with this account; upload is a separate choice.','الجهاز عليه مسودات سابقة. اختار تحتفظ بيها محليًا مع الحساب ده، والرفع لحسابك اختيار منفصل.'):
     mode==='owner-storage-error'?copy('We could not save the local account boundary. Your drafts are unchanged. Allow browser storage and retry.','ما قدرناش نحفظ ارتباط البيانات المحلية بالحساب. مسوداتك زي ما هي. اسمح بالتخزين في المتصفح وحاول تاني.'):
-    copy('Sign in once to start Free or Pro. Returning signed-in users can keep working offline.','سجّل الدخول مرة واحدة للبدء، سواء مجانًا أو Pro. بعدها تقدر تكمّل شغلك من غير إنترنت.');
+    copy('Sign in to start for free. After your first sign-in, you can work offline on this device while your session is available.','سجّل الدخول للبدء مجانًا. بعد أول تسجيل دخول تقدر تكمّل شغلك على الجهاز ده من غير إنترنت طالما جلستك محفوظة.');
   gate.replaceChildren(h('div',{class:'onboarding-wrap'},
     h('div',{class:'onboarding-brand'},h('img',{src:'./brand/mark-forest.svg',alt:''}),h('span',{dir:'ltr'},'CVLineo')),
     h('button',{class:'ghost onboarding-language',type:'button',onclick:()=>{uiLang=ar?'en':'ar';persistUiLang();paintChrome();paintAuthGate();}},ar?'English':'العربية'),
     h('h1',{},copy('Your own CV workspace','مساحة سيرتك الذاتية')),
     h('p',{role:'status','aria-live':'polite'},desc),
-    mode==='guest-migration'?h('button',{class:'primary',type:'button',onclick:()=>{
+    authConfiguration.target==='staging'?h('p',{role:'status'},copy('Test environment. Use fictional CVs only.','نسخة اختبار. استخدم بيانات سير ذاتية تجريبية فقط.')):null,
+    authConfiguration.ready&&mode==='guest-migration'?h('button',{class:'primary',type:'button',onclick:()=>{
       const uid=user?.uid;if(!uid)return;
       if(!bindLocalOwner(uid)){localOwnerError=true;paintAuthGate();return;}
       void handleAuth(user);
     }},copy('Keep these drafts on this device','احتفظ بالمسودات على الجهاز ده')):null,
-    mode==='checking'||(mode==='deletion'&&!deletionGateError)?null:
+    !authConfiguration.ready||mode==='checking'||(mode==='deletion'&&!deletionGateError)?null:
       h('button',{class:'primary',type:'button',disabled:authWaiting,onclick:async()=>{
         if(authWaiting)return;authWaiting=true;authGateError=false;paintAuthGate();
         try { if(mode==='sign-in') await signIn(); else await signOutNow(); }
@@ -246,14 +248,14 @@ function paintSync() {
     : localSave.state === 'saving' ? (uiLang === 'ar' ? 'بيحفظ على الجهاز…' : 'saving on device…')
     : (uiLang === 'ar' ? `محفوظ على الجهاز${time ? ' ' + time : ''}` : `saved on device${time ? ' ' + time : ''}`);
   const who = user && user.email ? ` · ${user.email}` : '';
-  const syncLabel = !user ? (uiLang === 'ar' ? 'بدون حساب — المزامنة اختيارية' : 'no account — sync is optional')
+  const syncLabel = !user ? (uiLang === 'ar' ? 'سجّل الدخول للبدء' : 'sign in to get started')
     : syncState === 'conflict' ? (uiLang==='ar'?'تعارض: نسخة الجهاز والحساب محفوظتان. صدّر نسخة احتياطية قبل المراجعة.':'Conflict: both copies preserved. Export a backup before review.')
     : uploadChoice === 'pending' ? (uiLang === 'ar' ? `داخل بحسابك${who} — اختر مصير سيرتك` : `signed in${who} — choose what happens to this CV`)
     : uploadChoice === 'device' ? (uiLang === 'ar' ? `سيرتك على الجهاز — غير مرفوعة إلى الحساب${who}` : `on this device — not uploaded${who}`)
     : syncState === 'synced' ? (uiLang === 'ar' ? `متزامن مع حسابك${who}` : `synced to your account${who}`)
     : syncState === 'error' ? (uiLang === 'ar' ? 'المزامنة فشلت، والنسخة المحلية محفوظة' : 'sync failed, local copy is safe')
     : (uiLang === 'ar' ? 'بيزامن…' : 'syncing…');
-  el.textContent = `${localLabel} · ${syncLabel}`;
+  el.textContent = `${authConfiguration.target==='staging'?(uiLang==='ar'?'اختبار فقط · ':'Test only · '):''}${localLabel} · ${syncLabel}`;
   el.dataset.kind = (localSave.state === 'error' || syncState === 'error' || syncState==='conflict') ? 'error' : (user && syncState === 'synced') ? 'ok' : '';
   const btn = document.getElementById('account');
   if (btn) btn.textContent = user ? (uiLang === 'ar' ? 'خروج' : 'Sign out') : (uiLang === 'ar' ? 'دخول للمزامنة' : 'Sign in to sync');
