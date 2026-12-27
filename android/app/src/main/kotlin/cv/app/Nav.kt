@@ -6,6 +6,7 @@ sealed class Screen {
     object Profile : Screen()
     data class ProfileList(val key: String, val initialLocale: String? = null) : Screen() // key: section kind or custom/<id>
     data class ProfileItem(val key: String, val id: String, val initialLocale: String? = null) : Screen()
+    data class VoiceDraft(val kind: String, val initialLocale: String?) : Screen()
     object ProfilePersonal : Screen()
     data class ProfilePersonalFromCv(val initialLocale: String) : Screen()
     data class CvEditor(val cvId: String, val tab: Int = 0) : Screen()
