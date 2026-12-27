@@ -15,8 +15,9 @@ Review checkpoint, not product activation. Parent source: b62093137f6977e30d7ac0
 
 ## Shutdown and limits
 
-- Shutdown was attempted after the experiment; a transient dashboard error prevented confirmation. At the time of this checkpoint the root route returned `NOT_FOUND`, which is **not** proof that the protected route is disabled.
-- The experiment's hard server expiry is 21:33:25 UTC. A separate closure verification is scheduled. Physical route closure remains pending until independently confirmed.
+- Shutdown was initially attempted after the experiment; a transient dashboard rate-limit error prevented confirmation. The earlier root route returned `NOT_FOUND`, which was **not** evidence that the protected route was disabled.
+- The hard server expiry passed at 21:33:25 UTC. At 21:34 UTC the authenticated Cloudflare dashboard recovered: the operator saved and verified `QA_ARMED=false`, verified both `workers.dev` and preview URL switches were OFF (0), and did not reopen any routes or invoke AI. This confirms administrative closure of the isolated test Worker. The separate localhost QA server was stopped, too. The existing test ledger was preserved. No post-closure public network probe or new provider request was performed.
+- **Final status: isolated hosted QA closed.** No active QA window or consumer access remains authorized.
 - No consumer AI endpoint or feature was enabled by this test. The local, fact-preserving writing coach and cover-letter workflow remain available independently. AI product release still requires the selected-facts consent and validation path, authoritative persistent quota/ledger, verified production auth and privacy, and representative Arabic/English quality tests. No deployment changes in this commit.
 
 No private endpoint, account identity, token or credential is included.
