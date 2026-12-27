@@ -31,6 +31,7 @@ test('product client is not wired to typed fixtures or provider, free local draf
  const app=await readFile(new URL('../../../web/src/app.js',import.meta.url),'utf8');
  const cover=await readFile(new URL('../../../web/src/coverview.js',import.meta.url),'utf8');
  assert.ok(!app.includes('aiCoverClient')&&!app.includes('typed/preview')&&!cover.includes('typed/preview'));
- assert.ok(cover.includes('buildReviewedCoverLetter')&&cover.includes('cover-generate'));
+ const draft=await readFile(new URL('../../../web/src/cover-draft-review.js',import.meta.url),'utf8');
+ assert.ok(cover.includes('prepareLocalCoverPreview')&&cover.includes('acceptLocalCoverPreview')&&cover.includes('cover-generate')&&draft.includes('buildReviewedCoverLetter'));
  assert.equal(createCoverAiClient().available(),false);
 });

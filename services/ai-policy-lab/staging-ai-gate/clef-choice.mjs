@@ -5,7 +5,7 @@ const exact=(v,keys)=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&Object.k
 const fail=reason=>Object.freeze({ok:false,reason,mode:'existing-local-fallback',creditState:'unchanged',autoApply:false,preserveExistingFacts:true});
 const finite01=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=1;
 const freezeRows=rows=>Object.freeze(rows.map(x=>Object.freeze({...x})));
-const LOW=0.8; // conservative research-only threshold, not empirically calibrated.
+export const CLEF_MIN_CONFIDENCE=0.8; // conservative research-only threshold, not empirically calibrated.
 export const CLEF_MODEL='@cf/cloudflare/clef-2';
 export function buildClefChoiceRequest(plan,currentRevision){
  if(!buildSelectionPrompt(plan,currentRevision).ok)return fail('REVIEW_STALE');
@@ -27,7 +27,7 @@ export function renderClefChoice(plan,response,currentRevision){
  !exact(response.usage,['input_tokens','output_tokens'])||!Number.isInteger(response.usage.input_tokens)||response.usage.input_tokens<1||response.usage.input_tokens>4096||response.usage.output_tokens!==0)return fail('INVALID_TYPED_RESPONSE');
  for(const [key,question] of Object.entries(req.request.questions)){
   const answer=response.answers[key];if(!validChoice(answer,Object.keys(question.criteria)))return fail('INVALID_TYPED_CHOICE');
-  if(answer.confidence<LOW||answer.probabilities[answer.choice]<LOW)return fail('UNCERTAIN_CHOICE');
+  if(answer.confidence<CLEF_MIN_CONFIDENCE||answer.probabilities[answer.choice]<CLEF_MIN_CONFIDENCE)return fail('UNCERTAIN_CHOICE');
  }
  const requirement=response.answers.requirement.choice;if(requirement==='none')return fail('NO_SUPPORTED_REQUIREMENT');
  // All required facts pinned locally. Optional selection only when a confirmed ID matches.
