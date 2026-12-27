@@ -414,6 +414,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (changedCv != null) restyleBlock(before, next, changedCv)
     }
 
+    /** A reviewed voice item cannot cross account/session boundaries or race a changed CV.
+     * Durably journal the complete new document before updating UI; never publish partial fields. */
+    internal data class VoiceDraftStamp(val epoch:Long,val revision:Long,val uid:String?,val document:CvDocument)
+    internal fun voiceDraftStamp():VoiceDraftStamp? = synchronized(persistenceLock) {
+        if(!currentWriter())null else VoiceDraftStamp(sessionEpoch,draftRevision,collections.uid,_doc.value)
+    }
+    internal suspend fun commitVoiceDraft(stamp:VoiceDraftStamp,kind:String,locale:String,values:Map<String,String>,confirmed:Boolean,cvId:String?,sectionId:String?):Boolean = withContext(Dispatchers.IO) {
+        synchronized(persistenceLock) {
+            if(!currentWriter()||sessionEpoch!=stamp.epoch||draftRevision!=stamp.revision||collections.uid!=stamp.uid||_doc.value!=stamp.document)return@synchronized false
+            val raw=VoiceDraftRules.addReviewed(stamp.document,kind,locale,values,confirmed,cvId,sectionId)?:return@synchronized false
+            val next=knownNativeLayouts(raw)
+            try { cv.core.Draft.write(root,next) } catch(_:Exception){ _save.value=SaveState.FAILED;return@synchronized false }
+            // Previous asynchronous writer revisions are obsolete after this journal commit.
+            draftRevision++
+            undo.push(next);lastEditAt=0L;undoFlags()
+            _doc.value=next
+            for(view in next.cvs)if(stamp.document.cvs.firstOrNull{it.id==view.id}!=view)dirtyCvs.add(view.id)
+            scheduleSave()
+            true
+        }
+    }
+
     /** The document values a render block is derived from, apart from the fit level, which the measurement owns. */
     private fun blockInputs(cv: CvView): List<Any?> = listOf(
         cv.templateId, cv.page, cv.locale,

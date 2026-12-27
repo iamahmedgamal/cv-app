@@ -289,6 +289,9 @@ fun ProfileList(vm: AppViewModel, key: String, go: (Screen) -> Unit, back: () ->
                 item { PrimaryButton(env.t("ui.profile.addItem"), {
                     var nid = ""; vm.edit(null) { d -> val (nd, i) = Edit.addItem(d, key); nid = i; nd }; go(Screen.ProfileItem(key, nid, loc))
                 }, Modifier.fillMaxWidth()) }
+                if(BuildConfig.DEBUG && BuildConfig.CV_VOICE_LAB && kind in setOf("experience","education") && loc in setOf("ar","en")) item {
+                    SecondaryButton(if(env.lang=="ar") "مسودة بالصوت (تجربة محلية)" else "Voice draft (local lab)", { go(Screen.VoiceDraft(kind,loc)) },Modifier.fillMaxWidth())
+                }
             }
         }
     }

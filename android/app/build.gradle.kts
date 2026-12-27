@@ -18,6 +18,8 @@ val versionedExport = offlineLab || requestedVersionedExport == "true"
 val aiPolicyLab = providers.gradleProperty("cvAiPolicyLab").orNull == "true"
 val onboardingLab = providers.gradleProperty("cvOnboardingLab").orNull == "true"
 val restoreLab = providers.gradleProperty("cvRestoreLab").orNull == "true"
+val voiceLab = providers.gradleProperty("cvVoiceLab").orNull == "true"
+check(!voiceLab || (offlineLab && !aiPolicyLab && !onboardingLab && !restoreLab && (project.findProperty("cvPackageId")==null || project.findProperty("cvPackageId")=="app.cvbuilder.local"))) { "Voice draft QA requires dedicated offline debug lab" }
 check(!restoreLab || (offlineLab && !aiPolicyLab && !onboardingLab && (project.findProperty("cvPackageId")==null || project.findProperty("cvPackageId")=="app.cvbuilder.local"))) { "Restore QA requires separate offline debug lab" }
 check(!onboardingLab || (offlineLab && !aiPolicyLab && (project.findProperty("cvPackageId")==null || project.findProperty("cvPackageId")=="app.cvbuilder.local"))) { "Onboarding QA requires separate no-network debug lab" }
 check(!aiPolicyLab || offlineLab) { "AI policy preview is isolated to the offline debug lab" }
@@ -47,12 +49,13 @@ android {
     namespace = "cv.app"
     compileSdk = 36
     defaultConfig {
-        applicationId = ((project.findProperty("cvPackageId") as String?) ?: "app.cvbuilder.local") + if (aiConnectedLab) ".lab.ai" else if (onboardingLab) ".lab.onboarding" else if (restoreLab) ".lab.restore" else if (offlineLab) ".lab" else ""
+        applicationId = ((project.findProperty("cvPackageId") as String?) ?: "app.cvbuilder.local") + if (aiConnectedLab) ".lab.ai" else if (onboardingLab) ".lab.onboarding" else if (restoreLab) ".lab.restore" else if (voiceLab) ".lab.voice" else if (offlineLab) ".lab" else ""
         buildConfigField("boolean", "CV_OFFLINE_LAB", offlineLab.toString())
         buildConfigField("boolean", "CV_VERSIONED_EXPORT", versionedExport.toString())
         buildConfigField("boolean", "CV_AI_POLICY_LAB", aiPolicyLab.toString())
         buildConfigField("boolean", "CV_ONBOARDING_LAB", onboardingLab.toString())
         buildConfigField("boolean", "CV_RESTORE_LAB", restoreLab.toString())
+        buildConfigField("boolean", "CV_VOICE_LAB", voiceLab.toString())
         buildConfigField("boolean", "CV_AI_CONNECTED_LAB", aiConnectedLab.toString())
         buildConfigField("int", "CV_AI_LAB_PORT", aiLabPort.toString())
         minSdk = 24
@@ -80,7 +83,7 @@ android {
         sourceSets.getByName("debug").assets.srcDir(file("../../contracts/layout-versions"))
     }
     if (offlineLab) {
-        sourceSets.getByName("debug").manifest.srcFile(if (aiConnectedLab) "src/connectedPolicyLab/AndroidManifest.xml" else "src/offlineLab/AndroidManifest.xml")
+        sourceSets.getByName("debug").manifest.srcFile(if (aiConnectedLab) "src/connectedPolicyLab/AndroidManifest.xml" else if (voiceLab) "src/voiceDraftLab/AndroidManifest.xml" else "src/offlineLab/AndroidManifest.xml")
         sourceSets.getByName("debug").res.srcDir(if (aiConnectedLab) "src/connectedPolicyLab/res" else if(onboardingLab) "src/onboardingLab/res" else if(restoreLab) "src/restoreLab/res" else "src/offlineLab/res")
         if (aiPolicyLab) sourceSets.getByName("debug").assets.srcDir("src/aiPolicyLab/assets")
     }

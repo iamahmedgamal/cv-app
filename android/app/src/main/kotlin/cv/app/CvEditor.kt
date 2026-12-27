@@ -389,6 +389,10 @@ private fun ContentTab(vm: AppViewModel, cv: CvView, doc: CvDocument, go: (Scree
                     SecondaryButton(env.t("ui.cv.editSection", name), { go(target) },
                         Modifier.fillMaxWidth().testTag("cv.editor.edit.section.${s.id}"))
                 }
+                if (BuildConfig.DEBUG && BuildConfig.CV_VOICE_LAB && s.kind in setOf("experience","education") && cv.locale in setOf("ar","en")) {
+                    SecondaryButton(if (env.lang=="ar") "أضف بالصوت" else "Add with voice",
+                        { go(Screen.VoiceDraft(s.kind,cv.locale,cv.id,s.id)) }, Modifier.fillMaxWidth().testTag("cv.editor.voice.${s.id}"))
+                }
                 // The three controls get their own line. Sharing one row with the title squeezed it to a few characters
                 // at 320dp and broke section names mid-word ("Summa ry", "Experie nce"), and at the largest system font
                 // there was no width left at all. The title now has the full width, whatever the font scale.
