@@ -49,6 +49,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 enum class SaveState { IDLE, SAVING, SAVED, FAILED }
+internal enum class CloudSyncState { IDLE, PENDING, SYNCING, SYNCED, RETRY, CONFLICT }
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     val strings = UiStrings(app)
@@ -242,10 +243,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         // Commit succeeded. Reopen under the same lease; stale editor, sync and draft completions cannot apply.
-        saveJob?.cancel();syncScope?.cancel();syncScope=null;sessionEpoch++
+        saveJob?.cancel(); cancelAutoSyncLocked(); sessionEpoch++
         if(!collections.reopen()){blockStorage();return}
         loadCurrentCollection()
-        if(!_recoveryRequired.value)_save.value=SaveState.SAVED
+        if(!_recoveryRequired.value) { _save.value=SaveState.SAVED; syncInBackground(verifiedSessionUid) }
     }
     fun takeSnapshot(cvId: String, name: String) {
         val cv = _doc.value.cvs.firstOrNull { it.id == cvId } ?: return
@@ -296,6 +297,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if(currentWriter() && needsSessionFlush(draftRevision,persistedRevision)) {
                 runCatching { cv.core.Draft.write(root,_doc.value) }
             }
+            cancelAutoSyncLocked()
             collections.close()
         }
         super.onCleared()
@@ -343,7 +345,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val routeUid = verifiedUid?.takeUnless { deletionRecovery.pending(it) }
             if (routeUid == collections.uid) return
             saveJob?.cancel()
-            syncScope?.cancel(); syncScope = null
+            cancelAutoSyncLocked()
             sessionEpoch++
             try {
                 collections.switchTo(routeUid) { left ->
@@ -386,7 +388,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val routeUid=verifiedSessionUid?.takeUnless { deletionRecovery.pending(it) }
         if (routeUid!=collections.uid) onSession(verifiedSessionUid)
         else if(collections.recoveryRequired) {
-            if(collections.reopen()) { sessionEpoch++; loadCurrentCollection() }
+            if(collections.reopen()) { cancelAutoSyncLocked(); sessionEpoch++; loadCurrentCollection(); syncInBackground(verifiedSessionUid) }
         } else if(_recoveryRequired.value) {
             // A session flush did not finish, and the user returned to that same identity.
             _recoveryRequired.value=false
@@ -474,7 +476,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private data class SaveTarget(val doc: CvDocument, val store: FileCvStore, val dir: File, val epoch: Long, val revision: Long, val due: List<String>)
-    private suspend fun flushNow() {
+    private suspend fun flushNow(queueCloud: Boolean = true) {
         val now = System.currentTimeMillis()
         val pending = synchronized(persistenceLock) {
             SaveTarget(_doc.value, store, root, sessionEpoch, draftRevision, dirtyCvs.filter { now - (lastSnapshot[it] ?: 0L) > 120_000 })
@@ -496,6 +498,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 pending.due.forEach { lastSnapshot[it] = now; dirtyCvs.remove(it) }
                 if (pending.due.isNotEmpty()) _versionsTick.value++
                 _save.value = SaveState.SAVED
+                if (queueCloud) syncInBackground(verifiedSessionUid)
             }
         } catch (e: kotlinx.coroutines.CancellationException) { throw e }
         catch (e: Exception) { if (pending.epoch == sessionEpoch) _save.value = SaveState.FAILED }
@@ -509,8 +512,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (epoch != sessionEpoch || rev != draftRevision || !currentWriter()) false else { target.save(snapshot, cvId); true }
             } } } catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (e: Exception) { if (epoch == sessionEpoch) _save.value = SaveState.FAILED; false }
-            if (written && epoch == sessionEpoch && rev == draftRevision) {
-                lastSnapshot[cvId] = System.currentTimeMillis(); dirtyCvs.remove(cvId); _versionsTick.value++
+            synchronized(persistenceLock) {
+                if (written && epoch == sessionEpoch && rev == draftRevision) {
+                    lastSnapshot[cvId] = System.currentTimeMillis(); dirtyCvs.remove(cvId); _versionsTick.value++
+                    syncInBackground(verifiedSessionUid)
+                }
             }
         }
     }
@@ -526,6 +532,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             cv.core.Draft.clear(root)
             undo.push(d); undoFlags(); lastEditAt = 0L
             _doc.value = d; _versionsTick.value++; _save.value = SaveState.SAVED
+            syncInBackground(verifiedSessionUid)
         }
     }
 
@@ -563,10 +570,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** One tick bound to the consent and epoch captured together; a queued tick cannot fall back to guest. */
-    suspend fun syncNow(uid: String?): Boolean {
+    suspend fun syncNow(uid: String?): Boolean = syncNowChecked(uid, null)
+
+    private suspend fun syncNowChecked(uid: String?, requiredEpoch: Long?): Boolean {
         val factory = remoteFor ?: return false
         if (uid == null) return false
         val (epoch, consent) = synchronized(persistenceLock) {
+            if (requiredEpoch != null && sessionEpoch != requiredEpoch) return false
             val owner = currentOwnership(uid) ?: return false
             val value = runCatching { owner.read() }.getOrNull() ?: return false
             if (!value.permitsUpload(uid)) return false
@@ -576,13 +586,87 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private var syncScope: kotlinx.coroutines.CoroutineScope? = null
+    private var autoSyncWorker: Job? = null
+    private val autoSyncQueue = AutoSyncQueue()
+    private val _cloudSync = MutableStateFlow(CloudSyncState.IDLE)
+    internal val cloudSync: StateFlow<CloudSyncState> = _cloudSync.asStateFlow()
 
-    /** Fire a tick without blocking the caller. The tick itself refuses to upload without a claimed owner. */
-    fun syncInBackground(uid: String?) {
-        if (uid == null || remoteFor == null) return
-        val scope = syncScope ?: kotlinx.coroutines.CoroutineScope(
-            kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).also { syncScope = it }
-        scope.launch { runCatching { syncNow(uid) } }
+    private fun cancelAutoSyncLocked() {
+        syncScope?.cancel()
+        syncScope = null
+        autoSyncWorker = null
+        autoSyncQueue.invalidateLease()
+        _cloudSync.value = CloudSyncState.IDLE
+    }
+
+    private fun isSyncAuthorityCurrent(ticket: AutoSyncQueue.Authority): Boolean =
+        ticket.epoch == sessionEpoch && verifiedSessionUid == ticket.uid && collections.uid == ticket.uid &&
+            remoteFor != null && maySync(ticket.uid)
+
+    // Foreground refresh and durable saves share one queue. A sync's own flush never queues another sync.
+    fun resumeSync() = syncInBackground(verifiedSessionUid)
+
+    fun syncInBackground(uid: String?, userRetry: Boolean = false) {
+        synchronized(persistenceLock) {
+            if (uid == null || remoteFor == null || !maySync(uid)) return
+            if (_cloudSync.value == CloudSyncState.CONFLICT && !userRetry) return
+            val ticket = AutoSyncQueue.Authority(uid, sessionEpoch)
+            autoSyncQueue.request(ticket, android.os.SystemClock.elapsedRealtime())
+            if (_cloudSync.value != CloudSyncState.SYNCING) _cloudSync.value = CloudSyncState.PENDING
+            if (autoSyncWorker != null) return
+            val scope = syncScope ?: kotlinx.coroutines.CoroutineScope(
+                kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).also { syncScope = it }
+            autoSyncWorker = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) { drainAutoSync(ticket) }
+            autoSyncWorker?.start()
+        }
+    }
+
+    private suspend fun drainAutoSync(ticket: AutoSyncQueue.Authority) {
+        while (true) {
+            val wait = synchronized(persistenceLock) {
+                if (!isSyncAuthorityCurrent(ticket)) {
+                    if (ticket.epoch == sessionEpoch) autoSyncWorker = null
+                    return
+                }
+                val next = autoSyncQueue.waitMs(ticket, android.os.SystemClock.elapsedRealtime())
+                if (next == null) {
+                    autoSyncWorker = null
+                    return
+                }
+                next
+            }
+            if (wait > 0) delay(wait)
+            val started = synchronized(persistenceLock) {
+                if (!isSyncAuthorityCurrent(ticket)) {
+                    if (ticket.epoch == sessionEpoch) autoSyncWorker = null
+                    return
+                }
+                autoSyncQueue.begin(ticket, android.os.SystemClock.elapsedRealtime()).also {
+                    if (it) _cloudSync.value = CloudSyncState.SYNCING
+                }
+            }
+            if (!started) continue
+            val result = try {
+                if (syncNowChecked(ticket.uid, ticket.epoch)) CloudSyncState.SYNCED else CloudSyncState.RETRY
+            } catch (c: kotlinx.coroutines.CancellationException) {
+                throw c
+            } catch (e: Exception) {
+                // Firestore Tasks.await can wrap an atomic/CAS conflict in an execution exception.
+                val conflict = generateSequence<Throwable>(e) { it.cause }.take(8).any {
+                    it is cv.core.NativeSyncConflict || it is cv.core.AccountDeletedException
+                }
+                if (conflict) CloudSyncState.CONFLICT else CloudSyncState.RETRY
+            }
+            synchronized(persistenceLock) {
+                if (!isSyncAuthorityCurrent(ticket)) {
+                    if (ticket.epoch == sessionEpoch) autoSyncWorker = null
+                    return
+                }
+                if (result == CloudSyncState.CONFLICT) autoSyncQueue.discardPending(ticket)
+                val queued = autoSyncQueue.waitMs(ticket, android.os.SystemClock.elapsedRealtime()) != null
+                _cloudSync.value = if (queued) CloudSyncState.PENDING else result
+            }
+        }
     }
 
     /**
@@ -622,7 +706,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         synchronized(persistenceLock) {
             // The network completed for the captured account, never delete the new session's files.
             if (sessionEpoch == epoch) {
-                saveJob?.cancel(); syncScope?.cancel(); syncScope = null
+                saveJob?.cancel(); cancelAutoSyncLocked()
                 sessionEpoch++
                 check(target.deleteRecursively()) { "Could not remove local account data" }
                 deletionRecovery.dataWiped(uid)
@@ -656,7 +740,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (collections.uid != null && collections.uid != authenticatedUid) return false
         // What the person typed lives in memory until the autosave debounce fires. A merge that read the store first
         // would not see it and would write back a document without it, so the tick flushes before it reads.
-        flushNow()
+        flushNow(queueCloud = false)
         return withContext(Dispatchers.IO) {
             val state = synchronized(persistenceLock) {
                 if (epoch != sessionEpoch || revision != draftRevision || persistedRevision!=revision || !currentWriter()) return@withContext false
@@ -877,10 +961,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     return@synchronized if(_recoveryRequired.value) "recovery_required" else "storage_failed"
                 }
                 // Invalidate every queued old document/draft/history/remote callback only after the commit.
-                saveJob?.cancel();syncScope?.cancel();syncScope=null;sessionEpoch++
+                saveJob?.cancel(); cancelAutoSyncLocked(); sessionEpoch++
                 if(!collections.reopen()){blockStorage();return@synchronized "recovery_required"}
                 loadCurrentCollection()
-                if(_recoveryRequired.value) "recovery_required" else { _save.value=SaveState.SAVED; null }
+                if(_recoveryRequired.value) "recovery_required" else { _save.value=SaveState.SAVED; syncInBackground(verifiedSessionUid); null }
             }
         }
     }
