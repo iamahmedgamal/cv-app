@@ -1,3 +1,4 @@
+import {isPaginationMarker} from '../pagination-marker.js';
 // Text lines from an uploaded CV -> the profile fields the editor holds.
 //
 // Pure: no DOM, no PDF library, no network. The caller turns a PDF or a .docx into lines (see pdftext.js and
@@ -206,7 +207,7 @@ function headingKind(text) {
 export function parseCv(rawLines, opts = {}) {
   const lines = rawLines
     .map(l => ({ text: clean(l.text), size: l.size || 0, hole: Boolean(l.hole) }))
-    .filter(l => l.text.length > 0);
+    .filter(l => l.text.length > 0 && !isPaginationMarker(l.text));
 
   const all = lines.map(l => l.text).join(' ');
   const locale = opts.locale || (arabicCount(all) > latinCount(all) * 0.35 ? 'ar' : 'en');
@@ -333,11 +334,10 @@ export function parseCv(rawLines, opts = {}) {
   sections.forEach((s, i) => { s.end = i + 1 < sections.length ? sections[i + 1].start : lines.length; s.body = lines.slice(s.start + 1, s.end); });
 
   const skipped = [];
-  // A page footer is not content. Left in, "أحمد جمال صفحة 4 من 4" becomes a second course and a page number becomes
-  // a job. The pattern is the one a printed page carries, in either language.
-  const isFooter = (t) => /صفحة\s*\d+\s*من\s*\d+|page\s+\d+\s+(of|\/)\s*\d+/i.test(t);
+  // Exact isolated pagination is removed before any header, LinkedIn rewrite
+  // or section parsing. Do not discard sentences which mention a page number.
   for (const s of sections) {
-    const body = s.body.filter(l => l.text.length > 0 && !isFooter(l.text));
+    const body = s.body.filter(l => l.text.length > 0);
     sectionHoled = body.some(l => l.hole);
     if (!body.length) continue;
     if (s.kind === 'summary') {
@@ -644,7 +644,7 @@ function parseExperience(body, locale) {
     if (isBullet) {
       if (!cur) { cur = blankExperience(locale); conf = Math.min(conf, 0.6); }
       const text = clean(t.replace(bulletRe, '').replace(numberedRe, ''));
-      if (text) cur.bullets.push({ id: `b${cur.bullets.length}`, text: { [locale]: text } });
+      if (text && !isPaginationMarker(text)) cur.bullets.push({ id: `b${cur.bullets.length}`, text: { [locale]: text } });
       continue;
     }
     const range = parseRange(t);
