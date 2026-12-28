@@ -471,3 +471,8 @@ button.ghost.danger { color: var(--cv-danger); }
  .editor-panel{display:block;overflow:visible;max-height:none;padding:0;scrollbar-gutter:auto}.card{padding:15px;scroll-margin-top:205px}.card h2{font-size:17px}.work-intro{padding:3px 0 14px}.work-intro h1{font-size:28px}.work-note{font-size:13px}.pair{grid-template-columns:1fr}.preview-panel{padding:12px}.pages{max-height:72vh}.work-intro .step-nav button{min-height:42px}.version-chip{flex:0 1 auto;min-height:44px}.editor-panel .personal-card,.editor-panel .versions-card,.editor-panel .rating-card,.editor-panel .ats-card{order:0}.tpl-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:365px){.brand .mark{font-size:15px}.mini-mark{width:27px;height:27px}.account-tools button{padding:4px;font-size:11px}.workspace-nav button{font-size:12px}.actions button,.action-menu>summary{font-size:12px;padding-inline:6px;white-space:normal}.layout{padding:9px}.card{padding:12px}.step-nav button{font-size:11px}}
+
+/* Muse Phase 2: a linked pair is one CV with a chip per language, so the versions list stays a list of CVs. */
+.version-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.version-name { font-weight: 600; }
+.version-langs { display: flex; gap: 6px; flex-wrap: wrap; }

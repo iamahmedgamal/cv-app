@@ -522,6 +522,20 @@ function templatePicker() {
     h('p', { class: `tpl-note${meta.ats !== 'safe' ? ' warn' : ''}` }, meta.note[uiLang] || meta.note.en));
 }
 
+// One row per CV. Two versions linked by pairCvId are the same CV in two languages, so they share a row.
+function versionRows() {
+  const rows = [];
+  const seen = new Set();
+  for (const v of doc.cvs) {
+    if (seen.has(v.id)) continue;
+    seen.add(v.id);
+    const partner = v.pairCvId ? doc.cvs.find(x => x.id === v.pairCvId) : null;
+    if (partner) seen.add(partner.id);
+    rows.push({ primary: v, pair: partner || null });
+  }
+  return rows;
+}
+
 function versionsCard() {
   const ar = uiLang === 'ar';
   return h('section', { class: 'card versions-card' },
@@ -529,9 +543,14 @@ function versionsCard() {
     h('p', { class: 'import-hint' }, ar
       ? 'بياناتك الأساسية واحدة، ولكل نسخة قالبها ولغتها وترتيب أقسامها — نسخة لكل وظيفة دون إعادة الكتابة.'
       : 'One shared profile; each version owns its template, language and section order — a version per job without retyping.'),
-    h('div', { class: 'version-list' }, doc.cvs.map(v =>
-      h('button', { class: `version-chip${v.id === cvId ? ' on' : ''}`, onclick: () => { cvId = v.id; doc.activeCvId = v.id; saveDoc(doc); rerender(); schedulePreview(); } },
-        h('span', {}, v.name), h('span', { class: 'version-meta' }, `${v.locale === 'ar' ? (ar ? 'العربية' : 'Arabic') : (ar ? 'الإنجليزية' : 'English')} · ${templateLabel(v.templateId)}`)))),
+    // A pair linked by pairCvId is one CV in two languages: one row, a chip per language (Muse Phase 2).
+    h('div', { class: 'version-list' }, versionRows().map(({ primary, pair }) =>
+      h('div', { class: 'version-row' },
+        h('span', { class: 'version-name' }, primary.name),
+        h('div', { class: 'version-langs' }, [primary, pair].filter(Boolean).map(v =>
+          h('button', { class: `version-chip${v.id === cvId ? ' on' : ''}`, onclick: () => { cvId = v.id; doc.activeCvId = v.id; saveDoc(doc); rerender(); schedulePreview(); } },
+            h('span', {}, v.locale === 'ar' ? (ar ? 'العربية' : 'Arabic') : (ar ? 'الإنجليزية' : 'English')),
+            h('span', { class: 'version-meta' }, templateLabel(v.templateId)))))))),
     h('div', { class: 'version-actions' },
       h('button', { class: 'ghost', onclick: () => {
         const name = prompt(ar ? 'اسم النسخة (الوظيفة أو الشركة):' : 'Version name (job or company):', '');
