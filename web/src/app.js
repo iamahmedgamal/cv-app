@@ -554,7 +554,7 @@ const ATS_TEXT = {
 function atsCard() {
   const ar = uiLang === 'ar';
   const T = ATS_TEXT[uiLang] || ATS_TEXT.en;
-  const checks = atsCheck({ doc, cv: cv(), pageCount: lastPages, pdfText: lastPdfText });
+  const checks = atsCheck({ doc, cv: cv(), pageCount: cvIsEmpty() ? 0 : lastPages, pdfText: lastPdfText });
   const kw = jobPosting.trim() ? keywordMatch(doc, cv(), jobPosting) : null;
   const area = h('textarea', { class: 'field-input cover-posting', placeholder: T.job, dir: 'auto' });
   area.value = jobPosting;
@@ -875,7 +875,7 @@ function paintRating(card) {
           h('span', {}, t('rateEmptyHint')))));
     return;
   }
-  const { score, findings } = rateCv({ doc, cv: cv(), pageCount: lastPages || 1 });
+  const { score, findings } = rateCv({ doc, cv: cv(), pageCount: cvIsEmpty() ? 0 : (lastPages || 1) });
   const words = { excellent: ['ممتازة', 'Excellent'], good: ['جيدة', 'Good'], fair: ['مقبولة', 'Fair'], weak: ['ضعيفة', 'Weak'] }[grade(score)];
   const top = findings;
   card.replaceChildren(
@@ -991,6 +991,9 @@ async function doRender() {
     setStatus(empty ? '' : fitLabel({ pages, level, reached, natural }), empty ? '' : (reached ? 'ok' : 'warn'));
     const btn = document.getElementById('download');
     if (btn) { if (empty || downloading) btn.setAttribute('disabled', ''); else btn.removeAttribute('disabled'); }
+    // The Word file is the same page: it is not offered while there is nothing on it (Ahmed 2026-12-28).
+    const docxBtn = document.getElementById('download-docx');
+    if (docxBtn) { if (empty) docxBtn.setAttribute('disabled', ''); else docxBtn.removeAttribute('disabled'); }
     refreshRating();
   } catch (err) {
     if (revision === previewRevision) setStatus(String(err.message || err), 'error');
@@ -1045,6 +1048,7 @@ function saveBlob(bytes, type, ext, baseName = pdfFileName(cv().name)) {
   setTimeout(() => URL.revokeObjectURL(url), 8000);
 }
 function downloadDocx() {
+  if (cvIsEmpty()) return;
   try { saveBlob(docxBytes(resolve(doc, cvId)), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'docx'); }
   catch (err) { setStatus(String(err.message || err), 'error'); }
 }

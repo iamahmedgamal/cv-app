@@ -1,5 +1,5 @@
 // GENERATED FILE - do not edit. Source: contracts/reference/resolve.mjs
-// source sha256 7ddf0c1fd5ecfc3de495e121f6854c2a88961a24dadecf635bbaab98ad2bbe61
+// source sha256 7c49a13cebda94fc2b752855b9ad56a004c5eead3be7b2a9219fc0ed778e18e9
 // Regenerate: node scripts/make-web-resolver.mjs
 // Reference resolver. This file defines the SEMANTICS of the contract. Kotlin (lane B) and TypeScript (lane C)
 // implementations must produce identical resolved JSON for every corpus case. Do not "improve" it without a version bump.
@@ -109,8 +109,16 @@ export function resolve(doc, cvId, opts = {}) {
     const o = cv.overrides && cv.overrides[p];
     const src = o || lt;
     if (!src) return null;
-    const v = src[L] ?? src.und ?? null;
+    let v = src[L] ?? src.und ?? null;
     if (Object.values(src).every(x => x == null || String(x).trim() === '')) return null; // all-empty = absent, no warning
+    // Text the user wrote in the other language must never vanish from the page (Ahmed 2026-12-28): a CV whose locale
+    // is English printed blank because only the Arabic half was filled. This is the same fallback the editor's ATS and
+    // completeness checks already use (web/src/studio.js `txt`), so the page and the checks agree. TEMPORARY: the final
+    // shape (warn / a version per language / always both) is Muse's call.
+    if (v == null || String(v).trim() === '') {
+      const other = src[L === 'ar' ? 'en' : 'ar'];
+      if (other != null && String(other).trim() !== '') v = other;
+    }
     if (v == null || String(v).trim() === '') { warnings.push({ code: 'missing_text', path: p }); return null; }
     return v;
   };
@@ -125,7 +133,9 @@ export function resolve(doc, cvId, opts = {}) {
   const country = pr.country && visible('personal.country', true) ? text(pr.country, 'personal.country') : null;
   const where = [city, country].filter(Boolean).join(L === 'ar' || L === 'fa' || L === 'ur' ? '، ' : ', ');
   if (where) contacts.push({ runs: runsOf(where, D, digits) });
-  for (const l of (pr.links || [])) if (visible(`personal.links.${l.id}`, true)) contacts.push({ runs: [one(l.url, 'ltr', 'url', true)] });
+  // An empty link is not a contact. It used to be pushed as a blank run, which the template joined, so the contact
+  // line ended with a separator hanging on nothing (Ahmed 2026-12-28, frame: pdf contact line).
+  for (const l of (pr.links || [])) if (l && String(l.url || '').trim() && visible(`personal.links.${l.id}`, true)) contacts.push({ runs: [one(l.url, 'ltr', 'url', true)] });
   const showPhoto = visible('personal.photo', preset.photo === true) && pr.photo;
   const header = { name: runsOf(name || '', D, digits, 'name'), contacts, photo: showPhoto ? pr.photo : null };
   if (head) header.headline = runsOf(head, D, digits);
