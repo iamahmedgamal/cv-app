@@ -54,6 +54,7 @@ export function createProductCoverHandler({enabled=false,allowedOrigin,verifyBea
   if(url.pathname.endsWith('/capability')&&!exact(b,[]))return deny(400,'INVALID_REQUEST');
   let p=null,choice=null;
   if(url.pathname.endsWith('/preview')){
+   if(req.signal?.aborted)return deny(503,'DELIVERY_UNCONFIRMED');
    p=planProductRequest(b);if(!p.ok)return deny(400,'INVALID_OR_UNREVIEWED_SELECTION');
    choice=buildClefChoiceRequest(p.plan,p.plan.revision);if(!choice.ok)return deny(400,'INVALID_OR_UNREVIEWED_SELECTION');
   }
@@ -61,19 +62,31 @@ export function createProductCoverHandler({enabled=false,allowedOrigin,verifyBea
   if(!proofValid(proof,clock()))return unavailable();
   if(url.pathname.endsWith('/capability'))return reply(200,{ok:true,mode,available:proof.trialAvailable&&proof.remainingToday>0,trialAvailable:proof.trialAvailable,remainingToday:proof.remainingToday,expiresAt:proof.expiresAt});
   if(!proof.trialAvailable||proof.remainingToday<1)return deny(409,'TRIAL_OR_QUOTA_UNAVAILABLE');
+  // A client disconnect that reaches this runtime is a best-effort stop,
+  // not proof of cancel/refund. Do not reserve after an observed abort.
+  if(req.signal?.aborted)return deny(503,'DELIVERY_UNCONFIRMED');
   // This single server reservation must atomically enforce global/account caps,
   // once-per-account free trial, idempotency, in-flight lease and anti-replay.
   let hold;try{hold=await authority.reserve({uid,id:b.idempotencyKey,mode,action:'cover_letter',now:clock(),capability:proof});}catch{return unavailable();}
   if(hold?.ok!==true||typeof hold.attempt!=='string'||!hold.attempt)return deny(409,'TRIAL_OR_QUOTA_UNAVAILABLE');
   let result=null,started=false,unknown=false;
   try{
-   if(clock()>=proof.expiresAt)throw Error('STALE');
-   started=true;const output=await timed(()=>provider.run(CLEF_MODEL,choice.request),Math.max(1,Math.min(providerTimeoutMs,12000)));
+   if(clock()>=proof.expiresAt||req.signal?.aborted)throw Error('STALE');
+   const output=await timed(()=>{
+    // Check in the invocation itself as well, since timed() schedules a
+    // microtask. If no run began, completion is known failed, not unknown.
+    if(clock()>=proof.expiresAt||req.signal?.aborted)throw Error('STALE');
+    started=true;return provider.run(CLEF_MODEL,choice.request);
+   },Math.max(1,Math.min(providerTimeoutMs,12000)));
    if(output?.model!=='clef-2'||!Number.isInteger(output?.usage?.input_tokens)||output.usage.input_tokens<1||output.usage.input_tokens>2900||output.usage.output_tokens!==0)throw Error('UNVERIFIED');
    result=renderClefChoice(p.plan,output,p.plan.revision);
   }catch{unknown=started;}
-  let complete;try{complete=await authority.complete({uid,id:b.idempotencyKey,mode,attempt:hold.attempt,now:clock(),valid:result?.ok===true&&result.mode==='typed-choice-product-review',unknown});}catch{return unavailable();}
+  // A known result after a reported disconnect cannot be delivered. Keep
+  // the daily reservation; only an explicit receipt ACK may debit trial.
+  const disconnected=req.signal?.aborted===true;
+  let complete;try{complete=await authority.complete({uid,id:b.idempotencyKey,mode,attempt:hold.attempt,now:clock(),valid:!disconnected&&result?.ok===true&&result.mode==='typed-choice-product-review',unknown});}catch{return unavailable();}
   if(unknown)return deny(503,'PROVIDER_UNVERIFIED');
+  if(disconnected||req.signal?.aborted)return deny(503,'DELIVERY_UNCONFIRMED');
   if(result?.ok!==true||result.mode!=='typed-choice-product-review'){
    // Only known quality refusals may guide revision; never expose provider
    // text or infer credit state from a lost/failed completion.
