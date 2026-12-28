@@ -48,6 +48,9 @@ if (requestedLang === 'ar' || requestedLang === 'en') persistUiLang();
 let lastPdf = null;
 let lastPdfText = null; // text extracted back out of the last exported PDF; null = not measured yet
 let lastPages = 0;
+// Set when the user starts a version from the other language: the text is a draft to translate, and the note has to
+// outlive the preview render that rewrites the status line (Muse, 2026-12-28).
+let draftNotice = null;
 let lastLevel = 0;
 let previewRevision = 0, renderedRevision = -1;
 let downloading = false;
@@ -104,6 +107,7 @@ const hasLocalWork = () => !cvIsEmpty() || !!doc.applications?.length || !!typed
 // Only a profile edit moves the profile stamp: a template or section change on this device must not make
 // its (possibly stale) profile look newer than a real profile edit made on another device at sign-in merge.
 function touch(profileChanged = true) {
+  draftNotice = null;
   lastPdfText = null; // any edit makes the last measured export stale; ATS must not claim it for the new text
   if (profileChanged) doc.profileUpdatedAtMillis = Date.now();
   cv().updatedAtMillis = Date.now();
@@ -930,8 +934,10 @@ function setStatus(text, kind = '') {
   if (el) { el.textContent = text; el.dataset.kind = kind; }
 }
 
-// A CV prints in one language. When the fields for that language are empty but the other language holds the text, the
-// page comes out blank with nothing to explain it, so the editor says why and offers the switch in one click.
+// Muse's Phase 1 (Ahmed 2026-12-28): switching the version language must never leave the user staring at nothing.
+// When this version's own language was never written and the other language holds the text, the editor says so and
+// offers both ways forward: look at the other version, or start this one from it as a draft to translate.
+// The resolver's fallback keeps the text on the page meanwhile, so nothing the user wrote disappears.
 const blankResolved = (r) => !(r.header && r.header.name && r.header.name[0] && r.header.name[0].text) && (r.sections || []).length === 0;
 
 function langMismatch() {
@@ -941,23 +947,71 @@ function langMismatch() {
   try { return blankResolved(resolve(probe, c.id)) ? null : other; } catch (err) { return null; }
 }
 
+// Every localized field in the profile, so a version's own language can be read and written directly.
+function localizedFieldRefs(p) {
+  const refs = [];
+  const add = (obj, key) => { if (obj && typeof obj === 'object' && !Array.isArray(obj)) refs.push({ obj, key }); };
+  const per = p.personal || {};
+  for (const k of ['fullName', 'headline', 'city', 'country', 'nationality', 'drivingLicense']) add(per, k);
+  add(p, 'summary');
+  for (const e of p.experience || []) { add(e, 'title'); add(e, 'location'); for (const b of e.bullets || []) add(b, 'text'); }
+  for (const e of p.education || []) { add(e, 'degree'); add(e, 'field'); add(e, 'school'); add(e, 'grade'); }
+  for (const l of p.languages || []) add(l, 'name');
+  for (const c of p.courses || []) add(c, 'name');
+  return refs;
+}
+function languageHasText(p, lang) {
+  return localizedFieldRefs(p).some(({ obj, key }) => {
+    const v = obj[key];
+    return v && typeof v === 'object' && String(v[lang] ?? '').trim() !== '';
+  });
+}
+// Copy the other language into the empty slots of this one: a draft to edit, never a silent translation.
+function copyLanguageInto(p, from, to) {
+  let n = 0;
+  for (const { obj, key } of localizedFieldRefs(p)) {
+    const v = obj[key];
+    if (!v || typeof v !== 'object') continue;
+    if (String(v[to] ?? '').trim() !== '') continue;
+    if (String(v[from] ?? '').trim() === '') continue;
+    v[to] = v[from];
+    n++;
+  }
+  return n;
+}
+
 function paintLangHint(resolved, empty) {
   const box = document.getElementById('lang-hint');
   if (!box) return;
-  const other = empty || !blankResolved(resolved) ? null : langMismatch();
-  box.hidden = !other;
-  if (!other) return;
-  const cur = cv().locale;
-  const name = (l) => (l === 'ar' ? 'العربية' : 'English');
-  box.querySelector('strong').textContent = uiLang === 'ar'
-    ? `السيرة دي متظبطة على ${name(cur)} وحقول ${name(cur)} فاضية.`
-    : `This CV prints in ${name(cur)}, and its ${name(cur)} fields are empty.`;
-  box.querySelector('span').textContent = uiLang === 'ar'
-    ? `النص الذي كتبته موجود في حقول ${name(other)}، ولذلك تظهر الصفحة فارغة.`
-    : `Your text is in the ${name(other)} fields, so the page comes out blank.`;
-  const btn = box.querySelector('button');
-  btn.textContent = uiLang === 'ar' ? `حوّل السيرة لـ${name(other)}` : `Switch this CV to ${name(other)}`;
-  btn.onclick = () => { cv().locale = other; touch(false); rerender(); };
+  const cur = cv().locale === 'ar' ? 'ar' : 'en';
+  const other = cur === 'ar' ? 'en' : 'ar';
+  const show = !languageHasText(doc.profile, cur) && languageHasText(doc.profile, other);
+  box.hidden = !show;
+  if (!show) return;
+  const name = (l) => (uiLang === 'ar' ? (l === 'ar' ? 'العربية' : 'الإنجليزية') : (l === 'ar' ? 'Arabic' : 'English'));
+  const parts = box.querySelectorAll('strong, span, button');
+  const [strong, span, viewBtn, copyBtn] = parts;
+  if (uiLang === 'ar') {
+    strong.textContent = `محتواك موجود في النسخة ${name(other)}، والنسخة ${name(cur)} لم تُكتب بعد.`;
+    span.textContent = `الصفحة تعرض النص كما كتبته حتى الآن. لو بدأت النسخة ${name(cur)} من ${name(other)}، يُنسخ النص كما هو كمسودة تراجعها وتترجمها بنفسك.`;
+    viewBtn.textContent = `عرض النسخة ${name(other)}`;
+    copyBtn.textContent = `بدء النسخة ${name(cur)} من ${name(other)}`;
+  } else {
+    strong.textContent = `Your content is in the ${name(other)} version, and the ${name(cur)} version has not been written yet.`;
+    span.textContent = `The page shows your text as you wrote it. Starting the ${name(cur)} version from the ${name(other)} one copies it as a draft you review and translate yourself.`;
+    viewBtn.textContent = `View the ${name(other)} version`;
+    copyBtn.textContent = `Start the ${name(cur)} version from ${name(other)}`;
+  }
+  viewBtn.onclick = () => { cv().locale = other; touch(false); rerender(); };
+  copyBtn.onclick = () => {
+    const n = copyLanguageInto(doc.profile, other, cur);
+    if (!n) return;
+    touch();
+    draftNotice = uiLang === 'ar'
+      ? 'نُسخ النص كمسودة — راجعه وترجمه قبل أن ترسله'
+      : 'copied as a draft — review and translate it before you send it';
+    rerender();
+  };
 }
 
 function schedulePreview() {
@@ -988,7 +1042,8 @@ async function doRender() {
     const hint = document.getElementById('empty-hint');
     if (hint) hint.hidden = !empty;
     paintLangHint(resolved, empty);
-    setStatus(empty ? '' : fitLabel({ pages, level, reached, natural }), empty ? '' : (reached ? 'ok' : 'warn'));
+    const fitText = empty ? '' : fitLabel({ pages, level, reached, natural });
+    setStatus([fitText, draftNotice].filter(Boolean).join(' · '), empty ? '' : (reached ? 'ok' : 'warn'));
     const btn = document.getElementById('download');
     if (btn) { if (empty || downloading) btn.setAttribute('disabled', ''); else btn.removeAttribute('disabled'); }
     // The Word file is the same page: it is not offered while there is nothing on it (Ahmed 2026-12-28).
@@ -1311,7 +1366,7 @@ function shell() {
       h('aside',{class:'panel preview-panel'},
         h('div',{class:'preview-head'},h('strong',{id:'preview-heading'}),h('span',{id:'status',role:'status','aria-live':'polite'},t('rendering'))),
         h('div',{id:'empty-hint',class:'empty-hint',hidden:true},h('strong',{}),h('span',{})),
-        h('div',{id:'lang-hint',class:'empty-hint',hidden:true},h('strong',{}),h('span',{}),h('button',{class:'ghost',type:'button'})),
+        h('div',{id:'lang-hint',class:'empty-hint',hidden:true},h('strong',{}),h('span',{}),h('button',{class:'ghost',type:'button'}),h('button',{class:'ghost',type:'button'})),
         h('div',{id:'pages',class:'pages',title:t('preview')}))),
     h('main',{id:'tracker',class:'tracker-view',hidden:true}),
     h('main',{id:'cover',class:'tracker-view',hidden:true}));
