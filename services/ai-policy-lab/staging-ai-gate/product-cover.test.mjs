@@ -124,3 +124,17 @@ test('sanitized denial status/code and fixed user explanation; raw server string
  const v={ok:false,reason:'UNCERTAIN_CHOICE',mode:'unavailable',autoApply:false};assert.deepEqual(safeProductDenial(422,v),v);assert.equal(safeProductDenial(503,v),null);assert.equal(safeProductDenial(422,{...v,private:'secret'}),null);assert.equal(productDenialCode({...v,reason:'actual private data'}),null);
  assert.ok(previewFailureMessage('NO_SUPPORTED_REQUIREMENT','en').includes('Revise'));assert.ok(previewFailureMessage('UNCERTAIN_CHOICE','ar').includes('متطلب واضح'));assert.ok(!previewFailureMessage('actual private data','en').includes('actual private data'));
 });
+
+test('client exposes revocation availability without request identifiers, and acknowledgement expires locally',async()=>{
+ const x=lab();await x.client.check();assert.equal(x.client.hasRevocableRequest(),false);assert.equal(x.client.canAcknowledge(),false);
+ const v=await x.client.preview(data(1));assert.equal(v.ok,true);assert.equal(x.client.hasRevocableRequest(),true);assert.equal(x.client.canAcknowledge(),true);
+ x.advance(61000);assert.equal(x.client.canAcknowledge(),false);assert.equal(x.client.hasRevocableRequest(),true);
+ assert.equal((await x.client.acknowledgeDisplayed(true)).ok,false);assert.equal(x.consumed.size,0);
+ assert.equal((await x.client.revoke()).ok,true);assert.equal(x.client.hasRevocableRequest(),false);
+});
+test('failed provider reply retains revocation candidate until explicit action',async()=>{
+ const x=lab(4,{provider:async()=>{const {http,fixture,...r}=structuredClone(fixtureResponse(4));r.model='mismatch';return r;}});
+ await x.client.check();assert.equal((await x.client.preview(data(4))).ok,false);
+ assert.equal(x.client.hasRevocableRequest(),true);assert.equal(x.client.canAcknowledge(),false);assert.equal(x.calls(),1);
+ await x.client.revoke();assert.equal(x.client.hasRevocableRequest(),false);assert.equal(x.calls(),1);
+});

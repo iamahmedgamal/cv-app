@@ -10,6 +10,8 @@ export function createProductCoverClient({transport,getSession,now=Date.now,newI
  const configured=()=>transport?.configured===true&&typeof transport.post==='function'&&sessionValid(snapshot());
  function available(){return configured()&&capability?.value.available===true&&capability.value.expiresAt>now()&&current(capability.session);}
  function invalidate(){generation++;capability=null;pending=null;active=null;delivered=null;controller?.abort();}
+ function hasRevocableRequest(){const p=pending||active;return !!p&&current(p.session);}
+ function canAcknowledge(){return !!pending&&current(pending.session)&&pending.expiresAt>now();}
  function canApply(){return !!delivered&&current(delivered.session)&&delivered.expiresAt>now();}
  async function post(path,body,s,signal){
   const token=await s.getToken();if(!token||!current(s)||signal?.aborted)throw Error('STALE');return transport.post(PRODUCT_PATH+path,body,token,signal);
@@ -41,5 +43,5 @@ export function createProductCoverClient({transport,getSession,now=Date.now,newI
   const p=pending||active;invalidate();if(!p||!current(p.session))return {ok:true,localOnly:true};
   try{const v=await post('/revoke',{idempotencyKey:p.id},p.session);return exact(v,['ok','mode','state','autoApply'])&&v.ok===true&&v.mode===PRODUCT_COVER_MODE&&v.state==='revoked'&&v.autoApply===false?{ok:true,localOnly:false}:fail('REVOKE_UNCONFIRMED');}catch{return fail('REVOKE_UNCONFIRMED');}
  }
- return Object.freeze({configured,available,check,preview,acknowledgeDisplayed,canApply,revoke,invalidate});
+ return Object.freeze({configured,available,check,preview,acknowledgeDisplayed,canAcknowledge,canApply,hasRevocableRequest,revoke,invalidate});
 }
