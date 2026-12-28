@@ -58,6 +58,7 @@ import kotlinx.coroutines.launch
         "title"->t("المسمى الوظيفي","Job title");"company"->t("الشركة","Company");"location"->t("الموقع","Location");"school"->t("الجامعة / المؤسسة","School / institution");"degree"->t("الدرجة العلمية","Degree");"field"->t("التخصص","Field of study");"grade"->t("التقدير","Grade");"details"->t("تفاصيل التعليم","Education details");"bullets"->t("الإنجازات والمسؤوليات (كل نقطة في سطر)","Achievements and duties (one per line)");"start"->t("البداية (YYYY-MM)","Start (YYYY-MM)");"end"->t("النهاية (YYYY-MM أو حاليًا)","End (YYYY-MM or present)");else->t("حقل غير معروف","Unknown field")
     }
     val issues=VoiceDraftRules.issues(kind,locale,values)
+    val transfer=VoiceDraftRules.transfer(kind,target,values,transcript)
     val status=when(state){
         OnDeviceVoiceCapture.State.IDLE->""
         OnDeviceVoiceCapture.State.LISTENING->t("الميكروفون مفتوح الآن؛ حد أقصى 30 ثانية.","Microphone is listening; maximum 30 seconds.")
@@ -77,7 +78,7 @@ import kotlinx.coroutines.launch
                 Muted(t("الإضافة إلى السيرة: $name. لن تظهر تلقائيًا في السير الأخرى.","Add to CV: $name. Other CVs will not automatically display it."))
                 if(stamp?.document?.cvs?.firstOrNull{it.id==targetCvId}?.sections?.firstOrNull{it.id==sectionId}?.visible==false)Muted(t("القسم مخفي حاليًا؛ أظهره من محرر السيرة بعد الإضافة.","This section is hidden; enable it in the CV editor to display the added item."))
             }else Muted(t("سيضاف عنصر جديد للملف الشخصي فقط، ولن يتغير عرض السير المحفوظة تلقائيًا.","Adds a new profile item only; saved CV displays do not change automatically."))
-            Muted(t("تجربة محلية فقط. لا اشتراك أو خصم رصيد. لا نسجل الصوت أو نرسله من التطبيق. خدمة التعرف على الجهاز ونموذج اللغة مطلوبان؛ قد تحتاج تثبيت النموذج من إعدادات الجهاز مسبقًا. تقدر تكتب أو تلصق من غير ميكروفون.","Local review only. No subscription or credit charge. The app does not record or upload audio. An on-device recognition service and installed language model are needed; installing a model in system settings may require network. You can type or paste instead."))
+            Muted(t("تجربة محلية فقط. لا اشتراك أو خصم رصيد. لا نسجل الصوت أو نرسله من التطبيق. خدمة التعرف على الجهاز ونموذج اللغة مطلوبان؛ قد تحتاج تثبيت النموذج من إعدادات الجهاز مسبقًا. تقدر تكتب أو تلصق من غير ميكروفون. بعد تأكيد الإضافة، النص المراجع يُحفظ وفق إعدادات المزامنة الحالية.","Local review only. No subscription or credit charge. The app does not record or upload audio. An on-device recognition service and installed language model are needed; installing a model in system settings may require network. You can type or paste instead. After confirming Add, the reviewed text is saved using your existing sync settings."))
             ChipRow(listOf("ar" to "العربية (ar-EG)","en" to "English (en-US)"),locale){choice->if(targetCvId==null&&!saving&&!captureActive&&!permissionPending&&values.values.all{it.isBlank()}&&transcript.isBlank()){locale=choice;confirmed=false;message=""}else if(choice!=locale)message=t("راجع أو امسح المسودة قبل تغيير اللغة.","Review or clear the draft before changing its language.")}
         }}
         item{SectionCard{
@@ -91,11 +92,23 @@ import kotlinx.coroutines.launch
             if(status.isNotEmpty())StatusText(status,error=state !in setOf(OnDeviceVoiceCapture.State.LISTENING,OnDeviceVoiceCapture.State.FINISHING))
             LabeledField(t("النص المسموع — راجعه أو اكتب هنا","Transcript — review or type here"),transcript,{if(!saving&&!captureActive&&!permissionPending){transcript=it;confirmed=false}},multiline=true)
             Text(t("${transcript.length}/4000 حرف","${transcript.length}/4000 characters"),style=MaterialTheme.typography.labelSmall)
-            SecondaryButton(t("استخدم النص في: ${label(target)}","Use transcript for: ${label(target)}"),{
-                values=values+(target to transcript.trim());transcript="";confirmed=false;message=""
-            },Modifier.fillMaxWidth(),enabled=!saving&&!captureActive&&!permissionPending&&transcript.isNotBlank()&&transcript.length<=minOf(4000,VoiceDraftRules.maxLength(target)))
+            val appending=transfer.state==VoiceDraftRules.TransferState.APPEND
+            val transferLabel=if(appending)t("أضف النص بعد الموجود في: ${label(target)}","Append transcript after existing: ${label(target)}") else t("استخدم النص في: ${label(target)}","Use transcript for: ${label(target)}")
+            SecondaryButton(transferLabel,{
+                // Re-evaluate at the action boundary; never discard text on refusal.
+                VoiceDraftRules.transfer(kind,target,values,transcript).value?.let{proposal->
+                    values=values+(target to proposal);transcript="";confirmed=false;message=""
+                }
+            },Modifier.fillMaxWidth(),enabled=!saving&&!captureActive&&!permissionPending&&transfer.value!=null)
             if(transcript.isNotBlank()&&!captureActive&&!saving&&!permissionPending)SecondaryButton(t("امسح النص غير المضاف","Discard unapplied transcript"),{transcript="";confirmed=false;message=""},Modifier.fillMaxWidth())
-            if(transcript.length>VoiceDraftRules.maxLength(target))StatusText(t("النص أطول من الحقل. اختصره بنفسك قبل استخدامه.","Text exceeds this field's limit. Shorten it before applying."),error=true)
+            val transferIssue=when(transfer.state){
+                VoiceDraftRules.TransferState.ALREADY_FILLED->t("الحقل فيه نص بالفعل. عدّل الموجود في المسودة بنفسك أو اختار حقل تاني؛ النص المسموع لسه موجود هنا.","This field already contains text. Edit the draft yourself or choose another field; the transcript remains here.")
+                VoiceDraftRules.TransferState.TOO_LONG->t("إجمالي النص أكبر من الحد المسموح أو غير صالح. اختصره بنفسك؛ لم يتغير الحقل.","The combined text exceeds the limit or is invalid. Shorten it yourself; the field is unchanged.")
+                VoiceDraftRules.TransferState.INVALID_DATE->t("اكتب التاريخ بصيغة YYYY-MM أو «حاليًا» للنهاية فقط؛ النص لسه هنا.","Use YYYY-MM or ‘present’ for the end only; the transcript remains here.")
+                VoiceDraftRules.TransferState.TOO_MANY_BULLETS->t("الحد 12 نقطة خبرة في المسودة. راجع الموجود والنص الجديد؛ لم يتغير الحقل.","The draft allows up to 12 experience bullets. Review the existing and new text; the field is unchanged.")
+                else->""
+            }
+            if(transferIssue.isNotEmpty())StatusText(transferIssue,error=true)
         }}
         item{SectionCard{
             RowTitle(t("2. راجع المسودة المنظمة","2. Review structured draft"))
@@ -118,7 +131,7 @@ import kotlinx.coroutines.launch
                     scope.launch {
                         try {
                             val ok=vm.commitVoiceDraft(original,kind,reviewedLocale,reviewed,true,targetCvId,sectionId)
-                            if(ok)back() else message=t("لم تُضف المسودة. الحساب أو السيرة أو التخزين تغيّر؛ احتفظ بالنص وراجع قبل إعادة المحاولة.","Draft not added. The account, CV or storage changed; keep your text and review before retrying.")
+                            if(ok)back() else message=t("لم تُضف المسودة. الحساب أو السيرة أو التخزين تغيّر؛ انسخ النص الذي تحتاجه، ثم افتح مسودة جديدة من السيرة المقصودة.","Draft not added. The account, CV or storage changed; copy any text you need, then reopen a new draft from the intended CV.")
                         } catch(c:kotlinx.coroutines.CancellationException){throw c}
                         catch(_:Exception){message=t("تعذّر حفظ المسودة. النص لا يزال هنا.","Could not save the draft. Your text is still here.")}
                         finally{saving=false}

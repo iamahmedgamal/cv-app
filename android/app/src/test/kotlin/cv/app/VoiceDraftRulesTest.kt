@@ -28,6 +28,35 @@ class VoiceDraftRulesTest {
         assertNull(VoiceDraftRules.approved("experience","en",mapOf("company" to "X","title" to "Y","unknown" to "invented"),true))
     }
 
+    @Test fun transcriptCannotOverwriteAnAlreadyFilledSingleField() {
+        val original=mapOf("title" to "Original analyst", "company" to "Example")
+        val rejected=VoiceDraftRules.transfer("experience","title",original,"Engineer")
+        assertEquals(VoiceDraftRules.TransferState.ALREADY_FILLED,rejected.state)
+        assertNull(rejected.value);assertEquals("Original analyst",original["title"])
+        val added=VoiceDraftRules.transfer("experience","location",original," القاهرة ")
+        assertEquals(VoiceDraftRules.TransferState.ASSIGN,added.state)
+        assertEquals("القاهرة",added.value)
+    }
+    @Test fun multilineTranscriptAppendPreservesEarlierDraftAndRequiresValidCombinedLimits() {
+        val original=mapOf("bullets" to "Prepared 3 reports")
+        val appended=VoiceDraftRules.transfer("experience","bullets",original,"راجعت 12 طلب")
+        assertEquals(VoiceDraftRules.TransferState.APPEND,appended.state)
+        assertEquals("Prepared 3 reports\nراجعت 12 طلب",appended.value)
+        assertEquals("Prepared 3 reports",original["bullets"])
+        assertEquals("Existing\nNext",VoiceDraftRules.transfer("education","details",mapOf("details" to "Existing\n"),"Next").value)
+        assertEquals(VoiceDraftRules.TransferState.TOO_LONG,VoiceDraftRules.transfer("education","details",mapOf("details" to "a".repeat(1999)),"bb").state)
+        assertEquals(VoiceDraftRules.TransferState.TOO_MANY_BULLETS,VoiceDraftRules.transfer("experience","bullets",mapOf("bullets" to (1..12).joinToString("\n")),"extra").state)
+    }
+    @Test fun transcriptTransferRejectsUnknownFieldDatesAndInvalidLengthWithoutGuessing() {
+        assertNull(VoiceDraftRules.transfer("experience","unknown",emptyMap(),"text").value)
+        assertNull(VoiceDraftRules.transfer("experience","title",emptyMap()," ").value)
+        assertEquals(VoiceDraftRules.TransferState.INVALID_DATE,VoiceDraftRules.transfer("experience","start",emptyMap(),"من زمان").state)
+        assertEquals(VoiceDraftRules.TransferState.INVALID_DATE,VoiceDraftRules.transfer("experience","start",emptyMap(),"present").state)
+        assertEquals("٢٠٢٤-٠٣",VoiceDraftRules.transfer("experience","start",emptyMap(),"٢٠٢٤-٠٣").value)
+        assertEquals("حاليًا",VoiceDraftRules.transfer("experience","end",emptyMap(),"حاليًا").value)
+        assertNull(VoiceDraftRules.transfer("experience","company",emptyMap(),"x".repeat(201)).value)
+    }
+
     private fun doc():CvDocument {
         val e=Experience("existing",mapOf("en" to "Original analyst"),mapOf("en" to "Example Studio"),bullets=listOf(Bullet("b1",mapOf("en" to "Original achievement"))))
         fun cv(id:String,sel:List<String>?=null,visible:Boolean=true)=CvView(id,id,"en","clean-1",sections=listOf(SectionView("exp","experience",visible,0,itemIds=sel)))
