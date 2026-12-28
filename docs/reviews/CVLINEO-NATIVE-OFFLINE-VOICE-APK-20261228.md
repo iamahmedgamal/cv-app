@@ -1,0 +1,7 @@
+# Isolated native voice-lab APK build evidence (2026-12-28)
+
+Exact source `0ab93fe18d83f1b0f11525b6f4399741a08a96f0`, later evidence `ebb36075af9fc96fa3ff5517b78dce21e8c3a58d`. Same verified isolated JDK17/Gradle8.11.1/SDK36 and native renderer from unit-test evidence. Offline voice-lab `:app:assembleDebug` **BUILD SUCCESSFUL in 19s**, 39 actionable tasks, 16 executed, 23 up-to-date. The compiled focused VoiceDraftRulesTest XML remains 8/8 (0 failed, 0 skipped).
+
+Private delivery filename CVLineo-Offline-Voice-Lab-0ab93fe-20261228.apk; 71,597,871 bytes; SHA256 `5c2cb7cbe7fe07eaab02e24754b5aed49636490d423c64ac43a22e819eae783e`. Actual APK package `app.cvbuilder.local.lab.voice`, version 0.1.1-local/code 2, ARM64, debug, target SDK36. APK signature scheme v2 verified, 1 debug signer; cert SHA-256 `de54757d3276d973326c3c77d1ec65d535ca0ca3ec703f8fa96068d1a4d6634f`. APK manifest lists RECORD_AUDIO, ACCESS_NETWORK_STATE and Google Services read permission; **no INTERNET permission**. Fictional-only resource config verified; no raw google-services JSON, signing key or .env entries.
+
+This is a separately named private lab, not a release or an update to an installed production build. Do not uninstall or overwrite an existing build carrying user data if signatures differ. No APK installed, no microphone/device QA, no production service, model, signing, billing or live inference changed. Binary retained privately, never committed or publicly released.
