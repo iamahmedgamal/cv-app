@@ -51,17 +51,20 @@ the same commit (web `contracts/reference/resolve.mjs`, Android `android/core/..
 `:core:test` green against the new golden. The frames in `docs/samples/phase2-2026-12-28/` show an English
 version printing its Arabic text in the preview and in the exported PDF.
 
-## Still open: the two resolvers disagree about the look's style
+## Closed at 1.0.66: the two resolvers agreed about the look's style
 
-Regenerating the corpus with the web resolver rewrites **every** golden with `style.variant` and the look's
-colour (`#1F3A5F` for `clean-1`); the Android resolver emits neither, so it keeps `#141414`. That drift is
-older than this change: `node corpus/build-corpus.mjs` on an untouched HEAD rewrites 14 golden files, which
-means `npm run check` cannot pass on HEAD. The goldens are kept in the Android shape because that is the side
-that asserts them byte for byte; the 07 file was patched back to that shape after generation.
+Regenerating the corpus used to rewrite every golden with `style.variant` and the look's colour, because the web
+resolver emitted them and the Android resolver did not. Muse's decision (28 Dec 2026): the colour is part of the
+template the user chose, so the missing side learns it rather than the working side losing it.
 
-Fixing it properly means teaching the Android resolver the variant and the second colour, passing both colour
-maps from `tokens.json` in the Kotlin corpus test, and then re-baselining all 14 files in one commit, which is
-a decision for the lead, not a side effect of Phase 2.
+`contracts/VERSION` **1.0.66** brings both sides together: the Android resolver emits `variant` and the accent
+that belongs to it (`b` starts on the look's second colour, `a` on the first, otherwise ink), `TemplateColours`
+reads `colourB`, and every corpus and parity golden was regenerated once in that shape. `TemplateAccentTest` and
+`LooksResolveTest` now assert the variant-aware rule for every look.
+
+The same commit separates generation from checking: `corpus/check-corpus.mjs` compares the committed goldens
+with what the resolver produces and fails on any difference, while `npm run build-corpus` stays the only writer.
+`npm run check` is green on a clean tree and rewrites nothing.
 
 ## Phase 3 — migration, after Phase 2
 
