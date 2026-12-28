@@ -36,6 +36,11 @@ class Tokens(private val root: JsonObject) {
         (root["templates"]?.jsonObject?.get("items")?.jsonObject ?: JsonObject(emptyMap()))
             .mapNotNull { (id, v) -> v.jsonObject["colour"]?.jsonPrimitive?.contentOrNull?.takeIf { c -> c.isNotBlank() }?.let { c -> id to c } }
             .toMap()
+    /** The second colour of a look (tokens colourB); variant b starts on it. */
+    val templateColoursB: Map<String, String> =
+        (root["templates"]?.jsonObject?.get("items")?.jsonObject ?: JsonObject(emptyMap()))
+            .mapNotNull { (id, v) -> v.jsonObject["colourB"]?.jsonPrimitive?.contentOrNull?.takeIf { c -> c.isNotBlank() }?.let { c -> id to c } }
+            .toMap()
     val radiusSm = num(ui["radius"]!!.jsonObject["sm"]!!)
     val radiusMd = num(ui["radius"]!!.jsonObject["md"]!!)
     val radiusLg = num(ui["radius"]!!.jsonObject["lg"]!!)

@@ -107,7 +107,7 @@ object Resolver {
         return toDigits(s, digits)
     }
 
-    fun resolve(doc: CvDocument, cvId: String, locales: List<LocaleInfo>, catalogs: Catalogs, asOf: String = "2026-12-04", templateColours: Map<String, String> = emptyMap()): ResolvedCv {
+    fun resolve(doc: CvDocument, cvId: String, locales: List<LocaleInfo>, catalogs: Catalogs, asOf: String = "2026-12-04", templateColours: Map<String, String> = emptyMap(), templateColoursB: Map<String, String> = emptyMap()): ResolvedCv {
         val cv = doc.cvs.firstOrNull { it.id == cvId } ?: throw IllegalArgumentException("unknown cv $cvId")
         val p = doc.profile
         val warnings = ArrayList<Warning>()
@@ -129,7 +129,13 @@ object Resolver {
         style["photoShape"] = JsonPrimitive("round")
         style["fontSizeScale"] = JsonPrimitive(1)
         // v1.0.48: a look with a signature colour in tokens.templates is the default accent; otherwise ink
-        style["accent"] = JsonPrimitive(templateColours[cv.templateId] ?: "#141414")
+        // A look can carry two colours and the variant the page starts on picks which one - the rule the web
+        // resolver has always used, so the same CV carries the same colour on the site and on the phone (Muse 2026-12-28).
+        val variant = cv.style?.get("variant")?.jsonPrimitive?.contentOrNull ?: "b"
+        style["variant"] = JsonPrimitive(variant)
+        val lookColour = templateColours[cv.templateId]
+        val lookColourB = templateColoursB[cv.templateId]
+        style["accent"] = JsonPrimitive((if (variant == "b") (lookColourB ?: lookColour) else lookColour) ?: "#141414")
         cv.style?.forEach { (k, v) -> style[k] = v }
         val digits = style["digits"]!!.jsonPrimitive.contentOrNull
         val dateFormat = style["dateFormat"]!!.jsonPrimitive.contentOrNull ?: "MMM YYYY"

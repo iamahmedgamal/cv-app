@@ -656,7 +656,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun resolved(cvId: String): ResolvedCv =
-        Resolver.resolve(_doc.value, cvId, strings.locales, strings.catalogs, templateColours = tokens.templateColours)
+        Resolver.resolve(_doc.value, cvId, strings.locales, strings.catalogs, templateColours = tokens.templateColours, templateColoursB = tokens.templateColoursB)
 
     /** Looks the bundled engine template declares, in declaration order. The picker grows when the template does. */
     val looks: List<String> by lazy {
@@ -674,7 +674,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun resolvedAs(cvId: String, templateId: String): ResolvedCv {
         val d = _doc.value
         val patched = d.copy(cvs = d.cvs.map { if (it.id == cvId) it.copy(templateId = templateId) else it })
-        return Resolver.resolve(patched, cvId, strings.locales, strings.catalogs, templateColours = tokens.templateColours)
+        return Resolver.resolve(patched, cvId, strings.locales, strings.catalogs, templateColours = tokens.templateColours, templateColoursB = tokens.templateColoursB)
     }
 
     /** Resolve [cvId] as it would render if its language were [locale] (the "your text is in the other language"
@@ -682,7 +682,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun resolvedInLocale(cvId: String, locale: String): ResolvedCv {
         val d = _doc.value
         val patched = d.copy(cvs = d.cvs.map { if (it.id == cvId) it.copy(locale = locale) else it })
-        return Resolver.resolve(patched, cvId, strings.locales, strings.catalogs, templateColours = tokens.templateColours)
+        return Resolver.resolve(patched, cvId, strings.locales, strings.catalogs, templateColours = tokens.templateColours, templateColoursB = tokens.templateColoursB)
     }
 
     fun setUiLang(code: String) { settings.uiLang = code; _uiLang.value = code }
