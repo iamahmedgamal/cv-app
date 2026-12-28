@@ -156,7 +156,8 @@ object Resolver {
         val country = if (pr.country != null && visible("personal.country", true)) text(pr.country, "personal.country") else null
         val where = listOfNotNull(city, country).filter { it.isNotEmpty() }.joinToString(if (l == "ar" || l == "fa" || l == "ur") "، " else ", ")
         if (where.isNotEmpty()) contacts.add(Contact(runsOf(where, d, digits)))
-        for (link in pr.links) if (visible("personal.links.${link.id}", true)) contacts.add(Contact(listOf(run(link.url, "ltr", "url", true))))
+        // An empty link is not a contact: it printed a separator hanging on nothing at the end of the contact line.
+        for (link in pr.links) if (!link.url.isNullOrBlank() && visible("personal.links.${link.id}", true)) contacts.add(Contact(listOf(run(link.url, "ltr", "url", true))))
         val showPhoto = visible("personal.photo", preset["photo"] == true) && !pr.photo.isNullOrEmpty()
         val header = Header(
             name = runsOf(name ?: "", d, digits, "name"), contacts = contacts,

@@ -985,7 +985,9 @@ function paintLangHint(resolved, empty) {
   if (!box) return;
   const cur = cv().locale === 'ar' ? 'ar' : 'en';
   const other = cur === 'ar' ? 'en' : 'ar';
-  const show = !languageHasText(doc.profile, cur) && languageHasText(doc.profile, other);
+  // Once a version has been started from the other language it is never offered again: no silent copy lands on top
+  // of work the user has done since (Ahmed 2026-12-28).
+  const show = !cv().startedFrom && !languageHasText(doc.profile, cur) && languageHasText(doc.profile, other);
   box.hidden = !show;
   if (!show) return;
   const name = (l) => (uiLang === 'ar' ? (l === 'ar' ? 'العربية' : 'الإنجليزية') : (l === 'ar' ? 'Arabic' : 'English'));
@@ -1006,6 +1008,7 @@ function paintLangHint(resolved, empty) {
   copyBtn.onclick = () => {
     const n = copyLanguageInto(doc.profile, other, cur);
     if (!n) return;
+    cv().startedFrom = other;
     touch();
     draftNotice = uiLang === 'ar'
       ? 'نُسخ النص كمسودة — راجعه وترجمه قبل أن ترسله'

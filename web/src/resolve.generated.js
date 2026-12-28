@@ -1,5 +1,5 @@
 // GENERATED FILE - do not edit. Source: contracts/reference/resolve.mjs
-// source sha256 7c49a13cebda94fc2b752855b9ad56a004c5eead3be7b2a9219fc0ed778e18e9
+// source sha256 56ea7c6bf7df2c5493eb7f2ab71e41d551e06f47f88d8e02afd150ce834d671d
 // Regenerate: node scripts/make-web-resolver.mjs
 // Reference resolver. This file defines the SEMANTICS of the contract. Kotlin (lane B) and TypeScript (lane C)
 // implementations must produce identical resolved JSON for every corpus case. Do not "improve" it without a version bump.
@@ -109,16 +109,8 @@ export function resolve(doc, cvId, opts = {}) {
     const o = cv.overrides && cv.overrides[p];
     const src = o || lt;
     if (!src) return null;
-    let v = src[L] ?? src.und ?? null;
+    const v = src[L] ?? src.und ?? null;
     if (Object.values(src).every(x => x == null || String(x).trim() === '')) return null; // all-empty = absent, no warning
-    // Text the user wrote in the other language must never vanish from the page (Ahmed 2026-12-28): a CV whose locale
-    // is English printed blank because only the Arabic half was filled. This is the same fallback the editor's ATS and
-    // completeness checks already use (web/src/studio.js `txt`), so the page and the checks agree. TEMPORARY: the final
-    // shape (warn / a version per language / always both) is Muse's call.
-    if (v == null || String(v).trim() === '') {
-      const other = src[L === 'ar' ? 'en' : 'ar'];
-      if (other != null && String(other).trim() !== '') v = other;
-    }
     if (v == null || String(v).trim() === '') { warnings.push({ code: 'missing_text', path: p }); return null; }
     return v;
   };
