@@ -63,16 +63,25 @@ function userPromptFor({ action, text, jobText, role, company, targetLocale }) {
 }
 
 async function runWorkersAI(aiBinding, systemPrompt, userPrompt, model = FREE_LIMITS.workersAiModel) {
-  const res = await aiBinding.run(model, {
-    messages: [
-      { role: 'system', content: systemPrompt },
-      { role: 'user', content: userPrompt },
-    ],
-    max_tokens: 340,
-    temperature: 0.25,
-  });
-  const out = typeof res === 'string' ? res : res?.response || res?.choices?.[0]?.message?.content || '';
-  return cleanText(out);
+  const models = [model, ...(FREE_LIMITS.workersAiFallbackModels || [])];
+  let lastErr;
+  for (const m of models) {
+    try {
+      const res = await aiBinding.run(m, {
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userPrompt },
+        ],
+        max_tokens: 340,
+        temperature: 0.25,
+      });
+      const out = typeof res === 'string' ? res : res?.response || res?.choices?.[0]?.message?.content || '';
+      if (out) return cleanText(out);
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  throw lastErr || new Error('WORKERS_AI_EMPTY');
 }
 
 async function runGeminiFree(apiKey, systemPrompt, userPrompt, model = FREE_LIMITS.geminiModel, fetchImpl = fetch) {

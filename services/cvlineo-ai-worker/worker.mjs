@@ -8,7 +8,7 @@ import { cleanText, verifyFacts } from './fact-guard.mjs';
 const utcDay = (now = Date.now()) => new Date(now).toISOString().slice(0, 10);
 
 export function createDailyQuotaStore({ clock = Date.now } = {}) {
-  let currentDay = utcDay(clock());
+  let currentDay = '';
   let globalNeurons = 0;
   const userCalls = new Map();
 

@@ -16,15 +16,16 @@ const STORAGE_KEY_GEMINI = 'cvlineo_byok_gemini_key';
 const STORAGE_KEY_WORKER = 'cvlineo_ai_worker_url';
 const STORAGE_KEY_CLIENT = 'cvlineo_ai_client_id';
 const GEMINI_MODEL = 'gemini-2.5-flash';
+export const DEFAULT_WORKER_URL = 'https://cvlineo-ai-free.ahmedgamalhq.workers.dev';
 
 export function getAiConfig() {
   try {
     return {
       geminiKey: (localStorage.getItem(STORAGE_KEY_GEMINI) || '').trim(),
-      workerUrl: (localStorage.getItem(STORAGE_KEY_WORKER) || '').trim().replace(/\/+$/, ''),
+      workerUrl: (localStorage.getItem(STORAGE_KEY_WORKER) || DEFAULT_WORKER_URL).trim().replace(/\/+$/, ''),
     };
   } catch {
-    return { geminiKey: '', workerUrl: '' };
+    return { geminiKey: '', workerUrl: DEFAULT_WORKER_URL };
   }
 }
 
