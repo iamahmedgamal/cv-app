@@ -1,0 +1,342 @@
+From 9e446eccde0df230a1ff3cc14009caa31974dc4b Mon Sep 17 00:00:00 2001
+From: Codex <codex@openai.com>
+Date: Mon, 28 Dec 2026 13:48:42 +0200
+Subject: [PATCH] Add guarded local voice transcript review in CV summary
+
+---
+ ...CVLINEO-WEB-LOCAL-VOICE-REVIEW-20261228.md |  7 ++
+ web/package.json                              |  2 +-
+ web/scripts/local-voice-check.mjs             | 72 +++++++++++++++++++
+ web/src/app.js                                | 24 +++++++
+ web/src/local-voice-panel.js                  | 68 ++++++++++++++++++
+ web/src/local-voice.js                        | 56 +++++++++++++++
+ 6 files changed, 228 insertions(+), 1 deletion(-)
+ create mode 100644 docs/CVLINEO-WEB-LOCAL-VOICE-REVIEW-20261228.md
+ create mode 100644 web/scripts/local-voice-check.mjs
+ create mode 100644 web/src/local-voice-panel.js
+ create mode 100644 web/src/local-voice.js
+
+diff --git a/docs/CVLINEO-WEB-LOCAL-VOICE-REVIEW-20261228.md b/docs/CVLINEO-WEB-LOCAL-VOICE-REVIEW-20261228.md
+new file mode 100644
+index 0000000..380b9de
+--- /dev/null
++++ b/docs/CVLINEO-WEB-LOCAL-VOICE-REVIEW-20261228.md
+@@ -0,0 +1,7 @@
++# Web voice/transcript review — source-only
++
++Exact base `4158ca6fa70b67b74042c1e6dcbbbc2ba9dc9a43`. Adds an AR/EN disclosure to Profile → Summary. The temporary text can be typed/pasted in normal builds. It never silently changes the original summary; the user must review every word/number, confirm, and append to the selected language. A stale account, CV version, original summary, or auth epoch prevents apply. Confirmation goes through the same existing profile save/sync path and the UI says exactly that.
++
++**Microphone disabled by default** (`LOCAL_VOICE_REVIEW_ENABLED=false`) and restricted to a reviewed staging build if enabled later. The only supported recognition path is unprefixed browser SpeechRecognition with explicit `processLocally=true`, a secure context and static availability returning an already installed process-local language pack (ar-EG or en-US). No webkit/vendor fallback, cloud audio submit, pack download, app-side network, persistence, generation, translation, or AI credits. Permission denial/unsupported/missing pack return typing/paste guidance. A 60s stop bound applies; confirmed final results only, 1000-character draft cap. Local drafts are not stored; data is erased and capture canceled on account gate, rerender, hidden/pagehide, view change or mobile preview. Actual local recognition support can differ by browser/OS/language pack; not promised until a staging device matrix succeeds.
++
++Tests: existing Web test suite passes plus nine Node tests for default gate, unsupported/no microphone, missing local pack, processLocally, final-only text, stale context, cancellation, errors and reviewed append. Total: 32 script assertions and 20 TAP tests. Real browser microphone, responsive visual, sync and physical device are not verified here (Chromium executable absent; no build deployment). No production origin or backend changes, no main merge, no model/credentials, no billing.
+diff --git a/web/package.json b/web/package.json
+index 483e45a..0bc9b50 100644
+--- a/web/package.json
++++ b/web/package.json
+@@ -4,7 +4,7 @@
+   "description": "",
+   "main": "index.js",
+   "scripts": {
+-    "test": "node scripts/firebase-target-check.mjs && node scripts/studio-check.mjs && node scripts/reliability-check.mjs && node scripts/onboarding-check.mjs && node scripts/restore-lock-check.mjs && node --test scripts/cover-draft-review-check.mjs scripts/pagination-marker-check.mjs scripts/template-thumbnail-check.mjs",
++    "test": "node scripts/firebase-target-check.mjs && node scripts/studio-check.mjs && node scripts/reliability-check.mjs && node scripts/onboarding-check.mjs && node scripts/restore-lock-check.mjs && node --test scripts/cover-draft-review-check.mjs scripts/pagination-marker-check.mjs scripts/template-thumbnail-check.mjs scripts/local-voice-check.mjs",
+     "build": "node scripts/validate-firebase-target.mjs && node vendor/pdfjs/apply.mjs --check && node scripts/prepare-wasm.mjs && vite build",
+     "check:text": "node vendor/pdfjs/apply.mjs --check && node scripts/text-recovery-check.mjs"
+   },
+diff --git a/web/scripts/local-voice-check.mjs b/web/scripts/local-voice-check.mjs
+new file mode 100644
+index 0000000..2b4f7a3
+--- /dev/null
++++ b/web/scripts/local-voice-check.mjs
+@@ -0,0 +1,72 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {readFileSync} from 'node:fs';
++import {createLocalSpeechCapture,reviewedAppend,voiceAvailability,LOCAL_VOICE_REVIEW_ENABLED} from '../src/local-voice.js';
++function fake(){
++ class Local{
++  static calls=[];static instances=[];static availability='available';
++  static async available(options){this.calls.push(options);return this.availability}
++  get processLocally(){return this.local===true}
++  set processLocally(value){this.local=value}
++  constructor(){Local.instances.push(this);this.started=false;this.aborted=false}
++  start(){assert.equal(this.processLocally,true);this.started=true}
++  stop(){this.stopped=true}
++  abort(){this.aborted=true}
++ }
++ return Local;
++}
++const collect=(Recognition,options={})=>{
++ const states=[],texts=[];let allowed=true;
++ const service=createLocalSpeechCapture({Recognition,enabled:true,secure:true,locale:'ar',onState:s=>states.push(s),onText:t=>texts.push(t),stillAllowed:()=>allowed,...options});
++ return {service,states,texts,deny(){allowed=false}};
++};
++const result=(text,final=true)=>Object.assign([{transcript:text}],{isFinal:final});
++test('gate off default; secure browser must expose local-only availability and property',()=>{
++ assert.equal(LOCAL_VOICE_REVIEW_ENABLED,false);
++ assert.equal(voiceAvailability({enabled:false,Recognition:fake(),secure:true,locale:'ar'}),'disabled');
++ assert.equal(voiceAvailability({enabled:true,Recognition:fake(),secure:false,locale:'ar'}),'unsupported');
++ assert.equal(voiceAvailability({enabled:true,Recognition:class Legacy{},secure:true,locale:'ar'}),'unsupported');
++ assert.equal(voiceAvailability({enabled:true,Recognition:fake(),secure:true,locale:'fr'}),'unsupported');
++ assert.equal(voiceAvailability({enabled:true,Recognition:fake(),secure:true,locale:'ar'}),'check-required');
++});
++test('disabled and unsupported never probe or start a microphone',async()=>{
++ const R=fake(),{service,states}=collect(R,{enabled:false});await service.begin();
++ assert.deepEqual(states,['disabled']);assert.equal(R.calls.length,0);assert.equal(R.instances.length,0);
++});
++test('missing local language pack never starts or downloads',async()=>{
++ const R=fake();R.availability='downloadable';const {service,states}=collect(R);await service.begin();
++ assert.deepEqual(states,['checking','pack-unavailable']);assert.deepEqual(R.calls,[{langs:['ar-EG'],processLocally:true}]);assert.equal(R.instances.length,0);
++});
++test('only final local speech; cancel invalidates later events and releases microphone',async()=>{
++ const R=fake(),{service,states,texts}=collect(R);await service.begin();
++ const r=R.instances[0];assert.equal(r.lang,'ar-EG');assert.equal(r.processLocally,true);assert.equal(r.interimResults,false);assert.equal(r.started,true);
++ r.onresult({results:[result('fact'),result('not final',false)]});assert.deepEqual(texts,['fact']);
++ r.onresult({results:[result('fact'),result('12 invoices')]});assert.deepEqual(texts,['fact','fact 12 invoices']);
++ const old=r.onresult;service.cancel();old({results:[result('late')]});assert.deepEqual(texts,['fact','fact 12 invoices']);assert.equal(r.aborted,true);
++ assert.deepEqual(states,['checking','listening']);
++});
++test('English on-device selection and error release',async()=>{
++ const R=fake(),{service,states}=collect(R,{locale:'en'});await service.begin();const r=R.instances[0];assert.equal(r.lang,'en-US');r.onerror();assert.equal(r.aborted,true);assert.equal(states.at(-1),'error');
++});
++test('cancel while availability pending prevents microphone construction',async()=>{
++ const R=fake();let resolve;R.available=()=>new Promise(r=>resolve=r);
++ const {service}=collect(R);const pending=service.begin();service.cancel();resolve('available');await pending;assert.equal(R.instances.length,0);
++});
++test('identity/version guard cancels stale result, never emits',async()=>{
++ const R=fake(),x=collect(R);await x.service.begin();x.deny();R.instances[0].onresult({results:[result('private')]});assert.deepEqual(x.texts,[]);assert.equal(R.instances[0].aborted,true);
++});
++test('reviewed append preserves all existing and manually reviewed text; rejects invalid and overlong',()=>{
++ assert.equal(reviewedAppend('Old summary','  Twelve\ninvoices  '),'Old summary\n  Twelve\ninvoices  ');
++ assert.equal(reviewedAppend('','تابعت 12 طلب'),'تابعت 12 طلب');
++ assert.equal(reviewedAppend('old','  '),null);assert.equal(reviewedAppend('old','x'.repeat(1001)),null);assert.equal(reviewedAppend('x'.repeat(10000),'y'),null);
++});
++test('UI attaches only to staging gated summary with explicit confirmation and lifecycle cancellation',()=>{
++ const app=readFileSync(new URL('../src/app.js',import.meta.url),'utf8'),panel=readFileSync(new URL('../src/local-voice-panel.js',import.meta.url),'utf8');
++ assert.match(app,/LOCAL_VOICE_REVIEW_ENABLED&&authConfiguration.target==='staging'/);
++ assert.match(app,/doc.profile.summary\[expected.locale\]=text;touch\(\);rerender\(\)/);
++ assert.match(app,/if\(name!=='editor'\)localVoicePanel\?\.suspend/);
++ assert.match(app,/visibilitychange/);assert.match(app,/localVoicePanel\?\.dispose/);
++ assert.match(panel,/confirmation.checked\|\|!same\(session,current\)/);
++ assert.match(panel,/Nothing is automatically generated or translated/);
++ assert.doesNotMatch(panel,/\bfetch\(|localStorage|sessionStorage|webkitSpeechRecognition/);
++});
+diff --git a/web/src/app.js b/web/src/app.js
+index 6621979..fec6bc7 100644
+--- a/web/src/app.js
++++ b/web/src/app.js
+@@ -1,3 +1,5 @@
++import {LOCAL_VOICE_REVIEW_ENABLED} from './local-voice.js';
++import {createLocalVoicePanel} from './local-voice-panel.js';
+ import {thumbnailSpec} from './template-thumbnails.js';
+ import {createLocalPacket,openLocalPacket} from './local-packet.js';
+ import {reviewText} from './local-coach.js';
+@@ -90,6 +92,7 @@ const bindLocalOwner = uid => {try{localStorage.setItem('cv-studio.local-owner',
+ const forgetAccount = () => {try{localStorage.removeItem('cv-studio.linked-account');localStorage.removeItem('cv-studio.local-owner');}catch{ /* save status handles inaccessible storage */ }};
+ let stopWatch = null;
+ let jobPosting = '';
++let localVoicePanel=null;
+ const t = (k) => (UI[uiLang] && UI[uiLang][k]) || UI.en[k] || k;
+ 
+ // ---------------------------------------------------------------- tiny DOM helper
+@@ -201,6 +204,7 @@ function paintAuthGate() {
+   const open=authConfiguration.ready && mode==='workspace';
+   app.hidden=!open; app.inert=!open; gate.hidden=open;
+   if(!open&&lastGateMode==='workspace'){
++    localVoicePanel?.suspend();
+     clearTimeout(previewTimer);previewRevision++;lastPdf=null;lastPdfText=null;
+     document.getElementById('pages')?.replaceChildren();
+   }
+@@ -556,6 +560,22 @@ function ltRow(label, obj, key, { multiline = false, showUnd = false } = {}) {
+     h('div', { class: 'pair localized-pair' }, ...order.map(make)));
+ }
+ 
++// No draft or microphone survives account/version rerender, hidden page,
++ // navigation or mobile preview. Only explicitly confirmed text enters CV.
++document.addEventListener('visibilitychange',()=>{if(document.hidden)localVoicePanel?.suspend()});
++window.addEventListener('pagehide',()=>localVoicePanel?.suspend());
++function voiceSummaryPanel(){
++ const guard=locale=>workspaceAllowed()&&view==='editor'&&['ar','en'].includes(locale)?{owner:user?.uid??null,epoch:authEpoch,cvId,locale,original:String(doc.profile.summary?.[locale]??'')}:null;
++ localVoicePanel=createLocalVoicePanel({h,uiLang,enabled:LOCAL_VOICE_REVIEW_ENABLED&&authConfiguration.target==='staging',getContext:guard,commit:(expected,text)=>{
++  const current=guard(expected.locale);
++  if(!current||Object.keys(expected).some(k=>expected[k]!==current[k]))return false;
++  doc.profile.summary=doc.profile.summary||{};doc.profile.summary[expected.locale]=text;touch();rerender();
++  const panel=document.getElementById('local-voice-panel');if(panel){panel.open=true;localVoicePanel?.announceApplied();panel.querySelector('summary').focus()}
++  return true;
++ }});
++ return localVoicePanel.panel;
++}
++
+ // Review exactly one selected shared-profile field. The preview is local;
+  // changes are explicit and go through the same existing save/re-render path.
+ function localCoachCard(){
+@@ -925,6 +945,7 @@ function editor() {
+         ...[['photo',t('photo')],['birthDate',t('birthDate')],['nationality',t('nationality')],['maritalStatus',t('maritalStatus')],['militaryStatus',t('militaryStatus')],['drivingLicense',t('drivingLicense')]].map(([key,label])=>fieldToggle('personal.'+key,label,defaultPersonal(key)))))),
+ 
+     h('section', { class: 'card', id:'section-summary' }, h('h2', {}, t('summary')), ltRow('', P, 'summary', { multiline: true }),
++      voiceSummaryPanel(),
+       h('p', { class: 'import-hint' }, uiLang === 'ar'
+         ? 'مثال بصياغة بشرية: «محاسب بخبرة في إقفال الشهر والتقارير الضريبية، أعمل بدقة وألتزم بالمواعيد.» — اكتب ما ينطبق عليك، دون أرقام مخترعة.'
+         : 'A human example: "Accountant experienced in month-end closing and tax reporting, accurate and deadline-driven." Write what is true of you, with no invented numbers.')),
+@@ -1458,6 +1479,7 @@ function resetClick() {
+ 
+ // ---------------------------------------------------------------- shell
+ function rerender() {
++  localVoicePanel?.dispose();localVoicePanel=null;
+   const host = document.getElementById('editor');
+   host.replaceChildren(...editor());
+   document.documentElement.lang = uiLang;
+@@ -1525,6 +1547,7 @@ function shell() {
+ // Two views in one page: the CV, and the list of jobs it went to. The tracker is not a second app, it is the same
+ // document's other half, so switching is a swap of what the page shows and nothing reloads.
+ function showView(name) {
++  if(name!=='editor')localVoicePanel?.suspend();
+   view = name;
+   const layout = document.querySelector('.layout');
+   const tracker = document.getElementById('tracker');
+@@ -1557,6 +1580,7 @@ function showView(name) {
+ }
+ 
+ function showPanel(e, name) {
++  if(name==='preview')localVoicePanel?.suspend();
+   const root = document.querySelector('.layout');
+   root.dataset.panel = name;
+   document.querySelectorAll('.tab').forEach(b => {const active=b.dataset.panel===name;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});
+diff --git a/web/src/local-voice-panel.js b/web/src/local-voice-panel.js
+new file mode 100644
+index 0000000..b5573b8
+--- /dev/null
++++ b/web/src/local-voice-panel.js
+@@ -0,0 +1,68 @@
++import {createLocalSpeechCapture,voiceAvailability,reviewedAppend,VOICE_MAX_CHARS} from './local-voice.js';
++// A temporary review draft lives only in this mounted panel. No listening
++// starts until a person's explicit action, and no profile edit until Apply.
++export function createLocalVoicePanel({h,uiLang,enabled,getContext,commit,Recognition=globalThis.SpeechRecognition,secure=globalThis.isSecureContext===true}){
++ const ar=uiLang==='ar',say=(a,b)=>ar?a:b;
++ const status=h('p',{class:'import-hint','aria-live':'polite',role:'status'});
++ const draft=h('textarea',{class:'field-input',rows:4,dir:'auto',maxlength:String(VOICE_MAX_CHARS),'aria-label':say('راجع نص الكلام','Review transcript')});
++ const locale=h('select',{class:'field-input','aria-label':say('لغة النبذة','Summary language')},h('option',{value:'ar'},'العربية'),h('option',{value:'en'},'English'));locale.value=uiLang==='ar'?'ar':'en';
++ const launch=h('button',{type:'button',class:'secondary'},say('ابدأ الإملاء المحلي','Start local dictation'));
++ const stop=h('button',{type:'button',class:'secondary',disabled:true},say('وقف الإملاء','Stop dictation'));
++ const clear=h('button',{type:'button',class:'ghost'},say('امسح المسودة','Clear draft'));
++ const apply=h('button',{type:'button',class:'primary',disabled:true},say('أضف للنبذة','Append to summary'));
++ const confirmation=h('input',{type:'checkbox'});
++ const checkbox=h('label',{class:'field'},h('span',{},confirmation,' ',say('راجعت كل الكلمات والأرقام وأنا موافق أضيف النص للنبذة المشتركة.','I checked every word and number and agree to append this to my shared profile summary.')));
++ const note=h('p',{class:'import-hint'},say('المسودة مؤقتة، لا تُحفظ ولا تُرسل لخدمة صوتية من التطبيق. عند التأكيد، النبذة تتحفظ وتخضع لإعدادات المزامنة الحالية. مفيش اقتراح أو ترجمة تلقائية.','The draft is temporary; the app does not save it or send it to a speech service. After confirmation, the summary saves and follows your existing sync settings. Nothing is automatically generated or translated.'));
++ const panel=h('details',{id:'local-voice-panel',class:'visibility-options'},h('summary',{},say('راجع نصك قبل إضافته للنبذة','Review a transcript before adding to summary')),note,
++   h('label',{class:'field'},h('span',{class:'field-label'},say('اللغة','Language')),locale),status,
++   h('div',{class:'pair'},launch,stop),
++   h('label',{class:'field'},h('span',{class:'field-label'},say('اكتب أو الصق النص وراجعه','Type or paste your text and review it')),draft),checkbox,h('div',{class:'pair'},apply,clear));
++ let controller=null,session=null,baseline='',recording=false,state='disabled',disposed=false;
++ const context=()=>getContext(locale.value);
++ const same=(a,b)=>a&&b&&a.owner===b.owner&&a.epoch===b.epoch&&a.cvId===b.cvId&&a.locale===b.locale&&a.original===b.original;
++ const resetConfirmation=()=>{confirmation.checked=false;session=null};
++ function update(){
++  const busy=recording||state==='checking';
++  const available=voiceAvailability({enabled,Recognition,secure,locale:locale.value});
++  launch.disabled=busy||available!=='check-required'||!!draft.value.trim();
++  stop.disabled=!recording;
++  locale.disabled=busy||!!draft.value;draft.readOnly=busy;checkbox.hidden=busy;
++  apply.disabled=busy||!confirmation.checked||!same(session,context())||reviewedAppend(session?.original,draft.value)===null;
++ }
++ const messages={
++  disabled:say('الإملاء الصوتي غير مُفعّل في هذه النسخة. تقدر تكتب أو تلصق نص راجعته.','Voice dictation is not enabled in this build. Type or paste a reviewed transcript.'),
++  unsupported:say('المتصفح لا يضمن الإملاء على الجهاز. استخدم الكتابة أو اللصق.','This browser cannot guarantee on-device dictation. Type or paste instead.'),
++  'check-required':say('لو حزمة اللغة المحلية مثبتة، تقدر تبدأ بعد موافقتك على الميكروفون.','If the local language pack is installed, you can start after granting microphone permission.'),
++  checking:say('بنتأكد من توفر حزمة اللغة على الجهاز…','Checking for an installed on-device language pack…'),
++  'pack-unavailable':say('حزمة اللغة المحلية غير جاهزة. مفيش تحويل سحابي؛ اكتب أو الصق النص.','The local language pack is not ready. No cloud dictation is used; type or paste.'),
++  listening:say('الإملاء المحلي شغال. وقف لما تخلص.','Local dictation is listening. Stop when you finish.'),
++  ended:say('الإملاء انتهى. راجع النص والأرقام قبل إضافتهم.','Dictation ended. Review the words and numbers before adding them.'),
++  error:say('الإملاء مش متاح أو إذن الميكروفون مرفوض. اكتب أو الصق النص.','Dictation unavailable or microphone permission denied. Type or paste instead.'),
++  'too-long':say('الحد 1000 حرف. راجع الجزء اللي اتكتب قبل الإضافة.','The limit is 1000 characters. Review the captured part before adding.'),
++  changed:say('الملف أو الحساب اتغيّر. المسودة لم تتحفظ؛ راجعها من جديد.','The profile or account changed. The draft was not saved; review again.'),
++  applied:say('تمت إضافة النص اللي راجعته للنبذة.','Your reviewed text was appended to the summary.')
++ };
++ const setState=s=>{if(disposed)return;state=s;recording=s==='listening';status.textContent=messages[s]??messages.error;update()};
++ const cancelCapture=()=>{controller?.cancel();controller=null;recording=false;setState(voiceAvailability({enabled,Recognition,secure,locale:locale.value}))};
++ locale.onchange=()=>{cancelCapture();draft.value='';resetConfirmation();update()};
++ draft.oninput=()=>{resetConfirmation();update()};
++ confirmation.onchange=()=>{session=confirmation.checked?context():null;update()};
++ launch.onclick=()=>{
++  if(disposed||launch.disabled||!panel.open||!context())return;
++  resetConfirmation();baseline=draft.value;const selected=context();
++  controller=createLocalSpeechCapture({Recognition,enabled,secure,locale:locale.value,
++   stillAllowed:()=>!disposed&&panel.isConnected&&panel.open&&same(selected,context())&&!document.hidden,
++   onState:setState,onText:text=>{draft.value=baseline+text;resetConfirmation();update()}});
++  controller.begin();
++ };
++ stop.onclick=()=>controller?.stop();
++ clear.onclick=()=>{cancelCapture();draft.value='';resetConfirmation();update()};
++ apply.onclick=()=>{
++  const append=reviewedAppend(session?.original,draft.value),current=context();
++  if(!confirmation.checked||!same(session,current)||append===null){resetConfirmation();setState('changed');return}
++  if(commit(current,append)){draft.value='';resetConfirmation();setState('applied')}else{resetConfirmation();setState('changed')}
++ };
++ panel.addEventListener('toggle',()=>{if(!panel.open)cancelCapture()});
++ setState(voiceAvailability({enabled,Recognition,secure,locale:locale.value}));
++ return {panel,announceApplied(){setState('applied')},dispose(){disposed=true;controller?.cancel();controller=null;draft.value='';session=null},suspend(){cancelCapture();resetConfirmation();draft.value='';update()}};
++}
+diff --git a/web/src/local-voice.js b/web/src/local-voice.js
+new file mode 100644
+index 0000000..e3f5527
+--- /dev/null
++++ b/web/src/local-voice.js
+@@ -0,0 +1,56 @@
++// Experimental browser-only dictation. No remote recognition fallback,
++// downloads, network calls, persistence, or app AI/credit usage.
++export const LOCAL_VOICE_REVIEW_ENABLED=false;
++export const VOICE_MAX_CHARS=1000;
++const languages={ar:'ar-EG',en:'en-US'};
++const permittedLocale=locale=>Object.hasOwn(languages,locale);
++export function voiceAvailability({enabled,Recognition,secure,locale}){
++ if(!enabled)return 'disabled';
++ if(!secure||!permittedLocale(locale)||typeof Recognition!=='function'||typeof Recognition.available!=='function'||!('processLocally' in Recognition.prototype))return 'unsupported';
++ return 'check-required';
++}
++export function reviewedAppend(original,transcript){
++ if(typeof original!=='string'||typeof transcript!=='string'||Array.from(transcript).length>VOICE_MAX_CHARS||!transcript.trim())return null;
++ // The user manually reviews every word. Preserve existing content and
++ // exact reviewed words; no generated claims or inferred profile fields.
++ if(original.length+transcript.length+1>10000)return null;
++ return original?original+'\n'+transcript:transcript;
++}
++export function createLocalSpeechCapture({Recognition,enabled,secure,locale,onText,onState,stillAllowed,timeoutMs=60000}){
++ let generation=0,recognition=null,timer=null;
++ const release=()=>{clearTimeout(timer);timer=null;const r=recognition;recognition=null;if(r){r.onresult=r.onerror=r.onend=null;try{r.abort()}catch{}}};
++ const cancel=()=>{generation++;release()};
++ const stop=()=>{try{recognition?.stop()}catch{cancel();onState('ended')}};
++ const begin=async()=>{
++  cancel();const token=generation;
++  const valid=()=>token===generation&&stillAllowed();
++  const availability=voiceAvailability({enabled,Recognition,secure,locale});
++  if(availability!=='check-required'||!valid()){onState(availability);return}
++  onState('checking');
++  try{
++   // Only an installed local language pack qualifies. Never install a
++   // pack or switch to browser/server recognition on failure.
++   const available=await Recognition.available({langs:[languages[locale]],processLocally:true});
++   if(!valid())return;
++   if(available!=='available'){onState('pack-unavailable');return}
++   const r=new Recognition();
++   if(!('processLocally' in r)){onState('unsupported');return}
++   r.processLocally=true;
++   if(r.processLocally!==true){onState('unsupported');return}
++   r.lang=languages[locale];r.continuous=true;r.interimResults=false;
++   recognition=r;
++   r.onresult=e=>{
++    if(!valid()||recognition!==r){cancel();return}
++    const finals=[];
++    for(let i=0;i<e.results.length;i++)if(e.results[i]?.isFinal===true&&typeof e.results[i][0]?.transcript==='string')finals.push(e.results[i][0].transcript.trim());
++    const text=finals.filter(Boolean).join(' ');
++    if(Array.from(text).length>VOICE_MAX_CHARS){stop();onState('too-long');return}
++    if(text)onText(text);
++   };
++   r.onerror=()=>{if(recognition!==r)return;if(!valid()){cancel();return}cancel();onState('error')};
++   r.onend=()=>{if(recognition!==r)return;if(!valid()){cancel();return}cancel();onState('ended')};
++   onState('listening');r.start();timer=setTimeout(stop,timeoutMs);
++  }catch{if(valid()){cancel();onState('error')}}
++ };
++ return Object.freeze({begin,stop,cancel});
++}
+-- 
+2.56.1
+
