@@ -1,3 +1,5 @@
+import {LOCAL_VOICE_REVIEW_ENABLED} from './local-voice.js';
+import {createLocalVoicePanel} from './local-voice-panel.js';
 import {thumbnailSpec} from './template-thumbnails.js';
 import {createLocalPacket,openLocalPacket} from './local-packet.js';
 import {reviewText} from './local-coach.js';
@@ -90,6 +92,7 @@ const bindLocalOwner = uid => {try{localStorage.setItem('cv-studio.local-owner',
 const forgetAccount = () => {try{localStorage.removeItem('cv-studio.linked-account');localStorage.removeItem('cv-studio.local-owner');}catch{ /* save status handles inaccessible storage */ }};
 let stopWatch = null;
 let jobPosting = '';
+let localVoicePanel=null;
 const t = (k) => (UI[uiLang] && UI[uiLang][k]) || UI.en[k] || k;
 
 // ---------------------------------------------------------------- tiny DOM helper
@@ -201,6 +204,7 @@ function paintAuthGate() {
   const open=authConfiguration.ready && mode==='workspace';
   app.hidden=!open; app.inert=!open; gate.hidden=open;
   if(!open&&lastGateMode==='workspace'){
+    localVoicePanel?.suspend();
     clearTimeout(previewTimer);previewRevision++;lastPdf=null;lastPdfText=null;
     document.getElementById('pages')?.replaceChildren();
   }
@@ -554,6 +558,22 @@ function ltRow(label, obj, key, { multiline = false, showUnd = false } = {}) {
   return h('div', { class: 'field', role: 'group', 'aria-label': label || t('summary') },
     label ? h('span', { class: 'field-label' }, label) : null,
     h('div', { class: 'pair localized-pair' }, ...order.map(make)));
+}
+
+// No draft or microphone survives account/version rerender, hidden page,
+ // navigation or mobile preview. Only explicitly confirmed text enters CV.
+document.addEventListener('visibilitychange',()=>{if(document.hidden)localVoicePanel?.suspend()});
+window.addEventListener('pagehide',()=>localVoicePanel?.suspend());
+function voiceSummaryPanel(){
+ const guard=locale=>workspaceAllowed()&&view==='editor'&&['ar','en'].includes(locale)?{owner:user?.uid??null,epoch:authEpoch,cvId,locale,original:String(doc.profile.summary?.[locale]??'')}:null;
+ localVoicePanel=createLocalVoicePanel({h,uiLang,enabled:LOCAL_VOICE_REVIEW_ENABLED&&authConfiguration.target==='staging',getContext:guard,commit:(expected,text)=>{
+  const current=guard(expected.locale);
+  if(!current||Object.keys(expected).some(k=>expected[k]!==current[k]))return false;
+  doc.profile.summary=doc.profile.summary||{};doc.profile.summary[expected.locale]=text;touch();rerender();
+  const panel=document.getElementById('local-voice-panel');if(panel){panel.open=true;localVoicePanel?.announceApplied();panel.querySelector('summary').focus()}
+  return true;
+ }});
+ return localVoicePanel.panel;
 }
 
 // Review exactly one selected shared-profile field. The preview is local;
@@ -925,6 +945,7 @@ function editor() {
         ...[['photo',t('photo')],['birthDate',t('birthDate')],['nationality',t('nationality')],['maritalStatus',t('maritalStatus')],['militaryStatus',t('militaryStatus')],['drivingLicense',t('drivingLicense')]].map(([key,label])=>fieldToggle('personal.'+key,label,defaultPersonal(key)))))),
 
     h('section', { class: 'card', id:'section-summary' }, h('h2', {}, t('summary')), ltRow('', P, 'summary', { multiline: true }),
+      voiceSummaryPanel(),
       h('p', { class: 'import-hint' }, uiLang === 'ar'
         ? 'مثال بصياغة بشرية: «محاسب بخبرة في إقفال الشهر والتقارير الضريبية، أعمل بدقة وألتزم بالمواعيد.» — اكتب ما ينطبق عليك، دون أرقام مخترعة.'
         : 'A human example: "Accountant experienced in month-end closing and tax reporting, accurate and deadline-driven." Write what is true of you, with no invented numbers.')),
@@ -1458,6 +1479,7 @@ function resetClick() {
 
 // ---------------------------------------------------------------- shell
 function rerender() {
+  localVoicePanel?.dispose();localVoicePanel=null;
   const host = document.getElementById('editor');
   host.replaceChildren(...editor());
   document.documentElement.lang = uiLang;
@@ -1525,6 +1547,7 @@ function shell() {
 // Two views in one page: the CV, and the list of jobs it went to. The tracker is not a second app, it is the same
 // document's other half, so switching is a swap of what the page shows and nothing reloads.
 function showView(name) {
+  if(name!=='editor')localVoicePanel?.suspend();
   view = name;
   const layout = document.querySelector('.layout');
   const tracker = document.getElementById('tracker');
@@ -1557,6 +1580,7 @@ function showView(name) {
 }
 
 function showPanel(e, name) {
+  if(name==='preview')localVoicePanel?.suspend();
   const root = document.querySelector('.layout');
   root.dataset.panel = name;
   document.querySelectorAll('.tab').forEach(b => {const active=b.dataset.panel===name;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});
