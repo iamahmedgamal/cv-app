@@ -140,7 +140,14 @@ object Resolver {
         fun text(lt: LText?, path: String): String? {
             val src = cv.overrides[path] ?: lt ?: return null
             if (src.values.all { it.isBlank() }) return null // all-empty = absent, no warning (v1.0.1)
-            val v = src[l] ?: src["und"]
+            var v = src[l] ?: src["und"]
+            // Text written in the other language prints as it is instead of vanishing (Muse's decision, 2026-12-28;
+            // corpus case 07-en-translation-gap is re-baselined with it). Same rule as the web resolver, so the phone
+            // and the site print the same CV.
+            if (v == null || v.isBlank()) {
+                val other = src[if (l == "ar") "en" else "ar"]
+                if (!other.isNullOrBlank()) v = other
+            }
             if (v == null || v.isBlank()) { warnings.add(Warning("missing_text", path)); return null }
             return v
         }

@@ -72,6 +72,32 @@
  },
  "sections": [
   {
+   "id": "summary",
+   "kind": "summary",
+   "title": {
+    "text": "Summary",
+    "dir": "ltr",
+    "kind": "label"
+   },
+   "items": [
+    {
+     "id": "summary",
+     "lines": [
+      {
+       "role": "body",
+       "runs": [
+        {
+         "text": "مدير حساب بخبرة 5 سنوات في إدارة العملاء لدى Orange Egypt وVodafone، حققت زيادة 25% في الإيرادات باستخدام C++ و SQL و CRM.",
+         "dir": "rtl",
+         "kind": "text"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
    "id": "experience",
    "kind": "experience",
    "title": {
@@ -120,6 +146,16 @@
         {
          "text": "Managed 40 key accounts worth EGP 3.5M",
          "dir": "ltr",
+         "kind": "text"
+        }
+       ]
+      },
+      {
+       "role": "bullet",
+       "runs": [
+        {
+         "text": "خفض معدل فقدان العملاء بنسبة 12% خلال C# و .NET",
+         "dir": "rtl",
          "kind": "text"
         }
        ]
@@ -401,18 +437,5 @@
   "of": "of",
   "digitChars": "0123456789"
  },
- "warnings": [
-  {
-   "code": "missing_text",
-   "path": "summary"
-  },
-  {
-   "code": "empty_section_dropped",
-   "path": "summary"
-  },
-  {
-   "code": "missing_text",
-   "path": "experience.e1.bullets.b2"
-  }
- ]
+ "warnings": []
 }

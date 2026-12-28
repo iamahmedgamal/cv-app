@@ -980,6 +980,48 @@ function copyLanguageInto(p, from, to) {
   return n;
 }
 
+// Text the user wrote in the other language, which this version does not hold. It prints as it is (Muse's decision,
+// 2026-12-28), and the editor says so before the download instead of after it. Download is never blocked, nothing is
+// removed, nothing is hidden.
+function missingInThisLanguage() {
+  const cur = cv().locale === 'ar' ? 'ar' : 'en';
+  const other = cur === 'ar' ? 'en' : 'ar';
+  const out = [];
+  for (const { obj, key } of localizedFieldRefs(doc.profile)) {
+    const v = obj[key];
+    if (!v || typeof v !== 'object') continue;
+    if (String(v[cur] ?? '').trim() === '' && String(v[other] ?? '').trim() !== '') out.push(other);
+  }
+  return out;
+}
+
+function paintExportNote(empty) {
+  const box = document.getElementById('export-note');
+  if (!box) return;
+  // The language state above already says everything when this version was never written; two boxes would repeat it.
+  const langBox = document.getElementById('lang-hint');
+  const missing = empty || (langBox && !langBox.hidden) ? [] : missingInThisLanguage();
+  box.hidden = missing.length === 0;
+  if (!missing.length) return;
+  const cur = cv().locale === 'ar' ? 'ar' : 'en';
+  const other = cur === 'ar' ? 'en' : 'ar';
+  const name = (l) => (uiLang === 'ar' ? (l === 'ar' ? 'العربية' : 'الإنجليزية') : (l === 'ar' ? 'Arabic' : 'English'));
+  const [strong, span, reviewBtn, downloadBtn] = box.querySelectorAll('strong, span, button');
+  strong.textContent = uiLang === 'ar'
+    ? `توجد نصوص ${name(other)} في النسخة ${name(cur)}.`
+    : `There is ${name(other)} text in the ${name(cur)} version.`;
+  span.textContent = uiLang === 'ar'
+    ? 'ستظهر في الملف كما هي — لم تُترجم بعد.'
+    : 'It will appear in the file as it is; it has not been translated.';
+  reviewBtn.textContent = uiLang === 'ar' ? 'مراجعة النصوص' : 'Review the text';
+  downloadBtn.textContent = uiLang === 'ar' ? 'تنزيل كما هو' : 'Download as is';
+  reviewBtn.onclick = () => {
+    const el = document.querySelector(`[aria-label$="— ${name(other)}"]`);
+    if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); }
+  };
+  downloadBtn.onclick = () => download();
+}
+
 function paintLangHint(resolved, empty) {
   const box = document.getElementById('lang-hint');
   if (!box) return;
@@ -1045,6 +1087,7 @@ async function doRender() {
     const hint = document.getElementById('empty-hint');
     if (hint) hint.hidden = !empty;
     paintLangHint(resolved, empty);
+    paintExportNote(empty);
     const fitText = empty ? '' : fitLabel({ pages, level, reached, natural });
     setStatus([fitText, draftNotice].filter(Boolean).join(' · '), empty ? '' : (reached ? 'ok' : 'warn'));
     const btn = document.getElementById('download');
@@ -1370,6 +1413,7 @@ function shell() {
         h('div',{class:'preview-head'},h('strong',{id:'preview-heading'}),h('span',{id:'status',role:'status','aria-live':'polite'},t('rendering'))),
         h('div',{id:'empty-hint',class:'empty-hint',hidden:true},h('strong',{}),h('span',{})),
         h('div',{id:'lang-hint',class:'empty-hint',hidden:true},h('strong',{}),h('span',{}),h('button',{class:'ghost',type:'button'}),h('button',{class:'ghost',type:'button'})),
+        h('div',{id:'export-note',class:'empty-hint',hidden:true},h('strong',{}),h('span',{}),h('button',{class:'ghost',type:'button'}),h('button',{class:'ghost',type:'button'})),
         h('div',{id:'pages',class:'pages',title:t('preview')}))),
     h('main',{id:'tracker',class:'tracker-view',hidden:true}),
     h('main',{id:'cover',class:'tracker-view',hidden:true}));

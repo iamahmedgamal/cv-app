@@ -108,8 +108,15 @@ export function resolve(doc, cvId, opts = {}) {
     const o = cv.overrides && cv.overrides[p];
     const src = o || lt;
     if (!src) return null;
-    const v = src[L] ?? src.und ?? null;
+    let v = src[L] ?? src.und ?? null;
     if (Object.values(src).every(x => x == null || String(x).trim() === '')) return null; // all-empty = absent, no warning
+    // Text the user wrote in the other language prints as it is rather than vanishing from the page (Muse's decision,
+    // relayed by Ahmed 2026-12-28; corpus case 07-en-translation-gap is re-baselined with it). This is the same
+    // fallback the editor's ATS and completeness checks already use (web/src/studio.js `txt`), so page and checks agree.
+    if (v == null || String(v).trim() === '') {
+      const other = src[L === 'ar' ? 'en' : 'ar'];
+      if (other != null && String(other).trim() !== '') v = other;
+    }
     if (v == null || String(v).trim() === '') { warnings.push({ code: 'missing_text', path: p }); return null; }
     return v;
   };
