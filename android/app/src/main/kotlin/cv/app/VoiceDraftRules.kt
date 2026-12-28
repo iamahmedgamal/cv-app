@@ -15,6 +15,26 @@ internal object VoiceDraftRules {
         if(allowPresent&&v in setOf("present","Present","حاليًا","حالياً","حاليا"))return "present"
         return v.takeIf{Regex("[0-9]{4}-(0[1-9]|1[0-2])").matches(it)&&it.take(4).toInt() in 1900..2100}
     }
+    enum class TransferState { EMPTY, INVALID_FIELD, ALREADY_FILLED, TOO_LONG, INVALID_DATE, TOO_MANY_BULLETS, ASSIGN, APPEND }
+    data class Transfer(val state:TransferState,val value:String?=null)
+
+    /** A capture never replaces a prior draft value. The multiline action is
+     * explicitly labelled append, and all refusals leave the source text intact. */
+    fun transfer(kind:String,field:String,values:Map<String,String>,transcript:String):Transfer {
+        if(kind !in textFields||field !in fields(kind))return Transfer(TransferState.INVALID_FIELD)
+        val incoming=transcript.trim()
+        if(incoming.isBlank())return Transfer(TransferState.EMPTY)
+        if(transcript.length>4000||incoming.any{it=='\u0000'})return Transfer(TransferState.TOO_LONG)
+        val previous=values[field].orEmpty()
+        val multiline=field in setOf("details","bullets")
+        if(previous.isNotBlank()&&!multiline)return Transfer(TransferState.ALREADY_FILLED)
+        val append=previous.isNotBlank()
+        val proposed=if(append)previous+(if(previous.endsWith("\n"))"" else "\n")+incoming else incoming
+        if(proposed.length>maxLength(field)||proposed.any{it=='\u0000'})return Transfer(TransferState.TOO_LONG)
+        if(field in setOf("start","end")&&normalizeMonth(incoming,field=="end")==null)return Transfer(TransferState.INVALID_DATE)
+        if(field=="bullets"&&bullets(proposed).size>12)return Transfer(TransferState.TOO_MANY_BULLETS)
+        return Transfer(if(append)TransferState.APPEND else TransferState.ASSIGN,proposed)
+    }
     fun issues(kind:String,locale:String,values:Map<String,String>):Set<String> {
         if(kind !in textFields||locale !in setOf("ar","en"))return setOf("invalid_draft")
         val out=mutableSetOf<String>();if(values.keys.any{it !in fields(kind)})out.add("invalid_draft")

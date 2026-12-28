@@ -1,5 +1,11 @@
 package cv.app
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -196,15 +202,21 @@ fun CvEditorScreen(vm: AppViewModel, cvId: String, go: (Screen) -> Unit, back: (
 internal fun blankPage(r: cv.core.ResolvedCv) = r.header.name.none { it.text.isNotBlank() } && r.sections.isEmpty()
 
 /** Look picker: the looks the bundled template declares (AppViewModel.lookFamilies), grouped by family with a small
- *  heading per family, in the template's own declaration order. Thumbnails are the Compose preview of the user's own
- *  CV resolved in that look - a sketch, never the engine's PDF, and the note under the picker says so. The list and
- *  the grouping grow on their own when the template gains looks; labels come from ui.template.<id> / .family.<fam>. */
+ *  heading per family in declaration order. Six looks have actual default-style fictional PDF samples for the
+ *  exact registered route and print language. Other looks keep the user's clearly labeled Compose sketch.
+ *  The user's current custom layout is always separate from a sample. */
 @Composable
 internal fun LookPicker(vm: AppViewModel, cv: CvView) {
     val env = LocalEnv.current
     val tk = env.tokens
     val doc by vm.doc.collectAsState()
     val activeLabel = vm.strings.find(env.lang, "ui.template.${cv.templateId}")
+    val resources = LocalContext.current.resources
+    val route = VersionedResolver.route(cv)
+    val atlasId = TemplateSample.atlas(route, cv.locale)
+    val atlas = remember(resources, atlasId) {
+        atlasId?.let { BitmapFactory.decodeResource(resources, it) }?.takeIf { it.width == 765 && it.height == 720 }
+    }
     Column(Modifier.fillMaxWidth().selectableGroup()) {
         activeLabel?.let { Muted(env.t("ui.cv.templateSelected", it)) }
         Muted(env.t("ui.cv.templateAtsHint"), Modifier.padding(top = tk.space("s1").dp))
@@ -220,7 +232,12 @@ internal fun LookPicker(vm: AppViewModel, cv: CvView) {
                 for (look in looks) {
                     val selected = look == cv.templateId
                     val label = env.t("ui.template.$look")
-                    val resolved = remember(doc, look) { vm.resolvedAs(cv.id, look) }
+                    val tile = TemplateSample.tile(look)
+                    val sample = remember(atlas, tile) {
+                        if (atlas != null && tile != null) Bitmap.createBitmap(atlas, (tile % 3) * 255, (tile / 3) * 360, 255, 360).asImageBitmap()
+                        else null
+                    }
+                    val sourceLabel = env.t(if (sample != null) "ui.cv.templateRenderedSample" else "ui.cv.templateOwnSketch")
                     Column(
                         Modifier
                             .width(112.dp)
@@ -232,15 +249,21 @@ internal fun LookPicker(vm: AppViewModel, cv: CvView) {
                             )
                             .selectable(selected = selected, role = Role.RadioButton,
                                 onClick = { if (!selected) vm.applyTemplate(cv.id, look) })
-                            .semantics { contentDescription = label }
+                            .semantics { contentDescription = "$label, $sourceLabel" }
                             .padding(tk.space("s1").dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        // The page is a visual sketch, not another separately spoken CV per radio option.
+                        // Do not speak the sample's fictional text or duplicate the user's CV per radio option.
                         Box(Modifier.fillMaxWidth().height(140.dp).background(env.colors.surface).clearAndSetSemantics { }) {
-                            CvPreview(resolved)
+                            if (sample != null) Image(sample, contentDescription = null,
+                                modifier = Modifier.fillMaxWidth().height(140.dp), contentScale = ContentScale.Fit)
+                            else {
+                                val resolved = remember(doc, look) { vm.resolvedAs(cv.id, look) }
+                                CvPreview(resolved)
+                            }
                         }
                         Text(label, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = tk.space("s1").dp))
+                        Text(sourceLabel, style = MaterialTheme.typography.labelSmall, color = env.colors.muted)
                         if (selected) Text(env.t("ui.cv.templateChosen"), color = env.colors.primary,
                             style = MaterialTheme.typography.labelSmall)
                     }

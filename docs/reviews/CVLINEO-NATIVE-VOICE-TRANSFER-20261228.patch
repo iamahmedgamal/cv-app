@@ -1,0 +1,161 @@
+From 40f6d55eef73a32c6d773dc724d4e28a4a000583 Mon Sep 17 00:00:00 2001
+From: Codex <codex@openai.com>
+Date: Mon, 28 Dec 2026 14:21:40 +0200
+Subject: [PATCH] Prevent accidental native voice draft field replacement
+
+---
+ .../src/main/kotlin/cv/app/VoiceDraftRules.kt | 20 +++++++++++++
+ .../main/kotlin/cv/app/VoiceDraftScreen.kt    | 25 ++++++++++++----
+ .../test/kotlin/cv/app/VoiceDraftRulesTest.kt | 29 +++++++++++++++++++
+ .../CVLINEO-NATIVE-VOICE-TRANSFER-20261228.md | 10 +++++++
+ 4 files changed, 78 insertions(+), 6 deletions(-)
+ create mode 100644 docs/reviews/CVLINEO-NATIVE-VOICE-TRANSFER-20261228.md
+
+diff --git a/android/app/src/main/kotlin/cv/app/VoiceDraftRules.kt b/android/app/src/main/kotlin/cv/app/VoiceDraftRules.kt
+index 6817b71..88e4a68 100644
+--- a/android/app/src/main/kotlin/cv/app/VoiceDraftRules.kt
++++ b/android/app/src/main/kotlin/cv/app/VoiceDraftRules.kt
+@@ -15,6 +15,26 @@ internal object VoiceDraftRules {
+         if(allowPresent&&v in setOf("present","Present","حاليًا","حالياً","حاليا"))return "present"
+         return v.takeIf{Regex("[0-9]{4}-(0[1-9]|1[0-2])").matches(it)&&it.take(4).toInt() in 1900..2100}
+     }
++    enum class TransferState { EMPTY, INVALID_FIELD, ALREADY_FILLED, TOO_LONG, INVALID_DATE, TOO_MANY_BULLETS, ASSIGN, APPEND }
++    data class Transfer(val state:TransferState,val value:String?=null)
++
++    /** A capture never replaces a prior draft value. The multiline action is
++     * explicitly labelled append, and all refusals leave the source text intact. */
++    fun transfer(kind:String,field:String,values:Map<String,String>,transcript:String):Transfer {
++        if(kind !in textFields||field !in fields(kind))return Transfer(TransferState.INVALID_FIELD)
++        val incoming=transcript.trim()
++        if(incoming.isBlank())return Transfer(TransferState.EMPTY)
++        if(transcript.length>4000||incoming.any{it=='\u0000'})return Transfer(TransferState.TOO_LONG)
++        val previous=values[field].orEmpty()
++        val multiline=field in setOf("details","bullets")
++        if(previous.isNotBlank()&&!multiline)return Transfer(TransferState.ALREADY_FILLED)
++        val append=previous.isNotBlank()
++        val proposed=if(append)previous+(if(previous.endsWith("\n"))"" else "\n")+incoming else incoming
++        if(proposed.length>maxLength(field)||proposed.any{it=='\u0000'})return Transfer(TransferState.TOO_LONG)
++        if(field in setOf("start","end")&&normalizeMonth(incoming,field=="end")==null)return Transfer(TransferState.INVALID_DATE)
++        if(field=="bullets"&&bullets(proposed).size>12)return Transfer(TransferState.TOO_MANY_BULLETS)
++        return Transfer(if(append)TransferState.APPEND else TransferState.ASSIGN,proposed)
++    }
+     fun issues(kind:String,locale:String,values:Map<String,String>):Set<String> {
+         if(kind !in textFields||locale !in setOf("ar","en"))return setOf("invalid_draft")
+         val out=mutableSetOf<String>();if(values.keys.any{it !in fields(kind)})out.add("invalid_draft")
+diff --git a/android/app/src/main/kotlin/cv/app/VoiceDraftScreen.kt b/android/app/src/main/kotlin/cv/app/VoiceDraftScreen.kt
+index bb8f097..fb4dc79 100644
+--- a/android/app/src/main/kotlin/cv/app/VoiceDraftScreen.kt
++++ b/android/app/src/main/kotlin/cv/app/VoiceDraftScreen.kt
+@@ -58,6 +58,7 @@ import kotlinx.coroutines.launch
+         "title"->t("المسمى الوظيفي","Job title");"company"->t("الشركة","Company");"location"->t("الموقع","Location");"school"->t("الجامعة / المؤسسة","School / institution");"degree"->t("الدرجة العلمية","Degree");"field"->t("التخصص","Field of study");"grade"->t("التقدير","Grade");"details"->t("تفاصيل التعليم","Education details");"bullets"->t("الإنجازات والمسؤوليات (كل نقطة في سطر)","Achievements and duties (one per line)");"start"->t("البداية (YYYY-MM)","Start (YYYY-MM)");"end"->t("النهاية (YYYY-MM أو حاليًا)","End (YYYY-MM or present)");else->t("حقل غير معروف","Unknown field")
+     }
+     val issues=VoiceDraftRules.issues(kind,locale,values)
++    val transfer=VoiceDraftRules.transfer(kind,target,values,transcript)
+     val status=when(state){
+         OnDeviceVoiceCapture.State.IDLE->""
+         OnDeviceVoiceCapture.State.LISTENING->t("الميكروفون مفتوح الآن؛ حد أقصى 30 ثانية.","Microphone is listening; maximum 30 seconds.")
+@@ -77,7 +78,7 @@ import kotlinx.coroutines.launch
+                 Muted(t("الإضافة إلى السيرة: $name. لن تظهر تلقائيًا في السير الأخرى.","Add to CV: $name. Other CVs will not automatically display it."))
+                 if(stamp?.document?.cvs?.firstOrNull{it.id==targetCvId}?.sections?.firstOrNull{it.id==sectionId}?.visible==false)Muted(t("القسم مخفي حاليًا؛ أظهره من محرر السيرة بعد الإضافة.","This section is hidden; enable it in the CV editor to display the added item."))
+             }else Muted(t("سيضاف عنصر جديد للملف الشخصي فقط، ولن يتغير عرض السير المحفوظة تلقائيًا.","Adds a new profile item only; saved CV displays do not change automatically."))
+-            Muted(t("تجربة محلية فقط. لا اشتراك أو خصم رصيد. لا نسجل الصوت أو نرسله من التطبيق. خدمة التعرف على الجهاز ونموذج اللغة مطلوبان؛ قد تحتاج تثبيت النموذج من إعدادات الجهاز مسبقًا. تقدر تكتب أو تلصق من غير ميكروفون.","Local review only. No subscription or credit charge. The app does not record or upload audio. An on-device recognition service and installed language model are needed; installing a model in system settings may require network. You can type or paste instead."))
++            Muted(t("تجربة محلية فقط. لا اشتراك أو خصم رصيد. لا نسجل الصوت أو نرسله من التطبيق. خدمة التعرف على الجهاز ونموذج اللغة مطلوبان؛ قد تحتاج تثبيت النموذج من إعدادات الجهاز مسبقًا. تقدر تكتب أو تلصق من غير ميكروفون. بعد تأكيد الإضافة، النص المراجع يُحفظ وفق إعدادات المزامنة الحالية.","Local review only. No subscription or credit charge. The app does not record or upload audio. An on-device recognition service and installed language model are needed; installing a model in system settings may require network. You can type or paste instead. After confirming Add, the reviewed text is saved using your existing sync settings."))
+             ChipRow(listOf("ar" to "العربية (ar-EG)","en" to "English (en-US)"),locale){choice->if(targetCvId==null&&!saving&&!captureActive&&!permissionPending&&values.values.all{it.isBlank()}&&transcript.isBlank()){locale=choice;confirmed=false;message=""}else if(choice!=locale)message=t("راجع أو امسح المسودة قبل تغيير اللغة.","Review or clear the draft before changing its language.")}
+         }}
+         item{SectionCard{
+@@ -91,11 +92,23 @@ import kotlinx.coroutines.launch
+             if(status.isNotEmpty())StatusText(status,error=state !in setOf(OnDeviceVoiceCapture.State.LISTENING,OnDeviceVoiceCapture.State.FINISHING))
+             LabeledField(t("النص المسموع — راجعه أو اكتب هنا","Transcript — review or type here"),transcript,{if(!saving&&!captureActive&&!permissionPending){transcript=it;confirmed=false}},multiline=true)
+             Text(t("${transcript.length}/4000 حرف","${transcript.length}/4000 characters"),style=MaterialTheme.typography.labelSmall)
+-            SecondaryButton(t("استخدم النص في: ${label(target)}","Use transcript for: ${label(target)}"),{
+-                values=values+(target to transcript.trim());transcript="";confirmed=false;message=""
+-            },Modifier.fillMaxWidth(),enabled=!saving&&!captureActive&&!permissionPending&&transcript.isNotBlank()&&transcript.length<=minOf(4000,VoiceDraftRules.maxLength(target)))
++            val appending=transfer.state==VoiceDraftRules.TransferState.APPEND
++            val transferLabel=if(appending)t("أضف النص بعد الموجود في: ${label(target)}","Append transcript after existing: ${label(target)}") else t("استخدم النص في: ${label(target)}","Use transcript for: ${label(target)}")
++            SecondaryButton(transferLabel,{
++                // Re-evaluate at the action boundary; never discard text on refusal.
++                VoiceDraftRules.transfer(kind,target,values,transcript).value?.let{proposal->
++                    values=values+(target to proposal);transcript="";confirmed=false;message=""
++                }
++            },Modifier.fillMaxWidth(),enabled=!saving&&!captureActive&&!permissionPending&&transfer.value!=null)
+             if(transcript.isNotBlank()&&!captureActive&&!saving&&!permissionPending)SecondaryButton(t("امسح النص غير المضاف","Discard unapplied transcript"),{transcript="";confirmed=false;message=""},Modifier.fillMaxWidth())
+-            if(transcript.length>VoiceDraftRules.maxLength(target))StatusText(t("النص أطول من الحقل. اختصره بنفسك قبل استخدامه.","Text exceeds this field's limit. Shorten it before applying."),error=true)
++            val transferIssue=when(transfer.state){
++                VoiceDraftRules.TransferState.ALREADY_FILLED->t("الحقل فيه نص بالفعل. عدّل الموجود في المسودة بنفسك أو اختار حقل تاني؛ النص المسموع لسه موجود هنا.","This field already contains text. Edit the draft yourself or choose another field; the transcript remains here.")
++                VoiceDraftRules.TransferState.TOO_LONG->t("إجمالي النص أكبر من الحد المسموح أو غير صالح. اختصره بنفسك؛ لم يتغير الحقل.","The combined text exceeds the limit or is invalid. Shorten it yourself; the field is unchanged.")
++                VoiceDraftRules.TransferState.INVALID_DATE->t("اكتب التاريخ بصيغة YYYY-MM أو «حاليًا» للنهاية فقط؛ النص لسه هنا.","Use YYYY-MM or ‘present’ for the end only; the transcript remains here.")
++                VoiceDraftRules.TransferState.TOO_MANY_BULLETS->t("الحد 12 نقطة خبرة في المسودة. راجع الموجود والنص الجديد؛ لم يتغير الحقل.","The draft allows up to 12 experience bullets. Review the existing and new text; the field is unchanged.")
++                else->""
++            }
++            if(transferIssue.isNotEmpty())StatusText(transferIssue,error=true)
+         }}
+         item{SectionCard{
+             RowTitle(t("2. راجع المسودة المنظمة","2. Review structured draft"))
+@@ -118,7 +131,7 @@ import kotlinx.coroutines.launch
+                     scope.launch {
+                         try {
+                             val ok=vm.commitVoiceDraft(original,kind,reviewedLocale,reviewed,true,targetCvId,sectionId)
+-                            if(ok)back() else message=t("لم تُضف المسودة. الحساب أو السيرة أو التخزين تغيّر؛ احتفظ بالنص وراجع قبل إعادة المحاولة.","Draft not added. The account, CV or storage changed; keep your text and review before retrying.")
++                            if(ok)back() else message=t("لم تُضف المسودة. الحساب أو السيرة أو التخزين تغيّر؛ انسخ النص الذي تحتاجه، ثم افتح مسودة جديدة من السيرة المقصودة.","Draft not added. The account, CV or storage changed; copy any text you need, then reopen a new draft from the intended CV.")
+                         } catch(c:kotlinx.coroutines.CancellationException){throw c}
+                         catch(_:Exception){message=t("تعذّر حفظ المسودة. النص لا يزال هنا.","Could not save the draft. Your text is still here.")}
+                         finally{saving=false}
+diff --git a/android/app/src/test/kotlin/cv/app/VoiceDraftRulesTest.kt b/android/app/src/test/kotlin/cv/app/VoiceDraftRulesTest.kt
+index e416b31..3a02bf5 100644
+--- a/android/app/src/test/kotlin/cv/app/VoiceDraftRulesTest.kt
++++ b/android/app/src/test/kotlin/cv/app/VoiceDraftRulesTest.kt
+@@ -28,6 +28,35 @@ class VoiceDraftRulesTest {
+         assertNull(VoiceDraftRules.approved("experience","en",mapOf("company" to "X","title" to "Y","unknown" to "invented"),true))
+     }
+ 
++    @Test fun transcriptCannotOverwriteAnAlreadyFilledSingleField() {
++        val original=mapOf("title" to "Original analyst", "company" to "Example")
++        val rejected=VoiceDraftRules.transfer("experience","title",original,"Engineer")
++        assertEquals(VoiceDraftRules.TransferState.ALREADY_FILLED,rejected.state)
++        assertNull(rejected.value);assertEquals("Original analyst",original["title"])
++        val added=VoiceDraftRules.transfer("experience","location",original," القاهرة ")
++        assertEquals(VoiceDraftRules.TransferState.ASSIGN,added.state)
++        assertEquals("القاهرة",added.value)
++    }
++    @Test fun multilineTranscriptAppendPreservesEarlierDraftAndRequiresValidCombinedLimits() {
++        val original=mapOf("bullets" to "Prepared 3 reports")
++        val appended=VoiceDraftRules.transfer("experience","bullets",original,"راجعت 12 طلب")
++        assertEquals(VoiceDraftRules.TransferState.APPEND,appended.state)
++        assertEquals("Prepared 3 reports\nراجعت 12 طلب",appended.value)
++        assertEquals("Prepared 3 reports",original["bullets"])
++        assertEquals("Existing\nNext",VoiceDraftRules.transfer("education","details",mapOf("details" to "Existing\n"),"Next").value)
++        assertEquals(VoiceDraftRules.TransferState.TOO_LONG,VoiceDraftRules.transfer("education","details",mapOf("details" to "a".repeat(1999)),"bb").state)
++        assertEquals(VoiceDraftRules.TransferState.TOO_MANY_BULLETS,VoiceDraftRules.transfer("experience","bullets",mapOf("bullets" to (1..12).joinToString("\n")),"extra").state)
++    }
++    @Test fun transcriptTransferRejectsUnknownFieldDatesAndInvalidLengthWithoutGuessing() {
++        assertNull(VoiceDraftRules.transfer("experience","unknown",emptyMap(),"text").value)
++        assertNull(VoiceDraftRules.transfer("experience","title",emptyMap()," ").value)
++        assertEquals(VoiceDraftRules.TransferState.INVALID_DATE,VoiceDraftRules.transfer("experience","start",emptyMap(),"من زمان").state)
++        assertEquals(VoiceDraftRules.TransferState.INVALID_DATE,VoiceDraftRules.transfer("experience","start",emptyMap(),"present").state)
++        assertEquals("٢٠٢٤-٠٣",VoiceDraftRules.transfer("experience","start",emptyMap(),"٢٠٢٤-٠٣").value)
++        assertEquals("حاليًا",VoiceDraftRules.transfer("experience","end",emptyMap(),"حاليًا").value)
++        assertNull(VoiceDraftRules.transfer("experience","company",emptyMap(),"x".repeat(201)).value)
++    }
++
+     private fun doc():CvDocument {
+         val e=Experience("existing",mapOf("en" to "Original analyst"),mapOf("en" to "Example Studio"),bullets=listOf(Bullet("b1",mapOf("en" to "Original achievement"))))
+         fun cv(id:String,sel:List<String>?=null,visible:Boolean=true)=CvView(id,id,"en","clean-1",sections=listOf(SectionView("exp","experience",visible,0,itemIds=sel)))
+diff --git a/docs/reviews/CVLINEO-NATIVE-VOICE-TRANSFER-20261228.md b/docs/reviews/CVLINEO-NATIVE-VOICE-TRANSFER-20261228.md
+new file mode 100644
+index 0000000..21c946f
+--- /dev/null
++++ b/docs/reviews/CVLINEO-NATIVE-VOICE-TRANSFER-20261228.md
+@@ -0,0 +1,10 @@
++# Native local voice draft: prevent unintentional overwrite
++
++Exact source base `29c8f2c46116a70b456a4386edbf6ec9b3e7027e`. The existing Android lab already gates voice on DEBUG + CV_VOICE_LAB, creates only the on-device recognizer on Android 12+, has no cloud fallback/raw audio retention, requires a final user review checkbox and verifies original session/UID/revision/document/CV locale in the existing durable save path. Those gates are untouched.
++
++A concrete problem was the intermediate transcript assignment: the old action replaced a previously written draft field, cleared the transcript immediately and offered no chance to recover the old text. Now:
++- A filled title/company/single-line/date field cannot be overwritten by transcript assignment. Select another field or manually edit the existing draft; the unapplied transcript stays visible.
++- A multiline responsibility or education-details field can explicitly **append** after existing text; preserving prior characters, newline separator and reviewed words/numbers. Combined limits, explicit date format, NUL/invalid input and the 12-bullet ceiling are checked before transfer. On refusal neither destination nor transcript changes.
++- Successful transfer resets the final review confirmation. Actual save still uses the existing guarded profile/CV commit; the UI explicitly says confirmed text follows current sync settings. A failed stale-session save directs the user to copy necessary text then reopen the intended CV, rather than implying an impossible retry with the old stamp.
++
++Added three Kotlin regression methods in the existing VoiceDraftRulesTest for occupied-field refusal, multiline preservation/combined limits, and invalid/date/Arabic numeral handling. Static source diff checked. **NOT BUILT / NOT RUN:** this cloud lacks Android SDK, Kotlin compiler and Gradle 8.11.1 cache. Focused command `bash gradlew --offline :app:testDebugUnitTest --tests cv.app.VoiceDraftRulesTest --no-daemon` failed before compilation when wrapper attempted its normal distribution download (network unreachable). On the previously prepared SDK computer, run the proper variant-focused unit test (see `android/app/build.gradle.kts`) and screen QA before any release. No APK, no live recognition test, no new network/provider, no billing or production activation.
+-- 
+2.56.1
+
