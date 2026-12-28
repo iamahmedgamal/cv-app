@@ -929,3 +929,7 @@ button.secondary { border-color: var(--cv-control); }
  #status[data-kind="rendering"]::before,.action-menu[open] .menu-panel {animation:none;}
  .editor-panel {scroll-behavior:auto;}
 }
+/* Muse Phase 2: a linked pair is one CV with a chip per language, so the versions list stays a list of CVs. */
+.version-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.version-name { font-weight: 600; }
+.version-langs { display: flex; gap: 6px; flex-wrap: wrap; }

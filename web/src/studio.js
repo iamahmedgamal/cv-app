@@ -347,7 +347,9 @@ export function docxBytes(resolved) {
   const text = runs => (runs || []).map(r => r.text).join('').replace(/[\u2066-\u2069]/g, '');
   para(text(resolved.header.name), { bold: true, size: 36 });
   para(text(resolved.header.headline));
-  for (const c of resolved.header.contacts) para(text(c.runs));
+  // One contact line, joined exactly like the PDF's (the template joins with ' · '), so the same CV reads the same
+  // in Word and in the exported PDF (Ahmed 2026-12-28).
+  para(resolved.header.contacts.map(c => text(c.runs)).filter(Boolean).join(' · '));
   for (const section of resolved.sections) {
     para(text([section.title]), { heading: true });
     const tags = section.items.length && section.items.every(i => i.lines.length === 1 && i.lines[0].role === 'tag');

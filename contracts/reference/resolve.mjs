@@ -108,8 +108,15 @@ export function resolve(doc, cvId, opts = {}) {
     const o = cv.overrides && cv.overrides[p];
     const src = o || lt;
     if (!src) return null;
-    const v = src[L] ?? src.und ?? null;
+    let v = src[L] ?? src.und ?? null;
     if (Object.values(src).every(x => x == null || String(x).trim() === '')) return null; // all-empty = absent, no warning
+    // Text the user wrote in the other language prints as it is rather than vanishing from the page (Muse's decision,
+    // relayed by Ahmed 2026-12-28; corpus case 07-en-translation-gap is re-baselined with it). This is the same
+    // fallback the editor's ATS and completeness checks already use (web/src/studio.js `txt`), so page and checks agree.
+    if (v == null || String(v).trim() === '') {
+      const other = src[L === 'ar' ? 'en' : 'ar'];
+      if (other != null && String(other).trim() !== '') v = other;
+    }
     if (v == null || String(v).trim() === '') { warnings.push({ code: 'missing_text', path: p }); return null; }
     return v;
   };
@@ -124,7 +131,9 @@ export function resolve(doc, cvId, opts = {}) {
   const country = pr.country && visible('personal.country', true) ? text(pr.country, 'personal.country') : null;
   const where = [city, country].filter(Boolean).join(L === 'ar' || L === 'fa' || L === 'ur' ? '، ' : ', ');
   if (where) contacts.push({ runs: runsOf(where, D, digits) });
-  for (const l of (pr.links || [])) if (visible(`personal.links.${l.id}`, true)) contacts.push({ runs: [one(l.url, 'ltr', 'url', true)] });
+  // An empty link is not a contact. It used to be pushed as a blank run, which the template joined, so the contact
+  // line ended with a separator hanging on nothing (Ahmed 2026-12-28, frame: pdf contact line).
+  for (const l of (pr.links || [])) if (l && String(l.url || '').trim() && visible(`personal.links.${l.id}`, true)) contacts.push({ runs: [one(l.url, 'ltr', 'url', true)] });
   const showPhoto = visible('personal.photo', preset.photo === true) && pr.photo;
   const header = { name: runsOf(name || '', D, digits, 'name'), contacts, photo: showPhoto ? pr.photo : null };
   if (head) header.headline = runsOf(head, D, digits);

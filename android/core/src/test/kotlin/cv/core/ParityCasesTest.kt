@@ -12,6 +12,9 @@ class ParityCasesTest {
     private val dir = File(System.getProperty("contractsDir") ?: "../../contracts")
     private val locales = Codec.parseLocales(File(dir, "locales.json").readText())
     private val catalogs = Catalogs(File(dir, "i18n").listFiles { f -> f.extension == "json" && !f.name.startsWith("ui") }!!.associate { it.nameWithoutExtension to Codec.parseCatalog(it.readText()) })
+    private val tokensJson = File(dir, "tokens.json").readText()
+    private val colours = TemplateColours.parse(tokensJson)
+    private val coloursB = TemplateColours.parseB(tokensJson)
 
     @Test fun parityCasesMatchReference() {
         val cases = File(dir, "parity-cases/cases").listFiles { f -> f.extension == "json" }!!.sortedBy { it.name }
@@ -21,7 +24,7 @@ class ParityCasesTest {
             val name = c.nameWithoutExtension
             val el0 = Json.parseToJsonElement(c.readText()); val docEl = el0.jsonObject["doc"] ?: el0
             val doc = Codec.json.decodeFromJsonElement(CvDocument.serializer(), docEl)
-            val r = Resolver.resolve(doc, doc.cvs[0].id, locales, catalogs)
+            val r = Resolver.resolve(doc, doc.cvs[0].id, locales, catalogs, templateColours = colours, templateColoursB = coloursB)
             val golden = File(dir, "parity-cases/expected/$name.resolved.json").readText()
             val actual = Codec.resolvedToElement(r)
             assertEquals(Json.parseToJsonElement(golden), actual, "parity $name")

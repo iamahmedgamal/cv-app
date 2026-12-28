@@ -886,7 +886,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
     private fun resolveDocument(d:CvDocument,cvId:String):ResolvedCv =
         if(BuildConfig.CV_VERSIONED_EXPORT)VersionedResolver.resolve(d,cvId,strings.locales,strings.catalogs,tokens.templateColours)
-        else Resolver.resolve(d,cvId,strings.locales,strings.catalogs,templateColours=tokens.templateColours)
+        else Resolver.resolve(d,cvId,strings.locales,strings.catalogs,templateColours=tokens.templateColours,templateColoursB=tokens.templateColoursB)
     fun resolved(cvId: String): ResolvedCv = resolveDocument(_doc.value,cvId)
 
     /** Looks the bundled engine template declares, in declaration order. The picker grows when the template does. */

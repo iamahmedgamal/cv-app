@@ -58,6 +58,9 @@ if (requestedLang === 'ar' || requestedLang === 'en') persistUiLang();
 let lastPdf = null;
 let lastPdfText = null; // text extracted back out of the last exported PDF; null = not measured yet
 let lastPages = 0;
+// Set when the user starts a version from the other language: the text is a draft to translate, and the note has to
+// outlive the preview render that rewrites the status line (Muse, 2026-12-28).
+let draftNotice = null;
 let lastLevel = 0;
 let previewRevision = 0, renderedRevision = -1;
 let downloading = false;
@@ -127,6 +130,7 @@ const hasLocalWork = () => !cvIsEmpty() || !!doc.applications?.length || !!typed
 // Only a profile edit moves the profile stamp: a template or section change on this device must not make
 // its (possibly stale) profile look newer than a real profile edit made on another device at sign-in merge.
 function touch(profileChanged = true) {
+  draftNotice = null;
   lastPdfText = null; // any edit makes the last measured export stale; ATS must not claim it for the new text
   if (profileChanged) doc.profileUpdatedAtMillis = Date.now();
   cv().updatedAtMillis = Date.now();
@@ -705,6 +709,20 @@ function templatePicker() {
     atsTemplateRisk(c)==='check' ? h('p',{class:'import-hint warn-text'}, ar ? 'بيانات التواصل الطويلة ممكن تفصل الاسم في الشكل ب. الشكل أ أبسط للتقديم.' : 'Long contact details can split the name in Look B. Look A is simpler for applications.') : null);
 }
 
+// One row per CV. Two versions linked by pairCvId are the same CV in two languages, so they share a row.
+function versionRows() {
+  const rows = [];
+  const seen = new Set();
+  for (const v of doc.cvs) {
+    if (seen.has(v.id)) continue;
+    seen.add(v.id);
+    const partner = v.pairCvId ? doc.cvs.find(x => x.id === v.pairCvId) : null;
+    if (partner) seen.add(partner.id);
+    rows.push({ primary: v, pair: partner || null });
+  }
+  return rows;
+}
+
 function versionsCard() {
   const ar = uiLang === 'ar';
   return h('section', { class: 'card versions-card' },
@@ -712,9 +730,14 @@ function versionsCard() {
     h('p', { class: 'import-hint' }, ar
       ? 'بياناتك الأساسية واحدة، ولكل نسخة قالبها ولغتها وترتيب أقسامها — نسخة لكل وظيفة دون إعادة الكتابة.'
       : 'One shared profile; each version owns its template, language and section order — a version per job without retyping.'),
-    h('div', { class: 'version-list' }, doc.cvs.map(v =>
-      h('button', { class: `version-chip${v.id === cvId ? ' on' : ''}`, onclick: () => { cvId = v.id; doc.activeCvId = v.id; saveDoc(doc); rerender(); schedulePreview(); } },
-        h('span', {}, v.name), h('span', { class: 'version-meta' }, `${v.locale === 'ar' ? (ar ? 'العربية' : 'Arabic') : (ar ? 'الإنجليزية' : 'English')} · ${templateLabel(v.templateId)}`)))),
+    // A pair linked by pairCvId is one CV in two languages: one row, a chip per language (Muse Phase 2).
+    h('div', { class: 'version-list' }, versionRows().map(({ primary, pair }) =>
+      h('div', { class: 'version-row' },
+        h('span', { class: 'version-name' }, primary.name),
+        h('div', { class: 'version-langs' }, [primary, pair].filter(Boolean).map(v =>
+          h('button', { class: `version-chip${v.id === cvId ? ' on' : ''}`, onclick: () => { cvId = v.id; doc.activeCvId = v.id; saveDoc(doc); rerender(); schedulePreview(); } },
+            h('span', {}, v.locale === 'ar' ? (ar ? 'العربية' : 'Arabic') : (ar ? 'الإنجليزية' : 'English')),
+            h('span', { class: 'version-meta' }, templateLabel(v.templateId)))))))),
     h('div', { class: 'version-actions' },
       h('button', { class: 'ghost', onclick: () => {
         const name = prompt(ar ? 'اسم النسخة (الوظيفة أو الشركة):' : 'Version name (job or company):', '');
@@ -1072,7 +1095,7 @@ function paintRating(card) {
           h('span', {}, t('rateEmptyHint')))));
     return;
   }
-  const { score, findings } = rateCv({ doc, cv: cv(), pageCount: lastPages || 1 });
+  const { score, findings } = rateCv({ doc, cv: cv(), pageCount: cvIsEmpty() ? 0 : (lastPages || 1) });
   const words = { excellent: ['ممتازة', 'Excellent'], good: ['جيدة', 'Good'], fair: ['مقبولة', 'Fair'], weak: ['ضعيفة', 'Weak'] }[grade(score)];
   const top = findings;
   card.replaceChildren(
@@ -1128,8 +1151,10 @@ function setStatus(text, kind = '') {
 
 }
 
-// A CV prints in one language. When the fields for that language are empty but the other language holds the text, the
-// page comes out blank with nothing to explain it, so the editor says why and offers the switch in one click.
+// Muse's Phase 1 (Ahmed 2026-12-28): switching the version language must never leave the user staring at nothing.
+// When this version's own language was never written and the other language holds the text, the editor says so and
+// offers both ways forward: look at the other version, or start this one from it as a draft to translate.
+// The resolver's fallback keeps the text on the page meanwhile, so nothing the user wrote disappears.
 const blankResolved = (r) => !(r.header && r.header.name && r.header.name[0] && r.header.name[0].text) && (r.sections || []).length === 0;
 
 function langMismatch() {
@@ -1139,23 +1164,117 @@ function langMismatch() {
   try { return blankResolved(resolve(probe, c.id)) ? null : other; } catch (err) { return null; }
 }
 
+// Every localized field in the profile, so a version's own language can be read and written directly.
+function localizedFieldRefs(p) {
+  const refs = [];
+  const add = (obj, key) => { if (obj && typeof obj === 'object' && !Array.isArray(obj)) refs.push({ obj, key }); };
+  const per = p.personal || {};
+  for (const k of ['fullName', 'headline', 'city', 'country', 'nationality', 'drivingLicense']) add(per, k);
+  add(p, 'summary');
+  for (const e of p.experience || []) { add(e, 'title'); add(e, 'location'); for (const b of e.bullets || []) add(b, 'text'); }
+  for (const e of p.education || []) { add(e, 'degree'); add(e, 'field'); add(e, 'school'); add(e, 'grade'); }
+  for (const l of p.languages || []) add(l, 'name');
+  for (const c of p.courses || []) add(c, 'name');
+  return refs;
+}
+function languageHasText(p, lang) {
+  return localizedFieldRefs(p).some(({ obj, key }) => {
+    const v = obj[key];
+    return v && typeof v === 'object' && String(v[lang] ?? '').trim() !== '';
+  });
+}
+// Copy the other language into the empty slots of this one: a draft to edit, never a silent translation.
+function copyLanguageInto(p, from, to) {
+  let n = 0;
+  for (const { obj, key } of localizedFieldRefs(p)) {
+    const v = obj[key];
+    if (!v || typeof v !== 'object') continue;
+    if (String(v[to] ?? '').trim() !== '') continue;
+    if (String(v[from] ?? '').trim() === '') continue;
+    v[to] = v[from];
+    n++;
+  }
+  return n;
+}
+
+// Text the user wrote in the other language, which this version does not hold. It prints as it is (Muse's decision,
+// 2026-12-28), and the editor says so before the download instead of after it. Download is never blocked, nothing is
+// removed, nothing is hidden.
+function missingInThisLanguage() {
+  const cur = cv().locale === 'ar' ? 'ar' : 'en';
+  const other = cur === 'ar' ? 'en' : 'ar';
+  const out = [];
+  for (const { obj, key } of localizedFieldRefs(doc.profile)) {
+    const v = obj[key];
+    if (!v || typeof v !== 'object') continue;
+    if (String(v[cur] ?? '').trim() === '' && String(v[other] ?? '').trim() !== '') out.push(other);
+  }
+  return out;
+}
+
+function paintExportNote(empty) {
+  const box = document.getElementById('export-note');
+  if (!box) return;
+  // The language state above already says everything when this version was never written; two boxes would repeat it.
+  const langBox = document.getElementById('lang-hint');
+  const missing = empty || (langBox && !langBox.hidden) ? [] : missingInThisLanguage();
+  box.hidden = missing.length === 0;
+  if (!missing.length) return;
+  const cur = cv().locale === 'ar' ? 'ar' : 'en';
+  const other = cur === 'ar' ? 'en' : 'ar';
+  const name = (l) => (uiLang === 'ar' ? (l === 'ar' ? 'العربية' : 'الإنجليزية') : (l === 'ar' ? 'Arabic' : 'English'));
+  const [strong, span, reviewBtn, downloadBtn] = box.querySelectorAll('strong, span, button');
+  strong.textContent = uiLang === 'ar'
+    ? `توجد نصوص ${name(other)} في النسخة ${name(cur)}.`
+    : `There is ${name(other)} text in the ${name(cur)} version.`;
+  span.textContent = uiLang === 'ar'
+    ? 'ستظهر في الملف كما هي — لم تُترجم بعد.'
+    : 'It will appear in the file as it is; it has not been translated.';
+  reviewBtn.textContent = uiLang === 'ar' ? 'مراجعة النصوص' : 'Review the text';
+  downloadBtn.textContent = uiLang === 'ar' ? 'تنزيل كما هو' : 'Download as is';
+  reviewBtn.onclick = () => {
+    const el = document.querySelector(`[aria-label$="— ${name(other)}"]`);
+    if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); }
+  };
+  downloadBtn.onclick = () => download();
+}
+
 function paintLangHint(resolved, empty) {
   const box = document.getElementById('lang-hint');
   if (!box) return;
-  const other = empty || !blankResolved(resolved) ? null : langMismatch();
-  box.hidden = !other;
-  if (!other) return;
-  const cur = cv().locale;
-  const name = (l) => (l === 'ar' ? 'العربية' : 'English');
-  box.querySelector('strong').textContent = uiLang === 'ar'
-    ? `السيرة دي متظبطة على ${name(cur)} وحقول ${name(cur)} فاضية.`
-    : `This CV prints in ${name(cur)}, and its ${name(cur)} fields are empty.`;
-  box.querySelector('span').textContent = uiLang === 'ar'
-    ? `النص الذي كتبته موجود في حقول ${name(other)}، ولذلك تظهر الصفحة فارغة.`
-    : `Your text is in the ${name(other)} fields, so the page comes out blank.`;
-  const btn = box.querySelector('button');
-  btn.textContent = uiLang === 'ar' ? `حوّل السيرة لـ${name(other)}` : `Switch this CV to ${name(other)}`;
-  btn.onclick = () => { if(!releaseSnapshotForEdit(cv()))return; cv().locale=other; touch(false); rerender(); };
+  const cur = cv().locale === 'ar' ? 'ar' : 'en';
+  const other = cur === 'ar' ? 'en' : 'ar';
+  // Once a version has been started from the other language it is never offered again: no silent copy lands on top
+  // of work the user has done since (Ahmed 2026-12-28).
+  const show = !cv().startedFrom && !languageHasText(doc.profile, cur) && languageHasText(doc.profile, other);
+  box.hidden = !show;
+  if (!show) return;
+  const name = (l) => (uiLang === 'ar' ? (l === 'ar' ? 'العربية' : 'الإنجليزية') : (l === 'ar' ? 'Arabic' : 'English'));
+  const parts = box.querySelectorAll('strong, span, button');
+  const [strong, span, viewBtn, copyBtn] = parts;
+  if (uiLang === 'ar') {
+    strong.textContent = `محتواك موجود في النسخة ${name(other)}، والنسخة ${name(cur)} لم تُكتب بعد.`;
+    span.textContent = `الصفحة تعرض النص كما كتبته حتى الآن. لو بدأت النسخة ${name(cur)} من ${name(other)}، يُنسخ النص كما هو كمسودة تراجعها وتترجمها بنفسك.`;
+    viewBtn.textContent = `عرض النسخة ${name(other)}`;
+    copyBtn.textContent = `بدء النسخة ${name(cur)} من ${name(other)}`;
+  } else {
+    strong.textContent = `Your content is in the ${name(other)} version, and the ${name(cur)} version has not been written yet.`;
+    span.textContent = `The page shows your text as you wrote it. Starting the ${name(cur)} version from the ${name(other)} one copies it as a draft you review and translate yourself.`;
+    viewBtn.textContent = `View the ${name(other)} version`;
+    copyBtn.textContent = `Start the ${name(cur)} version from ${name(other)}`;
+  }
+  viewBtn.onclick = () => { if(!releaseSnapshotForEdit(cv()))return; cv().locale = other; touch(false); rerender(); };
+  copyBtn.onclick = () => {
+    if(!releaseSnapshotForEdit(cv()))return;
+    const n = copyLanguageInto(doc.profile, other, cur);
+    if (!n) return;
+    cv().startedFrom = other;
+    touch();
+    draftNotice = uiLang === 'ar'
+      ? 'نُسخ النص كمسودة — راجعه وترجمه قبل أن ترسله'
+      : 'copied as a draft — review and translate it before you send it';
+    rerender();
+  };
 }
 
 function setPreviewBusy(busy) { document.getElementById('pages')?.setAttribute('aria-busy',String(busy)); }
@@ -1191,9 +1310,15 @@ async function doRender() {
     const hint = document.getElementById('empty-hint');
     if (hint) hint.hidden = !empty;
     paintLangHint(resolved, empty);
-    setStatus(empty ? '' : fitLabel({ pages, level, reached, natural })+(photoDropped?(photoDroppedReason==='legacy-layout'?(uiLang==='ar'?' · التصميم السابق لا يدعم الصورة.':' · This previous layout has no photo slot.'):(uiLang==='ar'?' · لم تُدرج الصورة حتى لا تزيد الصفحات.':' · Photo omitted to avoid adding a page.')):''), empty ? '' : (reached&&!photoDropped ? 'ok' : 'warn'));
+    paintExportNote(empty);
+    const photoNote = photoDropped ? (photoDroppedReason === 'legacy-layout' ? (uiLang === 'ar' ? 'التصميم السابق لا يدعم الصورة.' : 'This previous layout has no photo slot.') : (uiLang === 'ar' ? 'لم تُدرج الصورة حتى لا تزيد الصفحات.' : 'Photo omitted to avoid adding a page.')) : '';
+    const fitText = empty ? '' : fitLabel({ pages, level, reached, natural });
+    setStatus([fitText, photoNote, draftNotice].filter(Boolean).join(' · '), empty ? '' : (reached && !photoDropped ? 'ok' : 'warn'));
     const btn = document.getElementById('download');
     if (btn) { if (empty || downloading) btn.setAttribute('disabled', ''); else btn.removeAttribute('disabled'); }
+    // The Word file is the same page: it is not offered while there is nothing on it (Ahmed 2026-12-28).
+    const docxBtn = document.getElementById('download-docx');
+    if (docxBtn) { if (empty) docxBtn.setAttribute('disabled', ''); else docxBtn.removeAttribute('disabled'); }
     refreshRating();
   } catch (err) {
     if (revision === previewRevision) { setPreviewBusy(false);setStatus(err.layoutRoute?.status==='choice-required'?(uiLang==='ar'?'اختر التصميم الأصلي قبل التصدير.':'Choose the original layout before exporting.'):String(err.message||err),'error');document.getElementById('download')?.setAttribute('disabled',''); }
@@ -1249,6 +1374,7 @@ function saveBlob(bytes, type, ext, baseName = pdfFileName(cv().name)) {
   setTimeout(() => URL.revokeObjectURL(url), 8000);
 }
 function downloadDocx() {
+  if (cvIsEmpty()) return;
   try { saveBlob(docxBytes(resolve(doc, cvId)), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'docx'); }
   catch (err) { setStatus(String(err.message || err), 'error'); }
 }
@@ -1537,7 +1663,8 @@ function shell() {
       h('aside',{class:'panel preview-panel'},
         h('div',{class:'preview-head'},h('strong',{id:'preview-heading'}),h('span',{id:'status',role:'status','aria-live':'polite'},t('rendering'))),
         h('div',{id:'empty-hint',class:'empty-hint',hidden:true},h('strong',{}),h('span',{})),
-        h('div',{id:'lang-hint',class:'empty-hint',hidden:true},h('strong',{}),h('span',{}),h('button',{class:'ghost',type:'button'})),
+        h('div',{id:'lang-hint',class:'empty-hint',hidden:true},h('strong',{}),h('span',{}),h('button',{class:'ghost',type:'button'}),h('button',{class:'ghost',type:'button'})),
+        h('div',{id:'export-note',class:'empty-hint',hidden:true},h('strong',{}),h('span',{}),h('button',{class:'ghost',type:'button'}),h('button',{class:'ghost',type:'button'})),
         h('div',{id:'pages',class:'pages','aria-busy':'false',title:t('preview')}))),
     h('main',{id:'tracker',class:'tracker-view',hidden:true}),
     h('main',{id:'cover',class:'tracker-view',hidden:true}));

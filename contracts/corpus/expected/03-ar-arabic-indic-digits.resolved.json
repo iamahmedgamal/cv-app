@@ -10,7 +10,8 @@
   "digits": "arabic-indic",
   "photoShape": "round",
   "fontSizeScale": 1,
-  "accent": "#141414"
+  "variant": "b",
+  "accent": "#1F3A5F"
  },
  "header": {
   "name": [

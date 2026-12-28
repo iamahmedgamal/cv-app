@@ -107,7 +107,7 @@ object Resolver {
         return toDigits(s, digits)
     }
 
-    fun resolve(doc: CvDocument, cvId: String, locales: List<LocaleInfo>, catalogs: Catalogs, asOf: String = "2026-12-04", templateColours: Map<String, String> = emptyMap()): ResolvedCv {
+    fun resolve(doc: CvDocument, cvId: String, locales: List<LocaleInfo>, catalogs: Catalogs, asOf: String = "2026-12-04", templateColours: Map<String, String> = emptyMap(), templateColoursB: Map<String, String> = emptyMap()): ResolvedCv {
         val cv = doc.cvs.firstOrNull { it.id == cvId } ?: throw IllegalArgumentException("unknown cv $cvId")
         val p = doc.profile
         val warnings = ArrayList<Warning>()
@@ -129,7 +129,13 @@ object Resolver {
         style["photoShape"] = JsonPrimitive("round")
         style["fontSizeScale"] = JsonPrimitive(1)
         // v1.0.48: a look with a signature colour in tokens.templates is the default accent; otherwise ink
-        style["accent"] = JsonPrimitive(templateColours[cv.templateId] ?: "#141414")
+        // A look can carry two colours and the variant the page starts on picks which one - the rule the web
+        // resolver has always used, so the same CV carries the same colour on the site and on the phone (Muse 2026-12-28).
+        val variant = cv.style?.get("variant")?.jsonPrimitive?.contentOrNull ?: "b"
+        style["variant"] = JsonPrimitive(variant)
+        val lookColour = templateColours[cv.templateId]
+        val lookColourB = templateColoursB[cv.templateId]
+        style["accent"] = JsonPrimitive((if (variant == "b") (lookColourB ?: lookColour) else lookColour) ?: "#141414")
         cv.style?.forEach { (k, v) -> style[k] = v }
         val digits = style["digits"]!!.jsonPrimitive.contentOrNull
         val dateFormat = style["dateFormat"]!!.jsonPrimitive.contentOrNull ?: "MMM YYYY"
@@ -140,7 +146,14 @@ object Resolver {
         fun text(lt: LText?, path: String): String? {
             val src = cv.overrides[path] ?: lt ?: return null
             if (src.values.all { it.isBlank() }) return null // all-empty = absent, no warning (v1.0.1)
-            val v = src[l] ?: src["und"]
+            var v = src[l] ?: src["und"]
+            // Text written in the other language prints as it is instead of vanishing (Muse's decision, 2026-12-28;
+            // corpus case 07-en-translation-gap is re-baselined with it). Same rule as the web resolver, so the phone
+            // and the site print the same CV.
+            if (v == null || v.isBlank()) {
+                val other = src[if (l == "ar") "en" else "ar"]
+                if (!other.isNullOrBlank()) v = other
+            }
             if (v == null || v.isBlank()) { warnings.add(Warning("missing_text", path)); return null }
             return v
         }
@@ -156,7 +169,8 @@ object Resolver {
         val country = if (pr.country != null && visible("personal.country", true)) text(pr.country, "personal.country") else null
         val where = listOfNotNull(city, country).filter { it.isNotEmpty() }.joinToString(if (l == "ar" || l == "fa" || l == "ur") "، " else ", ")
         if (where.isNotEmpty()) contacts.add(Contact(runsOf(where, d, digits)))
-        for (link in pr.links) if (visible("personal.links.${link.id}", true)) contacts.add(Contact(listOf(run(link.url, "ltr", "url", true))))
+        // An empty link is not a contact: it printed a separator hanging on nothing at the end of the contact line.
+        for (link in pr.links) if (!link.url.isNullOrBlank() && visible("personal.links.${link.id}", true)) contacts.add(Contact(listOf(run(link.url, "ltr", "url", true))))
         val showPhoto = visible("personal.photo", preset["photo"] == true) && !pr.photo.isNullOrEmpty()
         val header = Header(
             name = runsOf(name ?: "", d, digits, "name"), contacts = contacts,
