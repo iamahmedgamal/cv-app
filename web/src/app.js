@@ -1,5 +1,7 @@
 import {LOCAL_VOICE_REVIEW_ENABLED} from './local-voice.js';
 import {createLocalVoicePanel} from './local-voice-panel.js';
+import {createAiStudioCard} from './ai-panel.js';
+import {createParityCard} from './parity-panel.js';
 import {thumbnailSpec} from './template-thumbnails.js';
 import {createLocalPacket,openLocalPacket} from './local-packet.js';
 import {reviewText} from './local-coach.js';
@@ -195,7 +197,10 @@ function queueRemote() {
   }, 1200);
 }
 
+let guestLocalMode = !authConfiguration.ready;
+
 function workspaceAllowed() {
+  if (guestLocalMode) return true;
   return authConfiguration.ready && onboardingDestination({ready:authReady, uid:user?.uid, linkedUid:localOwner(), hasLocalWork:hasLocalWork(), deletionPending:deletionInProgress, ownerStorageFailed:localOwnerError}) === 'workspace';
 }
 
@@ -204,8 +209,8 @@ function paintAuthGate() {
   const app=document.getElementById('app'), gate=document.getElementById('onboarding');
   if (!app || !gate) return;
   const ar=uiLang==='ar';
-  const mode=onboardingDestination({ready:authReady,uid:user?.uid,linkedUid:localOwner(),hasLocalWork:hasLocalWork(),deletionPending:deletionInProgress,ownerStorageFailed:localOwnerError});
-  const open=authConfiguration.ready && mode==='workspace';
+  const mode=guestLocalMode?'workspace':onboardingDestination({ready:authReady,uid:user?.uid,linkedUid:localOwner(),hasLocalWork:hasLocalWork(),deletionPending:deletionInProgress,ownerStorageFailed:localOwnerError});
+  const open=guestLocalMode||(authConfiguration.ready && mode==='workspace');
   app.hidden=!open; app.inert=!open; gate.hidden=open;
   if(!open&&lastGateMode==='workspace'){
     localVoicePanel?.suspend();
@@ -220,13 +225,13 @@ function paintAuthGate() {
   // Close old editor overlays on account changes; never show a prior account's document.
   document.querySelectorAll('.modal').forEach(el=>el.remove());
   const copy=(en,a)=>ar?a:en;
-  const desc=!authConfiguration.ready?copy('Sign-in is not configured for this build. No account connection was opened. Existing drafts are unchanged.','تسجيل الدخول مش متاح في النسخة دي. مفيش اتصال بحساب اتفتح، ومسوداتك محفوظة زي ما هي.'):
+  const desc=!authConfiguration.ready?copy('Start writing your CV for free on this device — no account needed.','ابدأ كتابة سيرتك الذاتية مجانًا على هذا الجهاز — بدون الحاجة لحساب.'):
     mode==='checking'?copy('Checking your account…','بنتحقق من حسابك…'):
     mode==='different-owner'?copy('This device has drafts linked to another account. Sign out and use the original account. No drafts have been removed or uploaded.','الجهاز عليه مسودات مرتبطة بحساب تاني. سجّل الخروج وادخل بالحساب الأصلي. ما مسحناش ولا رفعنا أي مسودة.'):
     mode==='deletion'?copy(deletionGateError?'Deletion needs a retry. Sign out and sign in again; no new CV will sync until then.':'Account deletion is being checked. Your workspace remains locked until it finishes.',deletionGateError?'الحذف محتاج محاولة تانية. سجّل الخروج وادخل من جديد، ومش هنزامن أي سيرة جديدة لحد ما الحذف يكتمل.':'بنتحقق من حذف الحساب. مساحة العمل هتفضل مقفولة لحد ما العملية تخلص.'):
     mode==='guest-migration'?copy('This device has earlier drafts. Choose to keep them locally with this account; upload is a separate choice.','الجهاز عليه مسودات سابقة. اختار تحتفظ بيها محليًا مع الحساب ده، والرفع لحسابك اختيار منفصل.'):
     mode==='owner-storage-error'?copy('We could not save the local account boundary. Your drafts are unchanged. Allow browser storage and retry.','ما قدرناش نحفظ ارتباط البيانات المحلية بالحساب. مسوداتك زي ما هي. اسمح بالتخزين في المتصفح وحاول تاني.'):
-    copy('Sign in to start for free. After your first sign-in, you can work offline on this device while your session is available.','سجّل الدخول للبدء مجانًا. بعد أول تسجيل دخول تقدر تكمّل شغلك على الجهاز ده من غير إنترنت طالما جلستك محفوظة.');
+    copy('Sign in to sync across devices, or start immediately for free on this device.','سجّل الدخول للمزامنة بين أجهزتك، أو ابدأ مجانًا فوراً على هذا الجهاز بدون حساب.');
   gate.replaceChildren(h('div',{class:'onboarding-wrap'},
     h('div',{class:'onboarding-brand'},h('img',{src:'./brand/mark-forest.svg',alt:''}),h('span',{dir:'ltr'},'CVLineo')),
     h('button',{class:'ghost onboarding-language',type:'button',onclick:()=>{uiLang=ar?'en':'ar';persistUiLang();paintChrome();paintAuthGate();}},ar?'English':'العربية'),
@@ -245,6 +250,7 @@ function paintAuthGate() {
         catch { authGateError=true; }
         finally { authWaiting=false;paintAuthGate(); }
       }},mode!=='sign-in'?copy('Sign out','تسجيل الخروج'):copy('Continue with Google','المتابعة باستخدام Google')),
+    mode==='sign-in'||!authConfiguration.ready?h('button',{class:'secondary',type:'button',style:'margin-top:8px',onclick:()=>{guestLocalMode=true;paintAuthGate();rerender();schedulePreview();}},copy('Start free without an account','ابدأ مجانًا بدون حساب')):null,
     authGateError?h('p',{role:'alert'},copy('Sign-in did not finish. Check your connection and try again. Existing drafts are unchanged.','تسجيل الدخول ما اكتملش. راجع الاتصال وحاول تاني. مسوداتك القديمة زي ما هي.')):null,
     ['sign-in','guest-migration','owner-storage-error'].includes(mode)&&hasLocalWork()?h('section',{class:'onboarding-recovery'},h('h2',{},copy('Previous local drafts','مسوداتك المحلية السابقة')),
       h('p',{},copy('Keep a private backup before signing in. Nothing is uploaded; restore it later only by choice.','نزّل نسخة احتياطية خاصة قبل تسجيل الدخول. مش هنرفع أي بيانات؛ تقدر تسترجعها بعدين باختيارك.')),
@@ -930,11 +936,28 @@ function editor() {
     h('h1',{dir:'auto'},c.name),
     h('p',{class:'work-note'}, ar?'حرّر بياناتك باللغة المناسبة، ثم اختر ما يظهر في هذه النسخة.':'Write in the language you need, then choose what this version displays.'),
     h('nav',{class:'step-nav','aria-label':ar?'أقسام المحرر':'Editor sections'},
-      ...[['section-personal',ar?'البيانات':'Details'],['section-experience',ar?'الخبرة':'Experience'],['section-design',ar?'التصميم':'Design'],['rating-card',ar?'المراجعة':'Review']].map(([id,label]) =>
+      ...[['section-personal',ar?'البيانات':'Details'],['section-ai',ar?'الذكاء AI':'AI Studio'],['section-experience',ar?'الخبرة':'Experience'],['section-design',ar?'التصميم':'Design'],['section-tools',ar?'الأدوات':'Tools'],['rating-card',ar?'المراجعة':'Review']].map(([id,label]) =>
       h('button',{type:'button',onclick:()=>document.getElementById(id)?.scrollIntoView({block:'start'})},label))));
   return [
     stepHeader,
     versionsCard(),
+    createAiStudioCard({
+      h, doc, cv: c, uiLang,
+      onApplySummary: (loc, text) => {
+        if (!releaseSnapshotForEdit(c)) return;
+        doc.profile.summary = doc.profile.summary || {};
+        doc.profile.summary[loc] = text;
+        touch(); rerender(); schedulePreview();
+      },
+      onApplyBullet: (ei, bi, loc, text) => {
+        if (!releaseSnapshotForEdit(c)) return;
+        const b = doc.profile.experience?.[ei]?.bullets?.[bi];
+        if (!b) return;
+        b.text = b.text || {};
+        b.text[loc] = text;
+        touch(); rerender(); schedulePreview();
+      },
+    }),
     localCoachCard(),
     h('section', { class: 'card personal-card', id:'section-personal' },
       h('h2', {}, t('personal')),
@@ -1059,6 +1082,29 @@ function editor() {
           r.addEventListener('input', () => { if(!releaseSnapshotForEdit(c)){rerender();return;} c.style.fontSizeScale = Number(r.value); touch(false); });
           return r;
         })())),
+    createParityCard({
+      h, doc, cv: c, uiLang,
+      onStyleChange: () => {
+        if (!releaseSnapshotForEdit(c)) return;
+        touch(false); schedulePreview();
+      },
+      onRestoreDoc: (snapDoc) => {
+        const fresh = normalizeDoc(snapDoc);
+        replaceDocument(doc, fresh);
+        cvId = doc.cvs[0].id;
+        touch(); rerender(); schedulePreview();
+      },
+      onImportJsonResume: (patch) => {
+        if (!releaseSnapshotForEdit(c)) return;
+        if (patch.personal) Object.assign(doc.profile.personal, patch.personal);
+        if (patch.summary) doc.profile.summary = { ...(doc.profile.summary || {}), ...patch.summary };
+        if (patch.experience?.length) doc.profile.experience = patch.experience;
+        if (patch.education?.length) doc.profile.education = patch.education;
+        if (patch.skills?.length) doc.profile.skills = patch.skills;
+        if (patch.languages?.length) doc.profile.languages = patch.languages;
+        touch(); rerender(); schedulePreview();
+      },
+    }),
     ratingCard(),
     atsCard(),
     accountCard(),
