@@ -63,7 +63,13 @@ function userPromptFor({ action, text, jobText, role, company, targetLocale }) {
 }
 
 async function runWorkersAI(aiBinding, systemPrompt, userPrompt, model = FREE_LIMITS.workersAiModel) {
-  const models = [model, ...(FREE_LIMITS.workersAiFallbackModels || [])];
+  const models = [
+    model,
+    '@cf/meta/llama-3.1-8b-instruct',
+    '@cf/meta/llama-3.2-3b-instruct',
+    '@cf/google/gemma-3-12b-it',
+    '@cf/qwen/qwen2.5-coder-32b-instruct',
+  ].filter((v, i, a) => v && a.indexOf(v) === i);
   let lastErr;
   for (const m of models) {
     try {
@@ -72,16 +78,19 @@ async function runWorkersAI(aiBinding, systemPrompt, userPrompt, model = FREE_LI
           { role: 'system', content: systemPrompt },
           { role: 'user', content: userPrompt },
         ],
-        max_tokens: 340,
-        temperature: 0.25,
+        max_tokens: 280,
       });
-      const out = typeof res === 'string' ? res : res?.response || res?.choices?.[0]?.message?.content || '';
+      const out =
+        typeof res === 'string'
+          ? res
+          : res?.response || res?.choices?.[0]?.message?.content || res?.result?.response || '';
       if (out) return cleanText(out);
     } catch (e) {
       lastErr = e;
     }
   }
-  throw lastErr || new Error('WORKERS_AI_EMPTY');
+  const msg = String(lastErr?.message || 'WORKERS_AI_EMPTY').replace(/[^\w\s:.-]/g, '').slice(0, 64);
+  throw Object.assign(new Error(msg), { code: msg || 'WORKERS_AI_UNAVAILABLE' });
 }
 
 async function runGeminiFree(apiKey, systemPrompt, userPrompt, model = FREE_LIMITS.geminiModel, fetchImpl = fetch) {
