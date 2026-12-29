@@ -197,7 +197,7 @@ function queueRemote() {
   }, 1200);
 }
 
-let guestLocalMode = !authConfiguration.ready;
+let guestLocalMode = true;
 
 function workspaceAllowed() {
   if (guestLocalMode) return true;
@@ -267,7 +267,7 @@ function paintSync() {
     : localSave.state === 'saving' ? (uiLang === 'ar' ? 'بيحفظ على الجهاز…' : 'saving on device…')
     : (uiLang === 'ar' ? `محفوظ على الجهاز${time ? ' ' + time : ''}` : `saved on device${time ? ' ' + time : ''}`);
   const who = user && user.email ? ` · ${user.email}` : '';
-  const syncLabel = !user ? (uiLang === 'ar' ? 'سجّل الدخول للبدء' : 'sign in to get started')
+  const syncLabel = !user ? (uiLang === 'ar' ? 'يعمل مجاناً على جهازك (سجّل الدخول للمزامنة)' : 'free on device (sign in to sync)')
     : syncState === 'conflict' ? (uiLang==='ar'?'تعارض: نسخة الجهاز والحساب محفوظتان. صدّر نسخة احتياطية قبل المراجعة.':'Conflict: both copies preserved. Export a backup before review.')
     : uploadChoice === 'pending' ? (uiLang === 'ar' ? `داخل بحسابك${who} — اختر مصير سيرتك` : `signed in${who} — choose what happens to this CV`)
     : uploadChoice === 'device' ? (uiLang === 'ar' ? `سيرتك على الجهاز — غير مرفوعة إلى الحساب${who}` : `on this device — not uploaded${who}`)
