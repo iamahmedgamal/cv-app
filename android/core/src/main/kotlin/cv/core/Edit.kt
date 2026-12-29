@@ -101,6 +101,35 @@ object Edit {
         return fromObj(withProfile(o, p.with("personal", pe.with(field, if (value.isNullOrBlank()) null else JsonPrimitive(value.trim())))))
     }
 
+    /** Links are shared profile data. The existing per-CV field path controls visibility independently. */
+    fun addPersonalLink(d: CvDocument, url: String): CvDocument {
+        val value = url.trim()
+        if (value.isEmpty()) return d
+        val p = d.profile.personal
+        // Never recycle a deleted link's id: old history and per-CV visibility paths can still reference it.
+        val id = "l-" + java.util.UUID.randomUUID().toString()
+        return d.copy(profile = d.profile.copy(personal = p.copy(links = p.links + Link(id = id, url = value))))
+    }
+
+    fun setPersonalLink(d: CvDocument, id: String, url: String): CvDocument {
+        val value = url.trim()
+        val p = d.profile.personal
+        if (value.isEmpty() || p.links.none { it.id == id }) return d
+        return d.copy(profile = d.profile.copy(personal = p.copy(links = p.links.map {
+            if (it.id == id) it.copy(url = value) else it
+        })))
+    }
+
+    fun removePersonalLink(d: CvDocument, id: String): CvDocument {
+        val p = d.profile.personal
+        if (p.links.none { it.id == id }) return d
+        val path = "personal.links.$id"
+        return d.copy(
+            profile = d.profile.copy(personal = p.copy(links = p.links.filterNot { it.id == id })),
+            cvs = d.cvs.map { cv -> cv.copy(fields = cv.fields - path, overrides = cv.overrides - path) },
+        )
+    }
+
     fun setSummary(d: CvDocument, locale: String, value: String): CvDocument {
         val o = toObj(d); val p = profileOf(o)
         val s = ltextSet(p["summary"], locale, value)

@@ -1,8 +1,16 @@
 package cv.app
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -11,6 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
@@ -23,6 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Slider
@@ -39,9 +49,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,6 +62,8 @@ import androidx.compose.ui.unit.dp
 import cv.core.CvDocument
 import cv.core.CvView
 import cv.core.Edit
+import cv.core.LayoutVersion
+import cv.core.VersionedResolver
 import cv.core.FieldType
 import cv.core.Experience
 import cv.core.Certification
@@ -65,16 +80,16 @@ fun CvEditorScreen(vm: AppViewModel, cvId: String, go: (Screen) -> Unit, back: (
     val pages by vm.pages.collectAsState()
     val cv = doc.cvs.firstOrNull { it.id == cvId }
     if (cv == null) { back(); return }
-    var tab by remember { mutableStateOf(0) }
-    var showPreview by remember { mutableStateOf(false) }
-    var menu by remember { mutableStateOf(false) }
+    var tab by remember(cvId) { mutableStateOf(0) }
+    var showPreview by remember(cvId) { mutableStateOf(false) }
+    var menu by remember(cvId) { mutableStateOf(false) }
     DisposableEffect(cvId) { onDispose { vm.snapshotNow(cvId) } }
-    // At a large system font the actions row squeezes the CV name in the bar until it reads "…name", which looks
-    // broken rather than short. Above 1.3 the export action moves into the overflow menu so the title keeps room.
-    // A narrow screen crowds the bar the same way a large font does: the actions row took every dp and the CV's own
-    // name was squeezed out of the title entirely at 320dp, so the bar never said which CV was open. Width counts now,
-    // not only font scale.
-    val denseBar = LocalDensity.current.fontScale >= 1.3f || androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 400
+    // The export action has one permanent home below the editor, including on narrow/large-font screens.
+    // Keep the narrow top bar for the document name and save state; undo/redo remain available in More.
+    val fontScale = LocalDensity.current.fontScale
+    val screenWidth = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+    val denseBar = fontScale >= 1.3f || screenWidth < 400
+    val scrollTabs = screenWidth < 320 || (screenWidth < 400 && fontScale >= 1.7f)
     // The bar carries the document's own name and nothing else, on one line. It used to compose the name with the CV's
     // headline, which put a role ("مدير حسابات") above the name in the bar and wrapped it onto a second line that was
     // clipped by the top edge. The headline is a fact about the CV, not its title: it lives at the top of the page tab.
@@ -83,8 +98,10 @@ fun CvEditorScreen(vm: AppViewModel, cvId: String, go: (Screen) -> Unit, back: (
         ?: ""
     Page(barTitle, back, actions = {
         val canUndo by vm.canUndo.collectAsState(); val canRedo by vm.canRedo.collectAsState()
-        AppIconButton(AppIcons.Undo, env.t("ui.editor.undo"), { if (canUndo) vm.undoEdit() }, enabled = canUndo)
-        AppIconButton(AppIcons.Redo, env.t("ui.editor.redo"), { if (canRedo) vm.redoEdit() }, enabled = canRedo)
+        if (!denseBar) {
+            AppIconButton(AppIcons.Undo, env.t("ui.editor.undo"), { if (canUndo) vm.undoEdit() }, enabled = canUndo)
+            AppIconButton(AppIcons.Redo, env.t("ui.editor.redo"), { if (canRedo) vm.redoEdit() }, enabled = canRedo)
+        }
         // The page count is a fact about the document, not a mode: beside the preview chip it read as something the
         // user had chosen. It belongs in the bar with the document's other state.
         val pageCount = pages[cvId]
@@ -95,41 +112,47 @@ fun CvEditorScreen(vm: AppViewModel, cvId: String, go: (Screen) -> Unit, back: (
         // The page count is a fact worth keeping, but not at the price of the title: on a narrow bar it moves into the
         // overflow menu, where it still reads, instead of pushing the CV's name off the bar.
         if (pageCount != null && !denseBar) Text(env.t("ui.prev.pages", pageCount), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        SaveBadge(save, Modifier.weight(1f, fill = false), dense = denseBar)
-        if (!denseBar) AppIconButton(AppIcons.Doc, env.t("ui.export.title"), { go(Screen.Export(cvId)) })
+        if (!denseBar) SaveBadge(save, Modifier.weight(1f, fill = false))
         Box {
             AppIconButton(AppIcons.MoreVert, env.t("ui.common.more"), { menu = true })
             DropdownMenu(menu, { menu = false }) {
                 if (denseBar && pageCount != null) DropdownMenuItem(text = { Text(env.t("ui.prev.pages", pageCount)) }, onClick = {}, enabled = false)
-                if (denseBar) DropdownMenuItem(text = { Text(env.t("ui.export.title")) }, onClick = { menu = false; go(Screen.Export(cvId)) })
+                if (denseBar) {
+                    DropdownMenuItem(text = { Text(env.t("ui.editor.undo")) }, enabled = canUndo, onClick = { menu = false; vm.undoEdit() })
+                    DropdownMenuItem(text = { Text(env.t("ui.editor.redo")) }, enabled = canRedo, onClick = { menu = false; vm.redoEdit() })
+                }
                 DropdownMenuItem(text = { Text(env.t("ui.versions.title")) }, onClick = { menu = false; go(Screen.Versions(cvId)) })
                 DropdownMenuItem(text = { Text(env.t("ui.snapshots.title")) }, onClick = { menu = false; go(Screen.Snapshots(cvId)) })
             }
         }
+    }, bottomBar = {
+        Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).navigationBarsPadding()) {
+            Hairline()
+            PrimaryButton(env.t("ui.export.title"), { go(Screen.Export(cvId)) },
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("cv.editor.export"))
+        }
     }) { pad ->
         Column(Modifier.padding(pad)) {
-            TabRow(tab) {
+            // At large font scales the title needs the whole app-bar width. Keep live save status in its own line.
+            if (denseBar) SaveBadge(save, Modifier.fillMaxWidth().padding(horizontal = 16.dp), dense = true)
+            val tabs: @Composable () -> Unit = {
                 listOf("ui.mode.write", "ui.mode.design", "ui.mode.check").forEachIndexed { i, k ->
-                    // same FitTitle as the app bar: shrink to the 0.7 floor, then a second line, never a mid-word break
-                    Tab(tab == i, { tab = i }, Modifier.minTouch(), text = {
-                        FitTitle(env.t(k), style = MaterialTheme.typography.titleSmall, heading = false)
+                    Tab(tab == i, { if (tab != i) { tab = i; showPreview = false } }, Modifier.minTouch(), text = {
+                        if (scrollTabs) Text(env.t(k), style = MaterialTheme.typography.titleSmall, maxLines = 1, softWrap = false)
+                        else FitTitle(env.t(k), style = MaterialTheme.typography.titleSmall, heading = false)
                     })
                 }
             }
-            // At the largest system font this row used to measure wider than the screen, and a Row that cannot shrink
-            // makes its parent wider: every card below it was drawn off the right edge. The chip takes whatever width is
-            // left and scrolls inside it; the counter keeps its own width and ellipsizes rather than pushing out.
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = env.tokens.space("s3").dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (tab != 2) {
-                    ChipRow(listOf("p" to env.t("ui.edit.preview")), if (showPreview) "p" else null) { showPreview = !showPreview }
-                }
+            // A narrow equal-width tab row split words/Arabic letters at 2×. Scrollable tabs keep text intact.
+            if (scrollTabs) ScrollableTabRow(tab, edgePadding = 0.dp) { tabs() } else TabRow(tab) { tabs() }
+            if (tab != 2) {
+                SecondaryButton(env.t(if (!showPreview) "ui.cv.quickPreview" else if (tab == 0) "ui.cv.backToWrite" else "ui.cv.backToDesign"),
+                    { showPreview = !showPreview }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).testTag("cv.editor.preview"))
             }
             if (tab != 2 && !showPreview) PageMeasure(vm, cvId)
             val previewPane: @Composable () -> Unit = {
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(LocalEnv.current.tokens.space("s3").dp)) {
+                    Muted(env.t("ui.cv.quickPreviewNotice"), Modifier.padding(bottom = 8.dp))
                     FitPanel(vm, cvId)
                     val resolved = vm.resolved(cvId)
                     // A CV prints in one language. When its own language is empty and the other one holds the text, the
@@ -161,11 +184,13 @@ fun CvEditorScreen(vm: AppViewModel, cvId: String, go: (Screen) -> Unit, back: (
                 }
             }
             when (tab) {
-                0 -> if (showPreview) previewPane() else ContentTab(vm, cv, doc)
+                0 -> if (showPreview) previewPane() else ContentTab(vm, cv, doc, go)
                 1 -> if (showPreview) previewPane() else DesignTab(vm, cv)
-                // A missing field is tappable and takes the user to the editor it belongs to, rather than naming a
-                // field they then have to hunt for. It lands on the content tab; it does not scroll to the field yet.
-                else -> CheckPanel(vm, cvId, { go(Screen.Ats(cvId)) }, { tab = 0 })
+                // Known finding/missing paths open the correct editor; unknown paths stay on the content tab.
+                else -> CheckPanel(vm, cvId, { go(Screen.Ats(cvId)) }, { path ->
+                    val target = cvFindingDestination(doc, cv, path)
+                    if (target != null) go(target) else { tab = 0; showPreview = false }
+                })
             }
         }
     }
@@ -177,15 +202,27 @@ fun CvEditorScreen(vm: AppViewModel, cvId: String, go: (Screen) -> Unit, back: (
 internal fun blankPage(r: cv.core.ResolvedCv) = r.header.name.none { it.text.isNotBlank() } && r.sections.isEmpty()
 
 /** Look picker: the looks the bundled template declares (AppViewModel.lookFamilies), grouped by family with a small
- *  heading per family, in the template's own declaration order. Thumbnails are the Compose preview of the user's own
- *  CV resolved in that look - a sketch, never the engine's PDF, and the note under the picker says so. The list and
- *  the grouping grow on their own when the template gains looks; labels come from ui.template.<id> / .family.<fam>. */
+ *  heading per family in declaration order. Six looks have actual default-style fictional PDF samples for the
+ *  exact registered route and print language. Other looks keep the user's clearly labeled Compose sketch.
+ *  The user's current custom layout is always separate from a sample. */
 @Composable
 internal fun LookPicker(vm: AppViewModel, cv: CvView) {
     val env = LocalEnv.current
     val tk = env.tokens
     val doc by vm.doc.collectAsState()
-    Column(Modifier.fillMaxWidth()) {
+    val activeLabel = vm.strings.find(env.lang, "ui.template.${cv.templateId}")
+    val resources = LocalContext.current.resources
+    val route = VersionedResolver.route(cv)
+    val atlasId = TemplateSample.atlas(route, cv.locale)
+    val atlas = remember(resources, atlasId) {
+        atlasId?.let { BitmapFactory.decodeResource(resources, it) }?.takeIf { it.width == 765 && it.height == 720 }
+    }
+    Column(Modifier.fillMaxWidth().selectableGroup()) {
+        activeLabel?.let { Muted(env.t("ui.cv.templateSelected", it)) }
+        Muted(env.t("ui.cv.templateAtsHint"), Modifier.padding(top = tk.space("s1").dp))
+        if (blankPage(vm.resolved(cv.id))) {
+            Muted(env.t("ui.cv.templateEmptyHint"), Modifier.padding(top = tk.space("s1").dp))
+        }
         for ((family, looks) in vm.lookFamilies) {
             Muted(env.t("ui.template.family.$family"), Modifier.padding(top = tk.space("s2").dp, bottom = tk.space("s1").dp))
             Row(
@@ -195,7 +232,12 @@ internal fun LookPicker(vm: AppViewModel, cv: CvView) {
                 for (look in looks) {
                     val selected = look == cv.templateId
                     val label = env.t("ui.template.$look")
-                    val resolved = remember(doc, look) { vm.resolvedAs(cv.id, look) }
+                    val tile = TemplateSample.tile(look)
+                    val sample = remember(atlas, tile) {
+                        if (atlas != null && tile != null) Bitmap.createBitmap(atlas, (tile % 3) * 255, (tile / 3) * 360, 255, 360).asImageBitmap()
+                        else null
+                    }
+                    val sourceLabel = env.t(if (sample != null) "ui.cv.templateRenderedSample" else "ui.cv.templateOwnSketch")
                     Column(
                         Modifier
                             .width(112.dp)
@@ -205,15 +247,25 @@ internal fun LookPicker(vm: AppViewModel, cv: CvView) {
                                 if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
                                 RoundedCornerShape(tk.radiusMd.dp),
                             )
-                            .clickable { vm.applyTemplate(cv.id, look) }
-                            .semantics { contentDescription = label }
+                            .selectable(selected = selected, role = Role.RadioButton,
+                                onClick = { if (!selected) vm.applyTemplate(cv.id, look) })
+                            .semantics { contentDescription = "$label, $sourceLabel" }
                             .padding(tk.space("s1").dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Box(Modifier.fillMaxWidth().height(140.dp).background(env.colors.surface)) {
-                            CvPreview(resolved)
+                        // Do not speak the sample's fictional text or duplicate the user's CV per radio option.
+                        Box(Modifier.fillMaxWidth().height(140.dp).background(env.colors.surface).clearAndSetSemantics { }) {
+                            if (sample != null) Image(sample, contentDescription = null,
+                                modifier = Modifier.fillMaxWidth().height(140.dp), contentScale = ContentScale.Fit)
+                            else {
+                                val resolved = remember(doc, look) { vm.resolvedAs(cv.id, look) }
+                                CvPreview(resolved)
+                            }
                         }
                         Text(label, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = tk.space("s1").dp))
+                        Text(sourceLabel, style = MaterialTheme.typography.labelSmall, color = env.colors.muted)
+                        if (selected) Text(env.t("ui.cv.templateChosen"), color = env.colors.primary,
+                            style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
@@ -288,7 +340,7 @@ private fun PersonalFieldRow(label: String, sensitive: Boolean, shown: Boolean, 
 }
 
 @Composable
-private fun ContentTab(vm: AppViewModel, cv: CvView, doc: CvDocument) {
+private fun ContentTab(vm: AppViewModel, cv: CvView, doc: CvDocument, go: (Screen) -> Unit) {
     val env = LocalEnv.current
     val tk = env.tokens
     val id = cv.id
@@ -304,6 +356,9 @@ private fun ContentTab(vm: AppViewModel, cv: CvView, doc: CvDocument) {
         item {
             SectionCard {
                 RowTitle(env.t("ui.profile.personal"))
+                SecondaryButton(env.t("ui.cv.editPersonal"), { go(Screen.ProfilePersonalFromCv(cv.locale)) },
+                    Modifier.fillMaxWidth().testTag("cv.editor.edit.personal"))
+                Muted(env.t("ui.cv.sharedContentNotice"))
                 Muted(env.t("ui.cv.includeHint"))
                 Muted(env.t("ui.cv.sensitiveNote"))
                 val p = doc.profile.personal
@@ -352,6 +407,14 @@ private fun ContentTab(vm: AppViewModel, cv: CvView, doc: CvDocument) {
                         )
                     }.semantics { contentDescription = env.t("ui.cv.dragHandle") })
                     RowTitle(name, Modifier.weight(1f))
+                }
+                cvSectionDestination(cv, s)?.let { target ->
+                    SecondaryButton(env.t("ui.cv.editSection", name), { go(target) },
+                        Modifier.fillMaxWidth().testTag("cv.editor.edit.section.${s.id}"))
+                }
+                if (BuildConfig.DEBUG && BuildConfig.CV_VOICE_LAB && s.kind in setOf("experience","education") && cv.locale in setOf("ar","en")) {
+                    SecondaryButton(if (env.lang=="ar") "أضف بالصوت" else "Add with voice",
+                        { go(Screen.VoiceDraft(s.kind,cv.locale,cv.id,s.id)) }, Modifier.fillMaxWidth().testTag("cv.editor.voice.${s.id}"))
                 }
                 // The three controls get their own line. Sharing one row with the title squeezed it to a few characters
                 // at 320dp and broke section names mid-word ("Summa ry", "Experie nce"), and at the largest system font
@@ -455,11 +518,48 @@ private fun DesignTab(vm: AppViewModel, cv: CvView) {
     val tk = env.tokens
     val id = cv.id
     fun styleStr(k: String) = (cv.style?.get(k) as? JsonPrimitive)?.content
+    val route = if (BuildConfig.CV_VERSIONED_EXPORT) VersionedResolver.route(cv) else null
+    val selected = route as? LayoutVersion.Route.Selected
+    val templateFirst = !BuildConfig.CV_VERSIONED_EXPORT || selected != null
+    val templateCard: @Composable () -> Unit = { SectionCard {
+        RowTitle(env.t("ui.cv.template"))
+        LookPicker(vm, cv)
+    } }
+    val layoutCard: @Composable () -> Unit = { SectionCard {
+        val ar = env.lang == "ar"
+        var pending by remember(cv.id) { mutableStateOf<Pair<String,String>?>(null) }
+        fun choose(v:String,variant:String) {
+            if (selected?.let { it.version==v && it.variant==variant }==true) return
+            if (cv.render!=null) pending=v to variant else vm.chooseLayout(id,v,variant)
+        }
+        RowTitle(env.t("ui.cv.layoutCompatibility"))
+        Muted(env.t(if (selected == null) "ui.cv.layoutOriginHint" else "ui.cv.layoutPinnedHint"))
+        // ATS v2 stays readable for existing pinned documents; never offer it to new or unresolved CVs.
+        val options = buildList {
+            add("native-legacy" to env.t("ui.cv.layoutAndroid"))
+            add("web-legacy" to env.t("ui.cv.layoutWeb"))
+            if (selected?.version=="ats-v2") add("ats-v2" to env.t("ui.cv.layoutOlderAts"))
+            add("ats-v3" to env.t("ui.cv.layoutNewTest"))
+        }
+        ChipRow(options, selected?.version ?: "") { v ->
+            choose(v, if(v=="native-legacy")"a" else selected?.variant?:"b")
+        }
+        if(selected==null) Muted(if((route as? LayoutVersion.Route.Blocked)?.reason=="unsupported-template")
+            env.t("ui.cv.layoutNeedsTemplate") else env.t("ui.cv.layoutNeedsChoice"))
+        else if(selected.version!="native-legacy") {
+            RowTitle(env.t("ui.cv.layoutAppearance"))
+            ChipRow(listOf("a" to env.t("ui.cv.layoutAppearanceA"), "b" to env.t("ui.cv.layoutAppearanceB")),selected.variant) { v -> choose(selected.version,v) }
+        }
+        pending?.let{(v,variant)->androidx.compose.material3.AlertDialog(
+            onDismissRequest={pending=null},text={Text(if(ar)"سيُعاد حساب التصميم مع الاحتفاظ بالمحتوى." else "Recalculate the layout while keeping your CV content?")},
+            confirmButton={androidx.compose.material3.TextButton(onClick={pending=null;vm.chooseLayout(id,v,variant)}){Text(if(ar)"متابعة" else "Continue")}},
+            dismissButton={androidx.compose.material3.TextButton(onClick={pending=null}){Text(if(ar)"إلغاء" else "Cancel")}})
+        }
+    } }
     ListPage(androidx.compose.foundation.layout.PaddingValues(0.dp)) {
-        item { SectionCard {
-            RowTitle(env.t("ui.cv.template"))
-            LookPicker(vm, cv)
-        } }
+        if (templateFirst) item(key = "template") { templateCard() }
+        if (BuildConfig.CV_VERSIONED_EXPORT) item(key = "layout-compatibility") { layoutCard() }
+        if (!templateFirst) item(key = "template") { templateCard() }
         item { SectionCard {
             RowTitle(env.t("ui.cv.preset"))
             ChipRow(SchemaInfo.presets.map { it to env.t("ui.preset.$it") }, cv.preset ?: "custom") { v -> vm.edit(id) { Edit.setPreset(it, id, v) } }

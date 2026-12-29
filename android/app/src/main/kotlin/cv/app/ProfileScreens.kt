@@ -20,6 +20,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,6 +28,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.material.icons.filled.Edit as EditIcon
 import cv.core.CvDocument
 import cv.core.Edit
 import cv.core.FieldSpec
@@ -55,6 +61,9 @@ private fun suggestDomainFor(kind: String, field: String): String? = when ("$kin
     "experience.title" -> "job-titles"; "education.school" -> "universities"; "education.degree" -> "degrees"
     "education.field" -> "majors"; "skills.name" -> "skills"; "languages.name" -> "languages"; else -> null
 }
+
+private fun profileWritingLocale(vm: AppViewModel, requested: String?): String =
+    requested?.takeIf { code -> vm.strings.locales.any { it.code == code && it.tier <= 2 } } ?: vm.uiLang.value
 
 @Composable
 fun EditLangRow(vm: AppViewModel, current: String, onSelect: (String) -> Unit) {
@@ -131,12 +140,16 @@ fun ProfileHub(vm: AppViewModel, go: (Screen) -> Unit, back: () -> Unit) {
 }
 
 @Composable
-fun PersonalEditor(vm: AppViewModel, back: () -> Unit) {
+fun PersonalEditor(vm: AppViewModel, back: () -> Unit, initialLocale: String? = null) {
     val env = LocalEnv.current
     val doc by vm.doc.collectAsState()
     val save by vm.saveState.collectAsState()
-    var loc by remember { mutableStateOf(vm.uiLang.value) }
+    var loc by rememberSaveable(initialLocale) { mutableStateOf(profileWritingLocale(vm, initialLocale)) }
     val p = personalJson(doc)
+    var linkEditorOpen by rememberSaveable { mutableStateOf(false) }
+    var editingLinkId by rememberSaveable { mutableStateOf<String?>(null) }
+    var linkDraft by rememberSaveable { mutableStateOf("") }
+    var deletingLinkId by rememberSaveable { mutableStateOf<String?>(null) }
     val ctx = LocalContext.current
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
         if (uri != null) {
@@ -151,6 +164,7 @@ fun PersonalEditor(vm: AppViewModel, back: () -> Unit) {
     }
     Page(env.t("ui.profile.personal"), back, actions = { SaveBadge(save) }) { pad ->
         ListPage(pad) {
+            if (initialLocale != null) item { Muted(env.t("ui.profile.intro")) }
             item { EditLangRow(vm, loc) { loc = it } }
             item {
                 SectionCard {
@@ -164,6 +178,33 @@ fun PersonalEditor(vm: AppViewModel, back: () -> Unit) {
             }
             item {
                 SectionCard {
+                    RowTitle(env.t("ui.profile.links"))
+                    Muted(env.t("ui.profile.linksHint"))
+                    for (link in doc.profile.personal.links) {
+                        androidx.compose.runtime.key(link.id) {
+                            Hairline()
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(link.url.ifBlank { env.t("ui.profile.untitled") },
+                                    modifier = Modifier.weight(1f),
+                                    style = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr))
+                                AppIconButton(Icons.Default.EditIcon, env.t("ui.common.edit"), {
+                                    editingLinkId = link.id
+                                    linkDraft = link.url
+                                    linkEditorOpen = true
+                                })
+                                AppIconButton(Icons.Default.Delete, env.t("ui.common.delete"), { deletingLinkId = link.id })
+                            }
+                        }
+                    }
+                    SecondaryButton(env.t("ui.common.add"), {
+                        editingLinkId = null
+                        linkDraft = ""
+                        linkEditorOpen = true
+                    }, Modifier.fillMaxWidth())
+                }
+            }
+            item {
+                SectionCard {
                     RowTitle(env.t("ui.field.photo"))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SecondaryButton(env.t("ui.profile.choosePhoto"), { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) })
@@ -172,6 +213,35 @@ fun PersonalEditor(vm: AppViewModel, back: () -> Unit) {
                 }
             }
         }
+    }
+    if (linkEditorOpen) {
+        AlertDialog(
+            onDismissRequest = { linkEditorOpen = false },
+            title = { Text(env.t("ui.profile.links")) },
+            text = { LabeledField(env.t("ui.profile.linkUrl"), linkDraft, { linkDraft = it }, ltr = true) },
+            confirmButton = {
+                TextButton(enabled = linkDraft.isNotBlank(), onClick = {
+                    val id = editingLinkId
+                    val value = linkDraft
+                    vm.edit(null) { d -> if (id == null) Edit.addPersonalLink(d, value) else Edit.setPersonalLink(d, id, value) }
+                    linkEditorOpen = false
+                }) { Text(env.t("ui.common.save")) }
+            },
+            dismissButton = { TextButton(onClick = { linkEditorOpen = false }) { Text(env.t("ui.common.cancel")) } },
+        )
+    }
+    deletingLinkId?.let { id ->
+        AlertDialog(
+            onDismissRequest = { deletingLinkId = null },
+            title = { Text(env.t("ui.common.delete")) },
+            text = { Text(env.t("ui.profile.linkDeleteConfirm")) },
+            confirmButton = {
+                TextButton(onClick = { vm.edit(null) { Edit.removePersonalLink(it, id) }; deletingLinkId = null }) {
+                    Text(env.t("ui.common.delete"))
+                }
+            },
+            dismissButton = { TextButton(onClick = { deletingLinkId = null }) { Text(env.t("ui.common.cancel")) } },
+        )
     }
 }
 
@@ -187,15 +257,16 @@ fun downscale(bytes: ByteArray): ByteArray {
 
 
 @Composable
-fun ProfileList(vm: AppViewModel, key: String, go: (Screen) -> Unit, back: () -> Unit) {
+fun ProfileList(vm: AppViewModel, key: String, go: (Screen) -> Unit, back: () -> Unit, initialLocale: String? = null) {
     val env = LocalEnv.current
     val doc by vm.doc.collectAsState()
     val save by vm.saveState.collectAsState()
-    var loc by remember { mutableStateOf(vm.uiLang.value) }
+    var loc by rememberSaveable(initialLocale) { mutableStateOf(profileWritingLocale(vm, initialLocale)) }
     val kind = if (key.startsWith("custom/")) "custom" else key
     val title = if (kind == "custom") env.t("ui.profile.customSection") else env.t("section.$kind")
     Page(title, back, actions = { SaveBadge(save) }) { pad ->
         ListPage(pad) {
+            if (initialLocale != null) item { Muted(env.t("ui.profile.intro")) }
             item { EditLangRow(vm, loc) { loc = it } }
             if (kind == "summary") {
                 item {
@@ -211,24 +282,27 @@ fun ProfileList(vm: AppViewModel, key: String, go: (Screen) -> Unit, back: () ->
                     val o = itemJson(doc, key, id)
                     val f = SchemaInfo.itemTitleField(kind)
                     val shown = lt(o, f, loc).ifEmpty { (o?.get(f) as? JsonObject)?.values?.firstOrNull()?.jsonPrimitive?.content ?: env.t("ui.profile.untitled") }
-                    SectionCard { ClickRow({ go(Screen.ProfileItem(key, id)) }) {
-                        RowTitle(shown, Modifier.weight(1f))
+                    SectionCard { ClickRow({ go(Screen.ProfileItem(key, id, loc)) }) {
+                        RowTitle(shown, Modifier.weight(1f)); Chevron()
                     } }
                 }
                 item { PrimaryButton(env.t("ui.profile.addItem"), {
-                    var nid = ""; vm.edit(null) { d -> val (nd, i) = Edit.addItem(d, key); nid = i; nd }; go(Screen.ProfileItem(key, nid))
+                    var nid = ""; vm.edit(null) { d -> val (nd, i) = Edit.addItem(d, key); nid = i; nd }; go(Screen.ProfileItem(key, nid, loc))
                 }, Modifier.fillMaxWidth()) }
+                if(BuildConfig.DEBUG && BuildConfig.CV_VOICE_LAB && kind in setOf("experience","education") && loc in setOf("ar","en")) item {
+                    SecondaryButton(if(env.lang=="ar") "مسودة بالصوت (تجربة محلية)" else "Voice draft (local lab)", { go(Screen.VoiceDraft(kind,loc)) },Modifier.fillMaxWidth())
+                }
             }
         }
     }
 }
 
 @Composable
-fun ItemEditor(vm: AppViewModel, key: String, id: String, back: () -> Unit) {
+fun ItemEditor(vm: AppViewModel, key: String, id: String, back: () -> Unit, initialLocale: String? = null) {
     val env = LocalEnv.current
     val doc by vm.doc.collectAsState()
     val save by vm.saveState.collectAsState()
-    var loc by remember { mutableStateOf(vm.uiLang.value) }
+    var loc by rememberSaveable(initialLocale) { mutableStateOf(profileWritingLocale(vm, initialLocale)) }
     val kind = if (key.startsWith("custom/")) "custom" else key
     val o = itemJson(doc, key, id)
     Page(env.t(if (kind == "custom") "ui.profile.customSection" else "section.$kind"), back, actions = {
@@ -236,6 +310,7 @@ fun ItemEditor(vm: AppViewModel, key: String, id: String, back: () -> Unit) {
         AppIconButton(Icons.Default.Delete, env.t("ui.common.delete"), { vm.edit(null) { Edit.removeItem(it, key, id) }; back() })
     }) { pad ->
         ListPage(pad) {
+            if (initialLocale != null) item { Muted(env.t("ui.profile.intro")) }
             item { EditLangRow(vm, loc) { loc = it } }
             item {
                 SectionCard {

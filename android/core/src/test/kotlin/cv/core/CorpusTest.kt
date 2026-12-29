@@ -13,6 +13,9 @@ class CorpusTest {
         File(dir, "i18n").listFiles { f -> f.extension == "json" && !f.name.startsWith("ui") }!!.associate { it.nameWithoutExtension to Codec.parseCatalog(it.readText()) },
     )
     private val cases = File(dir, "corpus/cases").listFiles { f -> f.extension == "json" }!!.sortedBy { it.name }
+    private val tokensJson = File(dir, "tokens.json").readText()
+    private val colours = TemplateColours.parse(tokensJson)
+    private val coloursB = TemplateColours.parseB(tokensJson)
 
     @Test fun everyCaseHasAGolden() {
         // no hard-coded case count: the contract grows cases (v1.0.46 added the two skill-group cases)
@@ -24,7 +27,7 @@ class CorpusTest {
         for (c in cases) {
             val name = c.nameWithoutExtension
             val doc = Codec.parseDocument(c.readText())
-            val resolved = Resolver.resolve(doc, doc.cvs[0].id, locales, catalogs)
+            val resolved = Resolver.resolve(doc, doc.cvs[0].id, locales, catalogs, templateColours = colours, templateColoursB = coloursB)
             val goldenText = File(dir, "corpus/expected/$name.resolved.json").readText()
             val expected = Json.parseToJsonElement(goldenText)
             val actual = Codec.resolvedToElement(resolved)
@@ -39,7 +42,7 @@ class CorpusTest {
         for (c in cases) {
             val name = c.nameWithoutExtension
             val doc = Codec.parseDocument(c.readText())
-            val lines = Resolver.expectedLines(Resolver.resolve(doc, doc.cvs[0].id, locales, catalogs))
+            val lines = Resolver.expectedLines(Resolver.resolve(doc, doc.cvs[0].id, locales, catalogs, templateColours = colours, templateColoursB = coloursB))
             val g = Json.parseToJsonElement(File(dir, "corpus/expected/$name.lines.json").readText())
             val expected = (g as kotlinx.serialization.json.JsonObject)["lines"]!!.let { (it as kotlinx.serialization.json.JsonArray).map { e -> (e as kotlinx.serialization.json.JsonPrimitive).content } }
             assertEquals(expected, lines, "lines mismatch for $name")

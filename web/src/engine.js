@@ -1,3 +1,11 @@
+import {footerPolicy,withoutEmptyContacts} from './footer-policy.js';
+import {boundedRaster} from './photo-bounds.js';
+import nativeLegacy from '../../contracts/layout-versions/native-legacy.typ?raw';
+import webLegacy from '../../contracts/layout-versions/web-legacy.typ?raw';
+import atsV2 from '../../contracts/layout-versions/ats-v2.typ?raw';
+import atsV3 from '../../contracts/layout-versions/ats-v3.typ?raw';
+import layoutManifest from '../../contracts/layout-versions/manifest.json';
+import {projectForRender} from '../../contracts/layout-versions/project.mjs';
 // The engine: the same template.typ and the same fonts the Android app compiles, run through the Typst WebAssembly
 // compiler in the browser.
 //
@@ -33,6 +41,30 @@ async function loadCompilerModule() {
 }
 const fontUrls = FONT_FILES.map(f => `${base}fonts/${f}`);
 
+const SOURCES={'native-legacy':nativeLegacy,'web-legacy':webLegacy,'ats-v2':atsV2,'ats-v3':atsV3};
+const registered = new WeakMap();
+async function registeredLayout(compiler,resolved,legacyHash) {
+  const version=resolved.style?.layoutVersion;
+  if(!version) return {templateHash:legacyHash,mainFilePath:'/template.typ'};
+  if(!Object.hasOwn(SOURCES,version)) throw new Error('Unsupported CV layout version');
+  let byVersion=registered.get(compiler);
+  if(!byVersion){byVersion=new Map();registered.set(compiler,byVersion);}
+  const expected=layoutManifest.versions[version].sha256;
+  if(!byVersion.has(version)){
+    const policy=await footerPolicy(SOURCES[version],version,expected);
+    const mainFilePath='/layouts/'+version+'.typ';
+    compiler.addSource(mainFilePath,policy.source);
+    byVersion.set(version,{templateHash:policy.actualSha256.slice(0,12),sourceSha256:policy.sourceSha256,mainFilePath});
+  }
+  if(resolved.render){
+    const h=resolved.render.templateHash;
+    if(h!==expected&&h!==expected.slice(0,12)) throw new Error('Saved CV layout hash mismatch');
+  }
+  return byVersion.get(version);
+}
+function renderData(resolved){
+  return JSON.stringify(withoutEmptyContacts(['ats-v2','ats-v3','native-legacy'].includes(resolved.style?.layoutVersion)?projectForRender(resolved):resolved));
+}
 const FORMAT_VECTOR = 0;
 const FORMAT_PDF = 1;
 
@@ -44,11 +76,11 @@ function build() {
     if (!res.ok) throw new Error(`template.typ ${res.status}`);
     const bytes = await res.arrayBuffer();
     const source = new TextDecoder().decode(bytes);
-    const hash = await crypto.subtle.digest("SHA-256", bytes);
-    const templateHash = Array.from(new Uint8Array(hash), b=>b.toString(16).padStart(2,"0")).join("").slice(0,12);
+    const policy=await footerPolicy(source,'web-legacy',layoutManifest.versions['web-legacy'].sha256);
+    const templateHash=policy.actualSha256.slice(0,12);
     const compiler = createTypstCompiler();
     await compiler.init({ getModule: () => loadCompilerModule(), beforeBuild: [loadFonts(fontUrls, { assets: false })] });
-    compiler.addSource('/template.typ', source);
+    compiler.addSource('/template.typ', policy.source);
     const renderer = createTypstRenderer();
     await renderer.init({ getModule: () => rendererWasmUrl });
     return { compiler, renderer, templateHash };
@@ -65,11 +97,15 @@ export function warmUp() {
 // the app's own blob: reference, leaves the template with no photo rather than a broken image.
 function photoBytes(resolved) {
   const p = resolved && resolved.header && resolved.header.photo;
-  if (typeof p !== 'string' || !p.startsWith('data:image/')) return null;
-  const bin = atob(p.slice(p.indexOf(',') + 1));
+  if (p==null)return null;
+  if(typeof p!=='string'||!p.startsWith('data:image/')||p.length>512*1024||!/^data:image\/(jpeg|jpg|png|webp);base64,/i.test(p))throw new Error('Visible photo must be available as supported image bytes');
+  const encoded=p.slice(p.indexOf(',')+1);
+  if(!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)||encoded.length%4!==0)throw new Error('Invalid photo data');
+  const bin = atob(encoded);
+  if(!bin.length||bin.length>512*1024)throw new Error('Invalid photo size');
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return bytes;
+  boundedRaster(bytes);return bytes;
 }
 
 // Photo size is a property of the look, not one number for every look: contracts/tokens.json gives each template its own
@@ -88,25 +124,27 @@ const photoDefaultMm = tpl => PHOTO_MM[tpl] ?? PHOTO_DEFAULT_MM;
 // The sizes to try, largest first: the look's own size, then three millimetres down twice, then the 14 mm floor.
 function photoSizes(resolved, photo) {
   if (!photo) return [];
-  const def = (resolved.style && resolved.style.photoSizeMm) || photoDefaultMm(resolved.templateId);
-  const shape = (resolved.style && resolved.style.photoShape) || 'default';
+  const version=resolved.style?.layoutVersion||'web-legacy';
+  const variant=resolved.style?.variant||'b';
+  if(version!=='ats-v3'&&(resolved.templateId==='classic-1'||(version!=='native-legacy'&&variant==='b'&&['clean-1','minimal-1','executive-1'].includes(resolved.templateId)))) return [];
+  const def = Object.hasOwn(resolved.style||{},"photoSizeMm") ? resolved.style.photoSizeMm : photoDefaultMm(resolved.templateId);
+  if(typeof def!=='number'||!Number.isFinite(def)||def<14||def>40)throw new Error('Invalid photo dimensions');
+  const rawShape = Object.hasOwn(resolved.style||{},'photoShape') ? resolved.style.photoShape : 'default';
+  if(!['default','square','round','circle','rounded'].includes(rawShape))throw new Error('Unsupported photo shape');
+  const shape = resolved.style?.layoutVersion==='ats-v3'&&rawShape==='round'?'circle':rawShape;
   return [def, def - 3, def - 6, 14]
     .filter((s, i, a) => s >= 14 && a.indexOf(s) === i)
     .map(sizeMm => ({ bytes: photo, sizeMm, shape }));
 }
 
-async function compile(compiler, data, level, foot, format, photo, templateHash) {
-  try {
-    if (photo) compiler.mapShadow('/photo.img', photo.bytes);
-    else compiler.unmapShadow('/photo.img');
-  } catch {
-    /* nothing mounted to unmount */
-  }
+async function compile(compiler, data, level, foot, format, photo, layout) {
+  if (photo) compiler.mapShadow('/photo.img', photo.bytes);
+  else try { compiler.unmapShadow('/photo.img'); } catch { /* nothing mounted */ }
   const out = await compiler.compile({
-    mainFilePath: '/template.typ',
+    mainFilePath: layout.mainFilePath,
     root: '/',
     inputs: {
-      data, tplhash: templateHash, level: String(level), foot: String(foot), photo: photo ? '1' : '0',
+      data, tplhash: layout.templateHash, level: String(level), foot: String(foot), photo: photo ? '1' : '0',
       psize: String(photo ? photo.sizeMm : PHOTO_DEFAULT_MM), pshape: photo ? photo.shape : 'default',
     },
     format,
@@ -132,15 +170,16 @@ export function preview(resolved, container, options = {}) {
 }
 async function previewExclusive(resolved, container, { target = 1 } = {}) {
   const { compiler, renderer, templateHash } = await warmUp();
-  const data = JSON.stringify(resolved);
+  const layout = await registeredLayout(compiler,resolved,templateHash);
+  const data = renderData(resolved);
   const photo = photoBytes(resolved);
   const countAt = async (level, p = null) => {
     const probe = document.createElement('div');
     probe.style.cssText = 'position:absolute;left:-9999px;top:0;width:600px;visibility:hidden';
     document.body.append(probe);
     try {
-      let count = await draw(renderer, probe, await compile(compiler, data, level, 0, FORMAT_VECTOR, p, templateHash));
-      if (count > 1) count = await draw(renderer, probe, await compile(compiler, data, level, 1, FORMAT_VECTOR, p, templateHash));
+      let count = await draw(renderer, probe, await compile(compiler, data, level, 0, FORMAT_VECTOR, p, layout));
+      if (count > 1) count = await draw(renderer, probe, await compile(compiler, data, level, 1, FORMAT_VECTOR, p, layout));
       return count;
     } finally {
       probe.remove();
@@ -148,8 +187,10 @@ async function previewExclusive(resolved, container, { target = 1 } = {}) {
   };
 
   const natural = await countAt(0);
-  let pick = { level: 0, reached: natural <= target };
-  if (!pick.reached) {
+  const stored=resolved.render?.fitLevel;
+  const preserve=Number.isInteger(stored)&&stored>=0&&stored<=3&&!!resolved.style?.layoutVersion;
+  let pick = { level: preserve?stored:0, reached: natural <= target };
+  if (!preserve&&!pick.reached) {
     let best = 0;
     let bestPages = natural;
     for (let level = 1; level <= 3; level++) {
@@ -166,9 +207,9 @@ async function previewExclusive(resolved, container, { target = 1 } = {}) {
   for (const p of photoSizes(resolved, photo)) {
     if ((await countAt(pick.level, p)) <= bare) { chosen = p; break; }
   }
-  let pages = await draw(renderer, container, await compile(compiler, data, pick.level, 0, FORMAT_VECTOR, chosen, templateHash));
-  if (pages > 1) pages = await draw(renderer, container, await compile(compiler, data, pick.level, 1, FORMAT_VECTOR, chosen, templateHash));
-  return { pages, level: pick.level, reached: pages <= target, natural, target, photoSizeMm: chosen ? chosen.sizeMm : null };
+  let pages = await draw(renderer, container, await compile(compiler, data, pick.level, 0, FORMAT_VECTOR, chosen, layout));
+  if (pages > 1) pages = await draw(renderer, container, await compile(compiler, data, pick.level, 1, FORMAT_VECTOR, chosen, layout));
+  return { pages, level: pick.level, reached: pages <= target, natural, target, photoSizeMm: chosen ? chosen.sizeMm : null, photoDropped: !!photo&&!chosen, photoDroppedReason: photo&&!chosen?(photoSizes(resolved,photo).length?"page-limit":"legacy-layout"):null };
 }
 
 export function pdf(resolved, options = {}) {
@@ -176,13 +217,14 @@ export function pdf(resolved, options = {}) {
 }
 async function pdfExclusive(resolved, { level = 0 } = {}) {
   const { compiler, templateHash } = await warmUp();
-  const data = JSON.stringify(resolved);
+  const layout = await registeredLayout(compiler,resolved,templateHash);
+  const data = renderData(resolved);
   const photo = photoBytes(resolved);
   const pageCount = (b) => (new TextDecoder('latin1').decode(b).match(/\/Type\s*\/Page[^s]/g) || []).length;
   const withFooter = async (photoCandidate) => {
-    const first = await compile(compiler, data, level, 0, FORMAT_PDF, photoCandidate, templateHash);
+    const first = await compile(compiler, data, level, 0, FORMAT_PDF, photoCandidate, layout);
     return pageCount(first) > 1
-      ? compile(compiler, data, level, 1, FORMAT_PDF, photoCandidate, templateHash)
+      ? compile(compiler, data, level, 1, FORMAT_PDF, photoCandidate, layout)
       : first;
   };
   let bytes = await withFooter(null);

@@ -1,0 +1,65 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Everything lives under the signed-in user's own uid.
+    //
+    // The deletion marker is the profile document reduced to {deletedAtMillis: <int>}. Once it exists the account is
+    // deleted, and the rules have to hold three things at once:
+    //   1. the marker cannot be removed or nulled, or the whole protection falls to one request;
+    //   2. nothing new can be written, so a device with an older token cannot push a CV back;
+    //   3. the wipe itself can still delete what is left, and can re-write the same marker when it resumes.
+    //
+    // The marker is never deleted by a client: an account that is gone stays gone.
+
+    match /users/{uid}/meta/profile {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid);
+      allow update: if isOwner(uid) && (
+        !accountDeleted(uid)
+        || (request.resource.data.keys().hasOnly(['deletedAtMillis'])
+            && request.resource.data.deletedAtMillis is int
+            && request.resource.data.deletedAtMillis > 0)
+      );
+      allow delete: if false;
+    }
+
+    // CVs and version snapshots: writable while the account is alive, deletable only once it is deleted, which is
+    // exactly what the wipe needs and nothing else. An ordinary CV deletion is a tombstone write, not a delete.
+    match /users/{uid}/cvs/{cvId} {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid) && !accountDeleted(uid);
+      allow delete: if isOwner(uid) && accountDeleted(uid);
+    }
+
+    match /users/{uid}/cvs/{cvId}/versions/{versionId} {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid) && !accountDeleted(uid);
+      allow delete: if isOwner(uid) && accountDeleted(uid);
+    }
+
+    // Nothing outside a user's own tree is reachable at all.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isOwner(uid) {
+      // Review fixture only: disabled by default. An explicitly authorized
+      // staging test may set gate=true and replace the placeholder with the
+      // exact one QA Firebase UID. Never publish a real UID in source.
+      let gate = false;
+      return gate && request.auth != null
+        && request.auth.uid == uid
+        && uid == 'QA_UID_NOT_PROVISIONED';
+    }
+
+    function accountDeleted(uid) {
+      let marker = /databases/$(database)/documents/users/$(uid)/meta/profile;
+      // keys().hasAny first: reading a field that is not there is an error in rules, and an error denies the write,
+      // which would lock every ordinary profile update.
+      return exists(marker)
+        && get(marker).data.keys().hasAny(['deletedAtMillis'])
+        && get(marker).data.deletedAtMillis != null;
+    }
+  }
+}

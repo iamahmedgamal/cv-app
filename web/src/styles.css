@@ -471,3 +471,500 @@ button.ghost.danger { color: var(--cv-danger); }
  .editor-panel{display:block;overflow:visible;max-height:none;padding:0;scrollbar-gutter:auto}.card{padding:15px;scroll-margin-top:205px}.card h2{font-size:17px}.work-intro{padding:3px 0 14px}.work-intro h1{font-size:28px}.work-note{font-size:13px}.pair{grid-template-columns:1fr}.preview-panel{padding:12px}.pages{max-height:72vh}.work-intro .step-nav button{min-height:42px}.version-chip{flex:0 1 auto;min-height:44px}.editor-panel .personal-card,.editor-panel .versions-card,.editor-panel .rating-card,.editor-panel .ats-card{order:0}.tpl-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:365px){.brand .mark{font-size:15px}.mini-mark{width:27px;height:27px}.account-tools button{padding:4px;font-size:11px}.workspace-nav button{font-size:12px}.actions button,.action-menu>summary{font-size:12px;padding-inline:6px;white-space:normal}.layout{padding:9px}.card{padding:12px}.step-nav button{font-size:11px}}
+
+/* Account gate shares the CVLineo palette, not a new visual identity. Initial editor shell is hidden and inert. */
+#app[hidden],#onboarding[hidden]{display:none!important}
+#onboarding{min-height:100svh;display:grid;place-items:center;padding:24px 16px;background:var(--wash)}
+.onboarding-wrap{width:min(100%,440px);padding:32px 24px;border:1px solid var(--line);background:var(--paper);position:relative}
+.onboarding-brand{display:flex;align-items:center;gap:12px;font-weight:700;font-size:1.25rem}
+.onboarding-brand img{width:36px;height:36px}
+.onboarding-language{margin-block:12px}
+.onboarding-wrap h1{font-size:clamp(1.75rem,5vw,2.25rem);line-height:1.2;margin-block:16px}
+.onboarding-wrap p{line-height:1.6;color:var(--muted)}
+.onboarding-wrap button{min-height:44px;white-space:normal}
+.onboarding-wrap .primary,.onboarding-wrap .secondary{width:100%}
+.onboarding-recovery{margin-top:24px;border-top:1px solid var(--line);padding-top:16px}
+.onboarding-recovery h2{font-size:1.125rem;margin:0}
+
+/* Premium workspace polish — UI only, never the document renderer or its locked palette.
+   A version is a row in the workspace, bilingual fields are grouped by a rule, and the
+   document paper remains white in every system appearance. */
+:root {
+  --cv-on-primary: #FFFFFF;
+  --cv-control: #7E9083;
+  --cv-raised: #E5EBE2;
+  --cv-stage: #E6EAE2;
+  --cv-success: #0F7A4A;
+  --cv-warning: #8A4B00;
+}
+@supports (overflow-x: clip) {
+  /* An overflow-hidden ancestor prevents sticky on this long mobile editor. Clip without
+     making a scrolling ancestor; the real page remains the scroll container. */
+  html, body { overflow-x: clip; }
+}
+.field-input, .app-date, .app-status { border-color: var(--cv-control); }
+.field-input:focus { outline: 2px solid var(--cv-focus); outline-offset: 1px; border-color: var(--cv-focus); }
+.field-input::placeholder { color: var(--muted); opacity: 1; }
+button.primary, .actions .primary { color: var(--cv-on-primary); }
+button.secondary { border-color: var(--cv-control); }
+.workspace-nav button, .account-tools button, .actions button, .action-menu > summary { min-height: 44px; }
+.step-nav { background: transparent; border: 0; border-block: 1px solid var(--line); border-radius: 0; padding: 2px 0; gap: 2px; }
+.step-nav button { min-height: 44px; border-radius: 4px; }
+.work-intro { padding-block-end: 10px; }
+.work-note { margin-block-end: 8px; }
+.versions-card { padding: 10px 0; margin-block-end: 14px; background: transparent; border: 0; border-block-end: 1px solid var(--line); border-radius: 0; }
+.versions-card h2 { margin-block-end: 3px; }
+.versions-card .import-hint { line-height: 1.45; }
+.version-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 6px; margin-block: 8px 4px; }
+.version-chip { min-width: 0; min-height: 44px; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; text-align: start; border-radius: 5px; padding: 7px 10px; background: var(--paper); }
+.version-chip > span { overflow-wrap: anywhere; min-width: 0; }
+.version-chip .version-meta { text-align: end; line-height: 1.4; }
+.version-chip.on { border-color: var(--cv-primary); box-shadow: inset 0 0 0 1px var(--cv-primary); }
+.version-actions { display: flex; gap: 4px; margin-block-start: 2px; }
+.version-actions button { min-height: 44px; font-size: 13px; text-align: start; padding: 6px 9px; }
+.localized-pair { background: transparent; border: 0; border-inline-start: 2px solid var(--line); border-radius: 0; padding: 2px 0; padding-inline-start: 9px; }
+.field-language-tag { line-height: 1.4; }
+.variant-row { gap: 6px; }
+.variant-row > .field-label { flex: 1 0 100%; }
+.variant { min-height: 44px; border-radius: 6px; line-height: 1.4; padding: 7px 10px; }
+.variant.on { border-color: var(--cv-primary); background: var(--cv-primary); color: var(--cv-on-primary); }
+.mini-cv { height: 84px; max-width: 60px; }
+.tpl .ats-badge { font-size: 11px; }
+.section-list .ghost, .section-check, .optional-sections button, .add.small { min-height: 44px; }
+.section-list .ghost { min-width: 44px; }
+.visibility-options summary { min-height: 44px; display: flex; align-items: center; }
+.visibility-options summary::before { content: '▸'; margin-inline-end: 8px; }
+[dir=rtl] .visibility-options summary::before { transform: scaleX(-1); }
+.visibility-options[open] summary::before { content: '▾'; transform: none; }
+.onboarding-wrap { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; align-items: center; border-radius: 6px; border-block-start: 3px solid var(--cv-primary); }
+.onboarding-wrap > :not(.onboarding-brand):not(.onboarding-language) { grid-column: 1 / -1; }
+.onboarding-language { margin: 0; }
+.onboarding-wrap h1 { margin-block: 20px 8px; }
+.onboarding-wrap > p { margin-block: 4px 16px; }
+.onboarding-brand { min-width: 0; gap: 8px; }
+.onboarding-brand span { overflow-wrap: anywhere; }
+.sync[data-kind="ok"], #status[data-kind="ok"] { color: var(--cv-success); }
+#status[data-kind="warn"], .warn-text, .tpl-note.warn, .cover-note.missing { color: var(--cv-warning); }
+
+@media (max-width: 900px) {
+  .topbar { top: -49px; }
+  .work-intro { padding: 0 0 10px; }
+  .work-intro h1 { font-size: 25px; margin-block-end: 4px; }
+  .work-kicker { font-size: 12px; margin-block-end: 2px; }
+  .work-note { line-height: 1.45; margin-block-end: 6px; }
+  .layout { gap: 10px; }
+  .layout .tabs { gap: 5px; padding: 3px; }
+  .tab { min-height: 44px; }
+  .version-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+  .version-actions .danger { grid-column: 1 / -1; }
+  .versions-card { padding: 9px 0; margin-block-end: 10px; }
+  .card:not(.versions-card) { scroll-margin-top: clamp(166px, 26vh, 220px); }
+  .field-input { font-size: 16px; }
+  .field { margin-block-end: 12px; }
+  .field-language { gap: 3px; }
+  .variant-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .variant-row > .field-label, .variant-row [data-layout-version="ats-v3"] { grid-column: 1 / -1; }
+  .variant { white-space: normal; overflow-wrap: anywhere; }
+  .onboarding-wrap { padding: 24px 18px; }
+  .onboarding-wrap h1 { font-size: 28px; line-height: 1.28; }
+}
+@media (max-height: 520px) and (max-width: 900px) {
+  /* Don't occupy a short viewport (landscape or on-screen keyboard) with three sticky rows. */
+  .topbar { position: relative; top: auto; }
+  .card:not(.versions-card) { scroll-margin-top: 12px; }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    /* Exact Android studioChrome palette (Theme.kt), only product surfaces. */
+    --cv-ink: #F8F6EF;
+    --cv-muted: #B6C9BE;
+    --cv-primary: #C8DECD;
+    --cv-primary-hover: #E2EFE4;
+    --cv-on-primary: #15231F;
+    --cv-accent: #C8DECD;
+    --cv-mist: #294236;
+    --cv-paper: #1D302A;
+    --cv-bg: #15231F;
+    --cv-rule: #526A60;
+    --cv-focus: #C8DECD;
+    --cv-danger: #FFADB2;
+    --cv-control: #829587;
+    --cv-raised: #294236;
+    --cv-stage: #101D19;
+    --cv-success: #A7DEB3;
+    --cv-warning: #D9B478;
+  }
+  .topbar, .action-menu > summary, .menu-panel { background: var(--paper); }
+  .topbar .sync, .step-nav button:hover, .step-nav button:focus-visible, .workspace-nav button:hover { background: var(--cv-raised); border-color: var(--line); }
+  .brand .cv-mark img, .onboarding-brand img { filter: brightness(0) invert(1); }
+  .field-input, .field-input:focus, .file-input, .app-date { background: var(--wash); color: var(--ink); }
+  .card, .sheet, .rev-row, .linkedin-import, .tpl { background: var(--paper); }
+  .entry, .versions-card { background: transparent; }
+  .field-input:focus { border-color: var(--cv-focus); }
+  .entry-index, .empty-hint, .empty-hint button, .visibility-options, .layout .tabs, .variant, .pill, .app-status, .sheet .file-input { background: var(--cv-raised); border-color: var(--line); color: var(--ink); }
+  .variant.on, .tab.active { background: var(--cv-primary); color: var(--cv-on-primary); border-color: var(--cv-primary); }
+  .tpl.on { background: var(--cv-raised); border-color: var(--cv-primary); box-shadow: inset 0 0 0 1.5px var(--cv-primary); }
+  .preview-panel { background: var(--cv-stage); border-color: var(--line); }
+  .preview-head { border-color: var(--line); }
+  .pages .typst-page, .mini-cv { color-scheme: light; background: #fff; color: #172B28; }
+  .modal { background: #0A1714B8; }
+  .rating-item.high .rating-dot { background: var(--cv-danger); }
+  .rating-item.medium .rating-dot { background: var(--cv-warning); }
+  .rating-item.low .rating-dot { background: var(--muted); }
+  .ats-badge.safe, .ats-item.ok .ats-mark, .pill.offer, .app-status.offer { background: #28483A; border-color: #628C73; color: var(--cv-success); }
+  .ats-badge.caution, .ats-item.warn .ats-mark, .badge, .rev-row.low, .app-row.needs, .conflict-banner { background: #413621; border-color: #927F55; color: var(--cv-warning); }
+  .ats-badge.warn, .ats-item.bad .ats-mark, .app-status.rejected { background: #502D30; border-color: #A65A61; color: var(--cv-danger); }
+  .pill.interview, .app-status.interview, .app-row.check { background: #293D4C; border-color: #6A8DA3; color: #B9D9EC; }
+  .app-row.check .app-needs { color: #B9D9EC; }
+  .app-row.needs .app-needs, .app-role[data-empty="true"]::placeholder, .app-company::placeholder { color: var(--cv-warning); }
+  .sheet-actions { background: var(--paper); }
+}
+/* Appearance is a system preference in this CSS-only checkpoint. No local auth/preview/export
+   code or stored CV fields were changed. */
+
+/* A mobile preview layout otherwise has a later display:grid rule with the same specificity
+   as .layout[hidden]; switching to Applications or Cover Letter would leave the CV onscreen. */
+.layout[hidden], .tracker-view[hidden] { display: none !important; }
+@media (max-width: 900px) {
+  .actions #download, .actions #import { min-height: 44px; }
+  .work-intro .work-kicker { display: none; } /* redundant workspace label, title and instructions remain */
+  .versions-card .import-hint { font-size: 12px; line-height: 1.4; }
+  .card:not(.versions-card) h2 { margin-block-end: 11px; }
+  .field { gap: 4px; }
+}
+
+/* Desktop document workspace: use the available monitor, preserve the Folio identity,
+   keep authoring scroll in the page and the paper in a separate reading stage.
+   This is app chrome only — no canvas/page geometry, PDF, auth, or data changes. */
+@media (min-width: 1100px) {
+  :root { --workspace-width: 1840px; --workspace-gutter: clamp(24px, 2.5vw, 48px); --workspace-top: 166px; }
+  .brand-line, .workspace-bar {
+    width: min(100%, var(--workspace-width));
+    margin-inline: auto;
+    padding-inline: var(--workspace-gutter);
+  }
+  .brand .mark { font-size: 25px; line-height: 1.2; font-weight: 700; }
+  .brand .cv-mark, .brand .cv-mark img { width: 36px; height: 36px; }
+  .brand .tag { font-size: 13px; }
+  .account-tools button, .workspace-nav button, .actions button, .action-menu > summary {
+    font-size: 15px;
+    min-height: 46px;
+  }
+  .workspace-nav button { padding-inline: 15px; }
+  .workspace-nav button.on, .workspace-nav #nav-apps.on { border-bottom-width: 3px; }
+  .actions { gap: 9px; }
+  .actions .primary { padding-inline: 18px; }
+  .menu-panel { min-width: 220px; }
+  .topbar .sync {
+    width: min(100%, var(--workspace-width));
+    margin-inline: auto;
+    padding: 6px var(--workspace-gutter);
+    font-size: 13px;
+    min-height: 30px;
+    line-height: 1.45;
+  }
+  .conflict-banner {
+    width: min(calc(100% - 2 * var(--workspace-gutter)), calc(var(--workspace-width) - 2 * var(--workspace-gutter)));
+    margin-inline: auto;
+    font-size: 14px;
+  }
+  .layout {
+    width: 100%;
+    max-width: var(--workspace-width);
+    padding: 20px var(--workspace-gutter) 36px;
+    grid-template-columns: minmax(0, .98fr) minmax(0, 1.02fr);
+    gap: clamp(25px, 2vw, 36px);
+  }
+  /* Avoid a second tiny editor scrollbar; section jump links now scroll the document
+     and are offset from the persistent app masthead. Preview stays independently readable. */
+  .editor-panel {
+    max-height: none;
+    overflow: visible;
+    padding-inline-end: 0;
+    scrollbar-gutter: auto;
+  }
+  .editor-panel .card { scroll-margin-top: calc(var(--workspace-top) + 16px); }
+  .preview-panel {
+    top: var(--workspace-top);
+    height: calc(100dvh - var(--workspace-top) - 24px);
+    min-height: 320px;
+    padding: 16px 18px;
+    border-radius: 8px;
+    background: #e9ebe7;
+    border-color: var(--line);
+  }
+  .preview-head { min-height: 35px; padding-block-end: 9px; }
+  .preview-head strong { font-size: 17px; }
+  .preview-head #status { font-size: 13px; }
+  .pages { scrollbar-gutter: stable; padding: 12px 4px; }
+  .work-intro { padding: 0 0 10px; }
+  .work-kicker { font-size: 13px; line-height: 1.4; margin-block-end: 4px; }
+  .work-intro h1 { font-size: clamp(32px, 2.3vw, 40px); line-height: 1.16; margin-block-end: 8px; }
+  .work-note { font-size: 15px; line-height: 1.55; }
+  .step-nav { padding-block: 3px; gap: 6px; }
+  .step-nav button { font-size: 14px; min-height: 46px; }
+  .versions-card h2 { font-size: 18px; }
+  .versions-card .import-hint { font-size: 14px; line-height: 1.5; }
+  .version-chip { font-size: 15px; min-height: 49px; padding: 8px 12px; }
+  .version-chip .version-meta { font-size: 13px; }
+  .version-actions button { font-size: 14px; }
+  .card:not(.versions-card) { padding: 20px 22px; margin-block-end: 18px; }
+  .card:not(.versions-card) h2 { font-size: 21px; line-height: 1.3; margin-block-end: 17px; }
+  .field { margin-block-end: 17px; gap: 7px; }
+  .field-label { font-size: 15px; line-height: 1.4; }
+  .field-language-tag { font-size: 13px; line-height: 1.4; }
+  .field-input { font-size: 16px; min-height: 46px; padding: 10px 12px; line-height: 1.55; }
+  .localized-pair { gap: 12px; padding-inline-start: 12px; }
+  /* Longer bilingual prose reads in full-width rows rather than squeezed columns. */
+  .localized-pair:has(textarea[rows="3"]) { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .tpl-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); }
+  .tpl { padding: 12px; }
+  .tpl .tpl-name { font-size: 15px; }
+  .tpl .ats-badge { font-size: 12px; white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
+  @media (prefers-color-scheme: dark) {
+    /* Neutral ink-like reading stage separates the white document from green editing chrome. */
+    .preview-panel { background: #141B19; border-color: var(--line); }
+    .editor-panel .card:not(.versions-card) { background: var(--paper); }
+    .field-input, .field-input:focus { background: var(--wash); }
+    .topbar .sync { background: var(--paper); }
+  }
+}
+@media (min-width: 1100px) and (max-width: 1279px) {
+  .localized-pair { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+}
+@media (min-width: 1400px) {
+  :root { --workspace-top: 116px; }
+  /* One coherent desktop masthead: identity, account, destination, task controls.
+     Children retain their original DOM order, labels and events. Logical layout mirrors RTL. */
+  .topbar {
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    grid-template-areas: "brand account nav actions" "sync sync sync sync";
+    column-gap: clamp(16px, 1.6vw, 30px);
+    align-items: center;
+    padding-inline: max(var(--workspace-gutter), calc((100vw - var(--workspace-width)) / 2 + var(--workspace-gutter)));
+    padding-block-start: 6px;
+  }
+  .brand-line, .workspace-bar { display: contents; }
+  .topbar .brand { grid-area: brand; min-height: 60px; }
+  .topbar .workspace-nav { grid-area: nav; align-self: center; justify-content: center; }
+  .topbar .actions { grid-area: actions; justify-self: end; }
+  .topbar .account-tools { grid-area: account; justify-self: end; }
+  .topbar .sync { grid-area: sync; padding-inline: 0; width: 100%; margin: 0; }
+  .workspace-nav button, .actions button, .account-tools button, .action-menu > summary { min-height: 48px; }
+  .workspace-nav button { font-size: 16px; }
+}
+@media (max-width: 1099px) {
+  .tpl .ats-badge { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
+}
+
+/* Cover-letter review: readable before/after document columns, stacked on mobile. */
+.cover-review { border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-block: 14px; }
+.cover-review[hidden] { display: none; }
+.cover-review h3,.cover-review h4 { margin: 0 0 8px; }
+.cover-compare { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-block: 12px; }
+.cover-compare > div { min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+.cover-compare-text { font: inherit; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 36rem; overflow: auto; margin: 0; }
+.cover-review .cover-actions button { min-height: 44px; }
+@media(max-width:700px) { .cover-compare { grid-template-columns: minmax(0,1fr); } }
+
+/* Product workspace, not a marketing card: the job target, inspected facts and
+   editable letter sit together on wide screens; the review spans both columns.
+   Existing CV renderer, layout tokens and app navigation remain untouched. */
+#cover,#tracker { width:100%;max-width:1480px;padding:clamp(12px,2vw,28px); }
+#cover:not([hidden]) { display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start; }
+#cover .card,#cover .cover-review { margin:0;min-width:0; }
+.cover-work-head { display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px 28px; }
+.cover-work-head h1 { font-size:clamp(27px,2.2vw,36px);line-height:1.2;margin:0;color:var(--ink); }
+.cover-work-head .work-kicker { margin:0 0 5px; }
+.cover-mode { max-width:64ch;color:var(--muted);font-size:14px;line-height:1.6;margin:0; }
+#cover .cover-compose h2,#cover .cover-document h2 { font-size:clamp(17px,1.4vw,20px);line-height:1.35;margin:0 0 8px; }
+#cover .cover-compose .import-hint,#cover .cover-document .import-hint { font-size:14px;line-height:1.6; }
+#cover .cover-compose .field { margin-block-end:12px; }
+#cover .cover-posting { min-height:100px;line-height:1.6;resize:vertical; }
+.cover-source { border-top:1px solid var(--line);padding-top:14px;margin-block-start:18px; }
+.cover-facts { margin:0 0 8px;display:grid;gap:0; }
+.cover-fact { display:grid;grid-template-columns:minmax(0,1fr);gap:3px;padding:8px 0;border-bottom:1px solid var(--line); }
+.cover-fact dt { margin:0;color:var(--muted);font-weight:600;font-size:14px;line-height:1.45; }
+.cover-fact dd { margin:0;min-width:0;font-size:16px;line-height:1.6;overflow-wrap:anywhere;color:var(--ink); }
+#cover .cover-option,#cover .cover-confirm { min-height:44px;font-size:14px;line-height:1.45;align-items:center;gap:10px;padding:7px 8px;margin:0; }
+.cover-confirm { border:1px solid var(--line);border-radius:8px;background:var(--wash);font-weight:650; }
+.cover-feedback { font-size:14px;line-height:1.5;color:var(--ink);margin:8px 0 0; }
+.cover-feedback:empty { display:none; }
+#cover .cover-preview-action { margin-block-start:10px; }
+#cover .cover-actions { flex-wrap:wrap;align-items:stretch;gap:8px; }
+#cover .cover-actions button { min-height:44px;font-weight:600; }
+#cover .cover-text { font-size:16px;line-height:1.75;min-height:320px;resize:vertical;width:100%; }
+#cover .cover-status { font-size:14px;line-height:1.45;color:var(--muted);overflow-wrap:anywhere; }
+#cover .cover-review { background:var(--paper);border-radius:10px;padding:clamp(14px,2vw,24px); }
+#cover .cover-review h3 { font-size:clamp(18px,1.5vw,24px); }
+#cover .cover-review h4 { font-size:15px; }
+#cover .cover-review .import-hint { font-size:14px;line-height:1.6; }
+#cover .cover-compare { gap:clamp(12px,1.6vw,24px); }
+#cover .cover-compare > div { padding:clamp(12px,1.5vw,20px);background:var(--wash); }
+#cover .cover-compare-text { font-size:16px;line-height:1.7;max-height:none; }
+#cover #cover-review-title,#cover #cover-confirm-facts,#cover .cover-text { scroll-margin-top:210px; }
+#cover #cover-review-title:focus-visible,#cover #cover-confirm-facts:focus-visible { outline:2px solid var(--cv-primary);outline-offset:4px; }
+#tracker .tracker-card { margin-block-end:14px; }
+#tracker .tracker-head h2 { font-size:clamp(19px,1.6vw,24px);letter-spacing:0;text-transform:none;color:var(--ink);font-weight:700; }
+#tracker .tracker-counts { font-size:14px;flex-wrap:wrap; }
+#tracker .tracker-card .import-hint { font-size:14px;line-height:1.65; }
+#tracker .app-add { align-items:stretch; }
+#tracker .app-add button,#tracker .app-add input { min-height:44px; }
+#tracker .app-row { display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:12px;padding:14px;min-width:0; }
+#tracker .app-main { min-width:0; }
+#tracker .app-role,#tracker .app-company { min-height:44px;padding:8px 10px;line-height:1.4;border:1px solid var(--line);border-radius:6px;background:var(--wash); }
+#tracker .app-role { font-size:16px; }
+#tracker .app-company { font-size:14px; }
+#tracker .app-role:focus,#tracker .app-company:focus { outline:2px solid var(--cv-primary);outline-offset:1px; }
+#tracker .app-controls { min-width:0;width:auto;justify-content:flex-start;gap:8px; }
+#tracker .app-date,#tracker .app-status { min-height:44px;max-width:100%;font-size:14px;line-height:1.4; }
+#tracker .app-date { background:var(--wash); }
+#tracker .app-del { min-height:44px;min-width:44px;border:1px solid var(--line);border-radius:6px; }
+#tracker .app-note { margin:0;min-width:0;min-height:76px;font-size:15px;line-height:1.6; }
+#tracker .app-packet-actions { width:auto;min-width:0;gap:6px;justify-content:flex-start;flex-wrap:wrap; }
+#tracker .app-packet-actions span { color:var(--muted);font-size:14px;overflow-wrap:anywhere; }
+#tracker .app-packet-actions button,#tracker .app-link { min-height:44px;display:inline-flex;align-items:center;font-size:14px; }
+#tracker .app-needs { font-size:13px;line-height:1.45; }
+@media(min-width:1100px) {
+ #cover:not([hidden]) { grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:20px 24px; }
+ #cover .cover-work-head,#cover .cover-review { grid-column:1/-1; }
+ #cover .cover-compose { grid-column:1;grid-row:2; }
+ #cover .cover-document { grid-column:2;grid-row:2; }
+ #cover .cover-review { grid-row:3; }
+ #cover .cover-fact { grid-template-columns:minmax(115px,.36fr) minmax(0,.64fr);gap:14px; }
+ #cover .cover-text { min-height:460px; }
+ #cover #cover-review-title,#cover #cover-confirm-facts,#cover .cover-text { scroll-margin-top:calc(var(--workspace-top) + 14px); }
+ #tracker .app-row { grid-template-columns:minmax(230px,1.15fr) minmax(300px,1fr);column-gap:20px;row-gap:12px;padding:18px 20px; }
+ #tracker .app-main { grid-column:1; }
+ #tracker .app-controls { grid-column:2;justify-content:flex-end; }
+ #tracker .app-note { grid-column:1/-1; }
+ #tracker .app-packet-actions { grid-column:1/-1;border-top:1px solid var(--line);padding-block-start:8px; }
+ #tracker .app-add .field-input { max-width:760px; }
+}
+@media(max-width:700px) {
+ #cover,#tracker {padding:10px;}
+ #cover .cover-work-head {gap:8px;}
+ #cover .cover-mode {font-size:13px;}
+ #cover .cover-compare {grid-template-columns:minmax(0,1fr);}
+ #cover .cover-actions {flex-direction:column;}
+ #cover .cover-preview-action button {width:100%;}
+ #tracker .app-controls {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;width:100%;gap:6px;}
+ #tracker .app-controls .app-link {grid-column:1/-1;}
+ #tracker .app-controls .app-del {grid-column:3;grid-row:1;}
+ #tracker .app-date,#tracker .app-status {width:100%;min-width:0;font-size:13px;}
+ #tracker .app-row {padding:12px;}
+}
+
+#cover .cover-note { font-size:14px;line-height:1.6; }
+@media(min-width:1400px) {
+ #tracker .app-row { grid-template-columns:minmax(0,1.08fr) minmax(0,1fr) minmax(0,1.02fr); }
+ #tracker .app-main { grid-column:1;grid-row:1; }
+ #tracker .app-controls { grid-column:2;grid-row:1;justify-content:flex-start; }
+ #tracker .app-note { grid-column:3;grid-row:1;min-height:94px; }
+ #tracker .app-packet-actions { grid-column:1/-1;grid-row:2; }
+}
+
+/* Product typed AI remains absent in default builds; when configured, review
+   uses same document workspace and exact-source visual hierarchy. */
+#cover .product-cover-panel { grid-column:1/-1; }
+.product-cover-panel [hidden] { display:none!important; }
+.product-cover-panel .cover-compare-text { white-space:pre-wrap; }
+.product-cover-panel #product-cover-status { line-height:1.6; }
+.product-cover-panel button { min-height:44px; }
+.product-cover-panel h3 { scroll-margin-top:210px; }
+@media(min-width:1100px){#cover .product-cover-panel h3{scroll-margin-top:calc(var(--workspace-top) + 14px);}}
+
+/* Original document-output samples and purpose-built outline workspace marks.
+   No changes to the CV PDF/engine visual contract. */
+.template-sample-note { font-size:13px;line-height:1.55;color:var(--muted);margin:12px 0 7px; }
+.tpl-grid { gap:10px; }
+.tpl { position:relative;min-width:0;gap:8px;transition:background .16s ease,border-color .16s ease,box-shadow .16s ease,transform .16s ease; }
+.template-sample-frame { width:100%;min-width:0;display:flex;justify-content:center;align-items:center;background:var(--wash);border:1px solid var(--line);border-radius:5px;padding:8px;overflow:hidden; }
+.template-thumbnail { display:block;width:min(100%,104px);aspect-ratio:255/360;background-color:#fff;background-image:var(--atlas);background-size:300% 200%;background-position:var(--tile-x) var(--tile-y);background-repeat:no-repeat;border:1px solid #c7cec8;box-shadow:0 2px 5px #14251b20;transition:transform .16s ease;flex-shrink:0; }
+.template-unavailable { display:block;width:min(100%,104px);aspect-ratio:255/360;background:#fff;border:1px solid #becac0;mask:url('/brand/workspace-icons/document.svg') center/40px no-repeat;background-color:var(--muted); }
+.tpl.on::after { content:'';position:absolute;inset-block-start:5px;inset-inline-end:5px;width:23px;height:23px;background:var(--cv-primary);mask:url('/brand/workspace-icons/check.svg') center/contain no-repeat;pointer-events:none; }
+.tpl:focus-visible { outline:2px solid var(--cv-primary);outline-offset:3px; }
+.tpl:active .template-thumbnail { transform:scale(.985); }
+@media(hover:hover) { .tpl:hover:not(:disabled) .template-thumbnail {transform:translateY(-2px);} }
+@media(min-width:1100px) {
+ .tpl-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+ .template-thumbnail,.template-unavailable { width:min(100%,124px); }
+}
+@media(max-width:390px) {
+ .template-sample-frame {padding:6px;}
+ .template-thumbnail,.template-unavailable {width:min(100%,94px);}
+ .template-sample-note {font-size:12px;}
+}
+#nav-editor {--workspace-icon:url('/brand/workspace-icons/document.svg');}
+#nav-apps {--workspace-icon:url('/brand/workspace-icons/applications.svg');}
+#nav-cover {--workspace-icon:url('/brand/workspace-icons/letter.svg');}
+#import {--workspace-icon:url('/brand/workspace-icons/import.svg');}
+#download {--workspace-icon:url('/brand/workspace-icons/download.svg');}
+#preview-heading {--workspace-icon:url('/brand/workspace-icons/document.svg');}
+#nav-editor,#nav-apps,#nav-cover,#import,#download,#preview-heading {display:inline-flex;align-items:center;justify-content:center;gap:6px;}
+#preview-heading {justify-content:flex-start;}
+#nav-editor::before,#nav-apps::before,#nav-cover::before,#import::before,#download::before,#preview-heading::before {content:'';display:inline-block;flex:0 0 18px;width:18px;height:18px;background:currentColor;mask:var(--workspace-icon) center/contain no-repeat;}
+#status {display:inline-flex;align-items:center;gap:6px;}
+#status[data-kind="rendering"]::before {content:'';width:11px;height:11px;border:2px solid currentColor;border-inline-end-color:transparent;border-radius:50%;flex:0 0 11px;animation:cv-preview-spin .8s linear infinite;}
+#status[data-kind="ok"]::before {content:'';width:17px;height:17px;flex:0 0 17px;background:currentColor;mask:url('/brand/workspace-icons/check.svg') center/contain no-repeat;}
+@keyframes cv-preview-spin {to {transform:rotate(360deg);}}
+#pages {transition:opacity .18s ease;}
+#pages[aria-busy="true"] {opacity:.78;}
+.action-menu[open] .menu-panel {animation:cv-menu-enter .14s ease-out;}
+@keyframes cv-menu-enter {from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:700px) {
+ #nav-editor,#nav-apps,#nav-cover {flex-direction:column;gap:2px;min-height:44px;}
+ #nav-editor::before,#nav-apps::before,#nav-cover::before {width:15px;height:15px;flex:0 0 15px;}
+ #import,#download {gap:4px;}
+ #import::before,#download::before {width:15px;height:15px;flex:0 0 15px;}
+}
+@media(max-width:365px) {
+ #import::before,#download::before {display:none;} /* labels remain readable in the compact toolbar */
+}
+@media(prefers-reduced-motion:reduce) {
+ .tpl,.template-thumbnail,#pages {transition:none;}
+ .tpl:hover .template-thumbnail,.tpl:active .template-thumbnail {transform:none;}
+ #status[data-kind="rendering"]::before,.action-menu[open] .menu-panel {animation:none;}
+ .editor-panel {scroll-behavior:auto;}
+}
+/* Muse Phase 2: a linked pair is one CV with a chip per language, so the versions list stays a list of CVs. */
+.version-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.version-name { font-weight: 600; }
+.version-langs { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* CVLineo AI Studio & Parity Controls — Folio Rule v3 Editorial Styling */
+.ai-studio-card, .parity-card { border-inline-start: 3px solid var(--cv-primary, #17483F); }
+.ai-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.ai-head h2 { margin: 0 0 4px; }
+.ai-tier-pill { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--cv-raised, #E5EBE2); color: var(--cv-primary, #17483F); }
+.ai-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.ai-tab { font-size: 13px; padding: 7px 11px; border-radius: 6px; border: 1px solid var(--line, #D1DAD1); background: var(--paper, #fff); color: var(--ink, #172B28); cursor: pointer; min-height: 38px; transition: background .15s ease, color .15s ease; }
+.ai-tab.on { background: var(--cv-primary, #17483F); color: var(--cv-on-primary, #fff); border-color: var(--cv-primary, #17483F); font-weight: 600; }
+.ai-settings-box { background: var(--wash, #F8F6EF); border: 1px solid var(--line, #D1DAD1); border-radius: 8px; padding: 12px; margin-bottom: 12px; display: grid; gap: 8px; }
+.ai-work-area { display: grid; gap: 8px; }
+.ai-diff-box { margin-top: 12px; border: 1px solid var(--line, #D1DAD1); border-radius: 8px; padding: 12px; background: var(--wash, #F8F6EF); display: grid; gap: 10px; }
+.ai-diff-head { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.ai-badge { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 4px; }
+.ai-badge.ok { background: #E3F4EC; color: #0F7A4A; }
+.ai-badge.warn { background: #FFF2E0; color: #8A4B00; }
+.ai-badge.muted { background: var(--cv-raised, #E5EBE2); color: var(--muted, #52635C); }
+.ai-diff-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.ai-diff-col { background: var(--paper, #fff); border: 1px solid var(--line, #D1DAD1); border-radius: 6px; padding: 10px; }
+.ai-diff-col.after { border-color: var(--cv-primary, #17483F); }
+.ai-diff-col strong { display: block; font-size: 12px; color: var(--muted, #52635C); margin-bottom: 4px; }
+.ai-diff-col p { margin: 0; font-size: 14px; line-height: 1.55; white-space: pre-wrap; }
+.parity-block { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line, #D1DAD1); display: grid; gap: 8px; }
+.parity-block:first-of-type { margin-top: 8px; padding-top: 0; border-top: 0; }
+.swatch-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.swatch-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--line, #D1DAD1); background: var(--paper, #fff); color: var(--ink, #172B28); font-size: 12px; cursor: pointer; min-height: 36px; }
+.swatch-btn.on { border-color: var(--cv-primary, #17483F); box-shadow: 0 0 0 2px var(--cv-primary, #17483F); font-weight: 600; }
+.swatch-dot { width: 14px; height: 14px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; border: 1px solid rgba(0,0,0,.15); font-size: 10px; }
+.margin-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.margin-row button.on { background: var(--cv-primary, #17483F); color: var(--cv-on-primary, #fff); border-color: var(--cv-primary, #17483F); }
+.snap-create-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.snap-create-row .field-input { flex: 1 1 200px; }
+.snap-list { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; }
+.snap-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; border: 1px solid var(--line, #D1DAD1); border-radius: 6px; background: var(--paper, #fff); font-size: 13px; }
+.snap-actions { display: flex; gap: 4px; }

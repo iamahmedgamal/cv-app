@@ -1,0 +1,60 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { build } from 'vite';
+import puppeteer from 'puppeteer-core';
+import baseConfig from '../vite.config.js';
+
+const [chrome,output]=process.argv.slice(2);
+assert(chrome&&output,'Usage: node scripts/onboarding-browser-qa.mjs /path/to/Chrome /isolated/output');
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+const out=path.resolve(output),dist=path.join(out,'fake-provider-dist');
+await fs.mkdir(out,{recursive:true});
+const fake=path.join(root,'scripts','onboarding-auth-fixture.mjs');
+await build({...baseConfig,configFile:false,root,plugins:[{name:'synthetic-auth-only',enforce:'pre',resolveId(id,importer){if(id==='./firebase.js'&&importer?.replaceAll('\\','/').endsWith('/src/app.js'))return fake;}}],build:{...baseConfig.build,outDir:dist,emptyOutDir:false}});
+const mime={'.html':'text/html','.css':'text/css','.js':'application/javascript','.mjs':'application/javascript','.wasm':'application/wasm','.ttf':'font/ttf','.svg':'image/svg+xml','.gz':'application/octet-stream'};
+const server=http.createServer(async(req,res)=>{try{const rel=decodeURIComponent(new URL(req.url,'http://localhost').pathname).replace(/^\/+/,''),f=path.resolve(dist,rel);assert(f.startsWith(dist+path.sep));const buf=await fs.readFile(f);res.writeHead(200,{'Content-Type':mime[path.extname(f)]||'application/octet-stream'});res.end(buf);}catch{res.writeHead(404).end();}});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
+const browser=await puppeteer.launch({executablePath:chrome,headless:true,args:['--disable-background-networking','--disable-sync','--no-first-run','--disable-extensions']});
+const opened=async context=>{const p=await context.newPage();await p.setRequestInterception(true);p.on('request',r=>{const u=r.url();(u.startsWith(origin+'/')||u.startsWith('data:')||u.startsWith('blob:'))?r.continue():r.abort();});await p.setViewport({width:390,height:844});return p;};
+const click=async(p,text)=>{const ok=await p.evaluate(t=>{const x=[...document.querySelectorAll('button')].find(e=>e.textContent.trim()===t&&!e.disabled&&e.getClientRects().length);if(x){x.click();return true;}return false;},text);assert(ok,text);};
+const open=async p=>p.waitForFunction(()=>!document.getElementById('app').hidden&&!document.getElementById('app').inert);
+const gate=async(p,text)=>p.waitForFunction(t=>document.getElementById('app').hidden&&document.getElementById('app').inert&&document.getElementById('onboarding').innerText.includes(t),{},text);
+const capture=async(p,name,dir)=>{await p.evaluate(()=>document.fonts.ready);const m=await p.evaluate(()=>({dir:document.documentElement.dir,w:innerWidth,scroll:document.documentElement.scrollWidth}));assert.equal(m.dir,dir);assert(m.scroll<=m.w+1,JSON.stringify(m));await p.screenshot({path:path.join(out,name+'.png')});console.log('PASS screenshot',name,m.w,dir);};
+const DOC='cv-studio.document.v1';
+try {
+ const ctx=await browser.createBrowserContext();const p=await opened(ctx);
+ await p.goto(origin+'/app.html?lang=en',{waitUntil:'domcontentloaded'});
+ await gate(p,'Continue with Google');assert.equal(await p.evaluate(()=>!!globalThis.__cvSyntheticAuth),true,'must be synthetic source build');
+ assert.equal(await p.evaluate(()=>document.querySelector('#app button')?.getClientRects().length),0);
+ await capture(p,'01-web-en-new-sign-in','ltr');
+ await click(p,'العربية');await gate(p,'المتابعة باستخدام Google');await capture(p,'02-web-ar-new-sign-in','rtl');
+ await click(p,'English');await click(p,'Continue with Google');await gate(p,'Sign-in did not finish');await capture(p,'03-web-failed-auth','ltr');
+ await click(p,'Continue with Google');await open(p);await p.waitForFunction(()=>localStorage.getItem('cv-studio.local-owner')==='uid-qa-a');
+ assert.equal(await p.evaluate(()=>document.querySelector('#onboarding').hidden),true);
+ await p.waitForFunction(()=>document.querySelectorAll('#editor input,#editor textarea').length>2);
+ await capture(p,'04-web-verified-workspace','ltr');
+ // Seed a fictional local draft through the exact storage format, then reload a cached synthetic identity while backend is offline.
+ const fixture=JSON.parse(await fs.readFile(path.join(root,'../android/app/src/test/resources/harness/home-three-cvs.json'),'utf8'));
+ await p.evaluate((k,d)=>{localStorage.setItem(k,JSON.stringify(d));globalThis.__cvSyntheticAuth.offline();},DOC,fixture);
+ await p.reload({waitUntil:'domcontentloaded'});await open(p);await capture(p,'05-web-cached-offline','ltr');
+ const saved=await p.evaluate(k=>localStorage.getItem(k),DOC);assert(saved.includes('English CV'));
+ await click(p,'Sign out');await gate(p,'Export recovery backup');assert.equal(await p.evaluate(k=>localStorage.getItem(k),DOC),saved);await capture(p,'06-web-signed-out-recovery','ltr');
+ await p.evaluate(()=>globalThis.__cvSyntheticAuth.signInAs('uid-qa-b'));await gate(p,'another account');assert.equal(await p.evaluate(()=>globalThis.__cvSyntheticAuth.writes()),0);assert.equal(await p.evaluate(k=>localStorage.getItem(k),DOC),saved);await capture(p,'07-web-wrong-owner','ltr');
+ await click(p,'Sign out');await gate(p,'Continue with Google');
+ await p.evaluate(()=>{globalThis.__cvSyntheticAuth.signInAs('uid-qa-a');});await open(p);
+ // Separate browser context with pre-existing unowned draft requires explicit local adoption before workspace or upload.
+ const c2=await browser.createBrowserContext(),q=await opened(c2);
+ await q.evaluateOnNewDocument((k,d)=>{if(!localStorage.getItem('qa-seeded')){localStorage.setItem(k,JSON.stringify(d));localStorage.setItem('qa-seeded','yes');}},DOC,fixture);
+ await q.goto(origin+'/app.html?lang=en',{waitUntil:'domcontentloaded'});await gate(q,'Export recovery backup');
+ await q.evaluate(()=>globalThis.__cvSyntheticAuth.signInAs('uid-qa-c'));await gate(q,'Keep these drafts on this device');assert.equal(await q.evaluate(()=>globalThis.__cvSyntheticAuth.writes()),0);await capture(q,'08-web-legacy-consent','ltr');
+ await click(q,'Keep these drafts on this device');await open(q);assert.equal(await q.evaluate(()=>localStorage.getItem('cv-studio.local-owner')),'uid-qa-c');
+ assert.equal(await q.evaluate(()=>globalThis.__cvSyntheticAuth.writes()),0,'explicit local adoption must not upload');
+ await q.waitForFunction(()=>document.querySelector('#sync-choice')&&!document.querySelector('#sync-choice').hidden);
+ await capture(q,'09-web-separate-upload-choice','ltr');
+ await q.evaluate(()=>{globalThis.__cvSyntheticAuth.deleted();globalThis.__cvSyntheticAuth.signInAs('uid-qa-c');});
+ await gate(q,'Deletion needs a retry');assert.equal(await q.evaluate(()=>globalThis.__cvSyntheticAuth.writes()),0);await capture(q,'10-web-deletion-recovery','ltr');
+ console.log('PASS actual app entry synthetic seam: first gate, auth failure, cached offline, signout recovery, wrong UID blocked, explicit legacy adoption, separate upload choice, deletion failure');
+} finally {await browser.close();await new Promise(r=>server.close(r));}

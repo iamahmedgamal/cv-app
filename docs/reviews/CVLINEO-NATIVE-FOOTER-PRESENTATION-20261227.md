@@ -1,0 +1,12 @@
+# Native footer presentation-only review
+
+Source base `8c7ea6b6f9829c543432a77eb54975a8586fc589`. The footer used by Android preview and PDF export is in the verified frozen Typst layout, not a hard-coded Android decoration and not inside the pinned JNI library. `PdfBootstrap`'s shared `JniBackend` receives the verified source from `PdfBundle`, and calls `renderLevelFoot`, `renderLevel`, or `renderLevelPhoto`. Before calling the unchanged native interface, the new `FooterNamePolicy` verifies the exact historical source digest, replaces exactly one start-column name cell with empty content `[]`, and verifies the separately pinned derived digest. It leaves the end-column label expression, existing grid/line, footer visibility (multi-page only), footer strip, body/header name, fonts, data model, stored render snapshots and original template hash routing unchanged. No blank person name, global hide, PDF redaction overlay, or old source relabelling. NativePost validates the actual derivative's `tpl-<12hex>` metadata, not the original source hash. Original template bytes and historical rendering hash locks remain intact, independently from this presentation policy. Existing PDFs are not rewritten; only newly rendered preview/export output changes.
+
+| Frozen source | Source prefix | Actual rendered derivative prefix |
+|---|---|---|
+| native-legacy | b6ae604db388 | 2fa767364d9d |
+| web-legacy | d09dba13702b | c701dcb6b0af |
+| ats-v2 | d3421c126443 | bca6b2dfaf64 |
+| ats-v3 | d22b68353c23 | 56697878606f |
+
+Follow-up must keep the same deterministic transform/hashes on Web; no new layout version silently substituted. The metadata-only expectation in actual JniBackend host tests is updated to the derivative; direct historical frozen-render tests are unchanged. `FooterNamePolicyTest` checks exact source/derivative and tamper rejection. `NativeFooterNameRenderTest` is an actual opt-in verified x86_64 host JNI test comparing before/after for all frozen layouts and AR/EN multi-page cases: page count, page label words/coordinates, footer name absent from text layer, and header name retained. No source or build credential in this branch. Source-only verification: independent four-hash byte-pair audit and all three JNI caller wiring checks passed; real host/Android compilation and runtime require existing approved pinned artifacts and must not be claimed until actually executed. Candidate debug only, no release or deployment.

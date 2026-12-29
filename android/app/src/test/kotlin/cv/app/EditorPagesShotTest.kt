@@ -8,6 +8,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
 import cv.core.Codec
@@ -25,6 +29,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import kotlin.test.assertTrue
+import kotlin.test.assertEquals
 
 /**
  * The page-count label at the top of the editor, at the widths and font scales where it could overflow.
@@ -49,7 +54,7 @@ class EditorPagesShotTest {
             PdfResult(ByteArray(64), pages, 1, true, pages)
     }
 
-    private fun shoot(tag: String, lang: String, fontScale: Float, pages: Int = 999) {
+    private fun shoot(tag: String, lang: String, fontScale: Float, pages: Int = 999, assertActions: Boolean = false) {
         val app = RuntimeEnvironment.getApplication()
         Settings.of(app).uiLang = lang
         val corpus = File(System.getProperty("contractsDir") ?: "../../contracts", "corpus/cases/01-ar-experienced.json")
@@ -63,11 +68,12 @@ class EditorPagesShotTest {
         vm.setFit(cvId, true)
         runBlocking { vm.measure(cvId) }
 
+        var destination: Screen? = null
         rule.setContent {
             val d = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(d.density, fontScale)) {
                 AppTheme(vm, fonts, lang, "light") {
-                    Box(Modifier.fillMaxSize()) { CvEditorScreen(vm, cvId, {}) {} }
+                    Box(Modifier.fillMaxSize()) { CvEditorScreen(vm, cvId, { destination = it }) {} }
                 }
             }
         }
@@ -81,6 +87,14 @@ class EditorPagesShotTest {
         f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         println("harness: ${f.absolutePath} ${bmp.width}x${bmp.height} ${f.length()} bytes")
         assertTrue(f.length() > 1000, "png written for $tag")
+        if (assertActions) {
+            val edit = rule.onNodeWithTag("cv.editor.edit.personal").assertIsDisplayed().assertHasClickAction()
+            val export = rule.onNodeWithTag("cv.editor.export").assertIsDisplayed().assertHasClickAction()
+            edit.performClick()
+            rule.runOnIdle { assertEquals(Screen.ProfilePersonalFromCv(seeded.cvs.first().locale), destination) }
+            export.performClick()
+            rule.runOnIdle { assertEquals(Screen.Export(cvId), destination) }
+        }
     }
 
     /**
@@ -125,6 +139,12 @@ class EditorPagesShotTest {
 
     @Test @Config(sdk = [33], qualifiers = "w320dp-h1400dp-xhdpi")
     fun w320FontScale2English() = shoot("w320-fs2-en", "en", 2.0f)
+
+    @Test @Config(sdk = [33], qualifiers = "w320dp-h700dp-xhdpi")
+    fun w320TypicalHeightFontScale2EnglishActions() = shoot("w320-h700-fs2-en-actions", "en", 2.0f, assertActions = true)
+
+    @Test @Config(sdk = [33], qualifiers = "w320dp-h700dp-xhdpi")
+    fun w320TypicalHeightFontScale2ArabicActions() = shoot("w320-h700-fs2-ar-actions", "ar", 2.0f, assertActions = true)
 
     @Test @Config(sdk = [33], qualifiers = "w320dp-h1400dp-xhdpi")
     fun emptyCvExportEnglish() = shootEmptyExport("empty-export-en", "en")

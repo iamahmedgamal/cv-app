@@ -14,12 +14,12 @@ import kotlin.test.assertTrue
 class BrandIdentityTest {
     @Test @Config(qualifiers="en") fun latinLabelAndAboutUseApprovedBrand() {
         val ctx=RuntimeEnvironment.getApplication()
-        assertEquals("CVLineo",ctx.getString(R.string.app_name))
+        assertEquals(if(BuildConfig.CV_OFFLINE_LAB)"CVLineo Test"else"CVLineo",ctx.getString(R.string.app_name))
         assertTrue(UiStrings(ctx).get("en","ui.about.p1").contains("CVLineo"))
     }
     @Test @Config(qualifiers="ar") fun arabicLabelAndAboutUseExactLatinBrand() {
         val ctx=RuntimeEnvironment.getApplication()
-        assertEquals("CVLineo",ctx.getString(R.string.app_name))
+        assertEquals(if(BuildConfig.CV_OFFLINE_LAB)"CVLineo Test"else"CVLineo",ctx.getString(R.string.app_name))
         assertTrue(UiStrings(ctx).get("ar","ui.about.p1").contains("CVLineo"))
     }
     @Test fun launcherAndUiMarkUseApprovedAdaptiveResources() {

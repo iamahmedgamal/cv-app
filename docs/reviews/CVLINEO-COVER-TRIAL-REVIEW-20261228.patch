@@ -1,0 +1,266 @@
+From e77677d93bb8ac68f996a303316ae62b911df2aa Mon Sep 17 00:00:00 2001
+From: Codex <codex@openai.com>
+Date: Mon, 28 Dec 2026 14:15:06 +0200
+Subject: [PATCH] Clarify cover trial quota and preserve explicit preview
+ withdrawal
+
+---
+ .../CVLINEO-COVER-TRIAL-REVIEW-20261228.md    | 13 ++++
+ .../staging-ai-gate/product-cover.test.mjs    | 14 ++++
+ web/package.json                              |  2 +-
+ web/scripts/cover-trial-state-check.mjs       | 76 +++++++++++++++++++
+ web/src/product-cover-client.js               |  4 +-
+ web/src/product-cover-panel.js                | 42 ++++++----
+ 6 files changed, 134 insertions(+), 17 deletions(-)
+ create mode 100644 docs/reviews/CVLINEO-COVER-TRIAL-REVIEW-20261228.md
+ create mode 100644 web/scripts/cover-trial-state-check.mjs
+
+diff --git a/docs/reviews/CVLINEO-COVER-TRIAL-REVIEW-20261228.md b/docs/reviews/CVLINEO-COVER-TRIAL-REVIEW-20261228.md
+new file mode 100644
+index 0000000..0741201
+--- /dev/null
++++ b/docs/reviews/CVLINEO-COVER-TRIAL-REVIEW-20261228.md
+@@ -0,0 +1,13 @@
++# Cover-letter trial and quota decision UX — source review, not activation
++
++Exact source base `b0b5c3eab86f50f08cdf163cebbe041f6f272a0b`. The earlier authenticated synthetic fixture evidence `b0db53f31d3d7aa40272fc62e58927b50e73d413` demonstrated only a single fictional preview and ACK, with no customer debit. Closed isolated QA is not reopened.
++
++What changed:
++- Show server-reported currently available daily attempts separately from free-trial availability; a false trial flag may mean an earlier pending request or service block, not necessarily consumed. Unknown status never guesses a balance.
++- Explain that a request may spend a daily attempt even on failure; the single free trial is consumed only on explicit display ACK, even if the reader later declines Save. No paid subscription or payment is offered. Local cover drafting remains free.
++- Lock changed facts/requirements while an online request/preview is active, but keep explicit discard/withdraw available during inference and outside the hidden capability-dependent form. A failed/unknown preview preserves the client's opaque revocation candidate without displaying its ID. No automatic inference retry; stale replies after a deliberate discard cannot overwrite the current draft or feedback.
++- Expired preview disables acknowledgement/apply via client-side deadline checks; the explicit discard path remains. Confirmed ACK then discard explains the consumed trial is not restored; uncertain revocation does not infer trial state or refund. Nothing applies online without explicit review and existing acknowledgement gate.
++
++Backend connection, later reviewer only: keep `PRODUCT_COVER_API_ORIGIN` and `PRODUCT_COVER_PAGE_ORIGIN` null until verified staging auth, allowlisted exact origin, new route and representative real provider/quality/privacy proof, and the single canonical account-wide authority and free quota attestation are approved. The existing handler expects `capability,reserve,complete,ack,revoke` and a verified Firebase UID and provider binding; no new endpoints, fields, schema, prices or client-provided credits. The UI uses existing validated `trialAvailable`, `remainingToday` and `available`; it deliberately does not infer Pro entitlement or whether a false trial flag means consumed/held/blocked. Server authority remains the only source of quota and ACK truth. The current synthetic fixtures exercise these paths; real local browser visual tests remain unavailable in this environment. Do not open the closed QA worker, enable billing or paid Pro, send real CV data, or deploy from this review branch.
++
++Validation: existing Web npm test suite + 4 new DOM-like synthetic UI tests (32 script assertions, 24 TAP tests), and product-gate/client suite 15/15 (including 2 new idempotency/revocation and expiry cases). No actual browser or production data/provider test performed.
+diff --git a/services/ai-policy-lab/staging-ai-gate/product-cover.test.mjs b/services/ai-policy-lab/staging-ai-gate/product-cover.test.mjs
+index 3fc6be9..1d83f1e 100644
+--- a/services/ai-policy-lab/staging-ai-gate/product-cover.test.mjs
++++ b/services/ai-policy-lab/staging-ai-gate/product-cover.test.mjs
+@@ -124,3 +124,17 @@ test('sanitized denial status/code and fixed user explanation; raw server string
+  const v={ok:false,reason:'UNCERTAIN_CHOICE',mode:'unavailable',autoApply:false};assert.deepEqual(safeProductDenial(422,v),v);assert.equal(safeProductDenial(503,v),null);assert.equal(safeProductDenial(422,{...v,private:'secret'}),null);assert.equal(productDenialCode({...v,reason:'actual private data'}),null);
+  assert.ok(previewFailureMessage('NO_SUPPORTED_REQUIREMENT','en').includes('Revise'));assert.ok(previewFailureMessage('UNCERTAIN_CHOICE','ar').includes('متطلب واضح'));assert.ok(!previewFailureMessage('actual private data','en').includes('actual private data'));
+ });
++
++test('client exposes revocation availability without request identifiers, and acknowledgement expires locally',async()=>{
++ const x=lab();await x.client.check();assert.equal(x.client.hasRevocableRequest(),false);assert.equal(x.client.canAcknowledge(),false);
++ const v=await x.client.preview(data(1));assert.equal(v.ok,true);assert.equal(x.client.hasRevocableRequest(),true);assert.equal(x.client.canAcknowledge(),true);
++ x.advance(61000);assert.equal(x.client.canAcknowledge(),false);assert.equal(x.client.hasRevocableRequest(),true);
++ assert.equal((await x.client.acknowledgeDisplayed(true)).ok,false);assert.equal(x.consumed.size,0);
++ assert.equal((await x.client.revoke()).ok,true);assert.equal(x.client.hasRevocableRequest(),false);
++});
++test('failed provider reply retains revocation candidate until explicit action',async()=>{
++ const x=lab(4,{provider:async()=>{const {http,fixture,...r}=structuredClone(fixtureResponse(4));r.model='mismatch';return r;}});
++ await x.client.check();assert.equal((await x.client.preview(data(4))).ok,false);
++ assert.equal(x.client.hasRevocableRequest(),true);assert.equal(x.client.canAcknowledge(),false);assert.equal(x.calls(),1);
++ await x.client.revoke();assert.equal(x.client.hasRevocableRequest(),false);assert.equal(x.calls(),1);
++});
+diff --git a/web/package.json b/web/package.json
+index 0bc9b50..f8b361a 100644
+--- a/web/package.json
++++ b/web/package.json
+@@ -4,7 +4,7 @@
+   "description": "",
+   "main": "index.js",
+   "scripts": {
+-    "test": "node scripts/firebase-target-check.mjs && node scripts/studio-check.mjs && node scripts/reliability-check.mjs && node scripts/onboarding-check.mjs && node scripts/restore-lock-check.mjs && node --test scripts/cover-draft-review-check.mjs scripts/pagination-marker-check.mjs scripts/template-thumbnail-check.mjs scripts/local-voice-check.mjs",
++    "test": "node scripts/firebase-target-check.mjs && node scripts/studio-check.mjs && node scripts/reliability-check.mjs && node scripts/onboarding-check.mjs && node scripts/restore-lock-check.mjs && node --test scripts/cover-draft-review-check.mjs scripts/pagination-marker-check.mjs scripts/template-thumbnail-check.mjs scripts/local-voice-check.mjs scripts/cover-trial-state-check.mjs",
+     "build": "node scripts/validate-firebase-target.mjs && node vendor/pdfjs/apply.mjs --check && node scripts/prepare-wasm.mjs && vite build",
+     "check:text": "node vendor/pdfjs/apply.mjs --check && node scripts/text-recovery-check.mjs"
+   },
+diff --git a/web/scripts/cover-trial-state-check.mjs b/web/scripts/cover-trial-state-check.mjs
+new file mode 100644
+index 0000000..c063c4e
+--- /dev/null
++++ b/web/scripts/cover-trial-state-check.mjs
+@@ -0,0 +1,76 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {coverTrialStatus,mountProductCoverPanel} from '../src/product-cover-panel.js';
++class Element{
++ constructor(tag){this.tagName=tag;this.children=[];this.events={};this.hidden=false;this.disabled=false;this.checked=false;this.value='';this.textContent='';this.isConnected=true}
++ append(...kids){this.children.push(...kids)}
++ replaceChildren(...kids){this.children=kids}
++ setAttribute(){}
++ addEventListener(name,handler){(this.events[name]??=[]).push(handler)}
++ async fire(name){for(const h of this.events[name]??[])await h()}
++ closest(){return null}
++ focus(){}
++ scrollIntoView(){}
++ find(id){if(this.id===id)return this;for(const k of this.children){const found=k.find?.(id);if(found)return found}return null}
++}
++const doc={createElement:t=>new Element(t),visibilityState:'visible'};
++const fixture=(overrides={})=>{
++ let active=false,revokeCalls=0,previewCalls=0,cap=true,applied=0;
++ const client={configured:()=>true,available:()=>cap,canAcknowledge:()=>false,canApply:()=>false,hasRevocableRequest:()=>active,
++  check:async()=>({ok:true,available:cap,trialAvailable:cap,remainingToday:2}),
++  preview:async()=>{previewCalls++;active=true;cap=false;return {ok:false,reason:'NO_VERIFIED_PREVIEW'}},
++  revoke:async()=>{revokeCalls++;active=false;return {ok:true}},invalidate:()=>{active=false},...overrides};
++ const mount=()=>mountProductCoverPanel({client,currentFacts:()=>({summary:'Prepared 3 reports',example:''}),getPrivateTerms:()=>[],getDraft:()=> 'original',applyDraft:()=>{applied++;return true},locale:'en',uiLang:'en'});
++ return {mount,client,calls:()=>({revokeCalls,previewCalls,applied}),setActive:v=>{active=v},setCap:v=>{cap=v}};
++};
++const setup=async x=>{
++ const panel=x.mount(),get=id=>panel.find('product-cover-'+id);
++ await get('check').fire('click');get('fact-summary').checked=true;await get('fact-summary').fire('change');get('requirements').value='reporting';await get('requirements').fire('input');get('consent').checked=true;await get('consent').fire('change');
++ return {panel,get};
++};
++test('trusted capability status distinguishes trial and attempts, unknown never assumes a balance',()=>{
++ const good={ok:true,available:true,trialAvailable:true,remainingToday:2};
++ assert.match(coverTrialStatus(good,'en'),/2\. Free trial available/);
++ assert.match(coverTrialStatus({...good,available:false,remainingToday:0},'en'),/No attempt is currently available/);
++ assert.match(coverTrialStatus({...good,available:false,trialAvailable:false},'en'),/previous request is unresolved/);
++ assert.match(coverTrialStatus({...good,remainingToday:99},'en'),/status are currently unknown/);
++ assert.match(coverTrialStatus({ok:false},'ar'),/غير معروفة/);
++});
++test('unknown preview keeps explicit discard outside availability-hidden form, never applies or retries',async()=>{
++ globalThis.document=doc;
++ const x=fixture(),{get}=await setup(x);
++ assert.equal(get('request').disabled,false);
++ await get('request').fire('click');
++ assert.deepEqual(x.calls(),{revokeCalls:0,previewCalls:1,applied:0});
++ assert.equal(get('requirements').disabled,true);
++ await get('check').fire('click');
++ assert.equal(get('revoke').hidden,false);
++ await get('revoke').fire('click');
++ assert.deepEqual(x.calls(),{revokeCalls:1,previewCalls:1,applied:0});
++ assert.equal(get('requirements').disabled,false);
++});
++test('explicit withdrawal while a preview is pending invalidates stale reply without retry',async()=>{
++ globalThis.document=doc;
++ let finish,entered;const ready=new Promise(r=>entered=r),waiting=new Promise(r=>finish=r);
++ const x=fixture({preview:async()=>{x.setActive(true);x.setCap(false);entered();return waiting;}}),{get}=await setup(x);
++ const ongoing=get('request').fire('click');await ready;
++ assert.equal(get('requirements').disabled,true);assert.equal(get('revoke').disabled,false);
++ await get('revoke').fire('click');finish({ok:true,proposed:'stale',evidence:[],targetRequirements:[],expiresAt:Date.now()+1000});await ongoing;
++ assert.equal(get('result').hidden,true);assert.equal(get('proposal').textContent,'');
++ assert.match(get('status').textContent,/Consent withdrawn/);
++ assert.deepEqual(x.calls(),{revokeCalls:1,previewCalls:0,applied:0});
++});
++test('a confirmed display can be discarded without pretending to refund the free trial',async()=>{
++ globalThis.document=doc;
++ let acknowledged=false;
++ const x=fixture({
++  preview:async()=>{x.setActive(true);x.setCap(false);return {ok:true,proposed:'Prepared 3 reports',evidence:[{text:'Prepared 3 reports'}],targetRequirements:[{text:'reporting'}],expiresAt:Date.now()+60000}},
++  canAcknowledge:()=>!acknowledged,canApply:()=>acknowledged,
++  acknowledgeDisplayed:async reviewed=>{assert.equal(reviewed,true);acknowledged=true;x.setActive(false);return {ok:true}}
++ });
++ const {get}=await setup(x);await get('request').fire('click');
++ assert.equal(get('result').hidden,false);assert.equal(get('use').disabled,true);
++ await get('ack').fire('click');assert.equal(get('use').disabled,false);assert.equal(x.calls().applied,0);
++ await get('revoke').fire('click');assert.equal(get('result').hidden,true);assert.equal(x.calls().applied,0);
++ assert.match(get('status').textContent,/server-confirmed trial is not restored/);
++});
+diff --git a/web/src/product-cover-client.js b/web/src/product-cover-client.js
+index 1fe82a9..9cc2c8a 100644
+--- a/web/src/product-cover-client.js
++++ b/web/src/product-cover-client.js
+@@ -10,6 +10,8 @@ export function createProductCoverClient({transport,getSession,now=Date.now,newI
+  const configured=()=>transport?.configured===true&&typeof transport.post==='function'&&sessionValid(snapshot());
+  function available(){return configured()&&capability?.value.available===true&&capability.value.expiresAt>now()&&current(capability.session);}
+  function invalidate(){generation++;capability=null;pending=null;active=null;delivered=null;controller?.abort();}
++ function hasRevocableRequest(){const p=pending||active;return !!p&&current(p.session);}
++ function canAcknowledge(){return !!pending&&current(pending.session)&&pending.expiresAt>now();}
+  function canApply(){return !!delivered&&current(delivered.session)&&delivered.expiresAt>now();}
+  async function post(path,body,s,signal){
+   const token=await s.getToken();if(!token||!current(s)||signal?.aborted)throw Error('STALE');return transport.post(PRODUCT_PATH+path,body,token,signal);
+@@ -41,5 +43,5 @@ export function createProductCoverClient({transport,getSession,now=Date.now,newI
+   const p=pending||active;invalidate();if(!p||!current(p.session))return {ok:true,localOnly:true};
+   try{const v=await post('/revoke',{idempotencyKey:p.id},p.session);return exact(v,['ok','mode','state','autoApply'])&&v.ok===true&&v.mode===PRODUCT_COVER_MODE&&v.state==='revoked'&&v.autoApply===false?{ok:true,localOnly:false}:fail('REVOKE_UNCONFIRMED');}catch{return fail('REVOKE_UNCONFIRMED');}
+  }
+- return Object.freeze({configured,available,check,preview,acknowledgeDisplayed,canApply,revoke,invalidate});
++ return Object.freeze({configured,available,check,preview,acknowledgeDisplayed,canAcknowledge,canApply,hasRevocableRequest,revoke,invalidate});
+ }
+diff --git a/web/src/product-cover-panel.js b/web/src/product-cover-panel.js
+index 034ba66..ef2df89 100644
+--- a/web/src/product-cover-panel.js
++++ b/web/src/product-cover-panel.js
+@@ -1,3 +1,13 @@
++// The two server fields are deliberately separate. A disabled trial
++// can also mean a pending/blocked request: never claim it was consumed.
++export function coverTrialStatus(r,uiLang){
++ const ar=uiLang==='ar',say=(a,b)=>ar?a:b;
++ if(r?.ok!==true||typeof r.trialAvailable!=='boolean'||!Number.isInteger(r.remainingToday)||r.remainingToday<0||r.remainingToday>3||r.available!==(r.trialAvailable&&r.remainingToday>0))return say('حالة التجربة والمحاولات غير معروفة حاليًا. المسودة المحلية مجانية.','Trial and attempt status are currently unknown. Local drafting remains free.');
++ const attempts=say('المحاولات المتاحة حاليًا اليوم حسب الخادم: ','Attempts currently available today according to the server: ')+r.remainingToday+'. ';
++ if(r.available)return attempts+say('التجربة المجانية متاحة حسب التحقق الحالي.','Free trial available on this check.');
++ if(r.trialAvailable)return attempts+say('لا توجد محاولة متاحة حاليًا، حتى لو كانت التجربة المجانية متاحة.','No attempt is currently available, even if the free trial is available.');
++ return attempts+say('التجربة غير متاحة أو فيه طلب سابق لسه مش محسوم؛ العدد لا يعني إن تجربة جديدة متاحة.','Trial unavailable or a previous request is unresolved; the count does not grant another trial.');
++}
+ // Fixed, user-readable refusal explanations. Never display raw provider errors.
+ export function previewFailureMessage(reason,uiLang){
+  const ar=uiLang==='ar',say=(a,b)=>ar?a:b;
+@@ -20,6 +30,7 @@ export function mountProductCoverPanel({client,currentFacts,getPrivateTerms,getD
+  const el=(tag,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;return e;};
+  const panel=el('section');panel.className='card product-cover-panel';panel.id='product-cover-ai';
+  const info=el('p',say('معاينة AI لاختيار أنسب متطلب من اللي هتراجعه. الكلام نفسه بيتكوّن من حقائقك بالحرف، من غير اختراع خبرات. المسودة المحلية مجانية وموجودة حتى لو الخدمة غير متاحة.','AI selects a relevant reviewed job requirement. The letter uses your exact facts, not invented experience. Local drafting stays available for free.'));
++ const quotaExplain=el('p',say('الطلب قد يستخدم محاولة من حد اليوم حتى لو ما ظهرش مقترح. التجربة المجانية الواحدة للحساب تُستهلك بس لما تأكد إن المعاينة ظهرت، حتى لو قررت بعد كده ما تعتمدش النص. لا دفع أو اشتراك Pro هنا.','A request may use one daily attempt even if no proposal appears. The account’s one free trial is consumed only when you explicitly confirm the preview appeared, even if you later decline to save it. No payment or Pro subscription here.'));quotaExplain.className='import-hint';
+  const check=el('button',say('تحقق من الإتاحة','Check online availability'));check.className='secondary';check.type='button';check.id='product-cover-check';
+  const status=el('p');status.id='product-cover-status';status.setAttribute('role','status');
+  const factsBox=el('div'),form=el('div');form.hidden=true;
+@@ -28,13 +39,14 @@ export function mountProductCoverPanel({client,currentFacts,getPrivateTerms,getD
+  const feedback=el('p');feedback.id='product-cover-feedback';feedback.className='cover-feedback';feedback.setAttribute('role','status');
+  const consent=el('input');consent.type='checkbox';consent.id='product-cover-consent';
+  const request=el('button',say('اطلب معاينة من الحقائق المحددة','Request selected-fact preview'));request.type='button';request.id='product-cover-request';request.className='primary';request.disabled=true;
+- const revoke=el('button',say('اسحب الموافقة واحتفظ بالمسودة','Withdraw consent and keep draft'));revoke.type='button';revoke.id='product-cover-revoke';revoke.className='ghost';
++ const revoke=el('button',say('ألغِ الطلب أو المعاينة واحتفظ بالمسودة','Discard request or preview and keep draft'));revoke.type='button';revoke.id='product-cover-revoke';revoke.className='ghost';
+  const result=el('section');result.hidden=true;result.id='product-cover-result';result.className='cover-review';const body=el('pre');body.className='cover-compare-text';body.id='product-cover-proposal';body.dir=locale==='ar'?'rtl':'ltr';
+  const old=el('pre');old.className='cover-compare-text';old.dir=body.dir;
+  const evidence=el('div');evidence.className='cover-notes';const reviewTitle=el('h3',say('معاينة للمراجعة قبل الحفظ','Review before saving'));reviewTitle.tabIndex=-1;
+- const acknowledge=el('button',say('أكد إن المعاينة ظهرت (تستهلك التجربة المجانية)','Confirm preview displayed (uses free trial)'));acknowledge.type='button';acknowledge.id='product-cover-ack';acknowledge.className='secondary';
++ const acknowledge=el('button',say('أكد ظهور المعاينة واستخدم التجربة المجانية','Confirm displayed and use free trial'));acknowledge.type='button';acknowledge.id='product-cover-ack';acknowledge.className='secondary';
+  const use=el('button',say('اعتمد المقترح','Accept proposal'));use.type='button';use.id='product-cover-use';use.className='primary';use.disabled=true;
+- let boxes=[],snapshot=null,shown=null,acknowledged=false,busy=false,generation=0;
++ let boxes=[],snapshot=null,shown=null,acknowledged=false,busy=false,generation=0,expiryTimer=null,requestInFlight=false,withdrawing=false;
++ const canRevoke=()=>client.hasRevocableRequest?.()===true;
+  const live=()=>panel.isConnected&&!panel.closest('[hidden]');
+  const readFacts=()=>{try{return currentFacts();}catch{return null;}};
+  const selection=()=>boxes.filter(x=>x.box.checked).map(x=>({kind:x.kind,text:x.text}));
+@@ -42,33 +54,33 @@ export function mountProductCoverPanel({client,currentFacts,getPrivateTerms,getD
+  const requirementsValid=()=>{const a=requirements();return a.length>=1&&a.length<=3&&a.every(x=>[...x].length<=120)&&a.reduce((n,x)=>n+[...x].length,0)<=260&&new Set(a.map(x=>x.normalize('NFC').toLocaleLowerCase('en-US').replace(/\s+/g,' '))).size===a.length;};
+  const key=()=>JSON.stringify({facts:readFacts(),selections:selection(),requirements:requirements(),draft:getDraft?.()});
+  const matches=()=>snapshot!==null&&snapshot===key();
+- const enabled=()=>client.available()&&consent.checked&&selection().length>0&&requirementsValid()&&!busy&&!shown;
+- function paint(){const a=requirements();requirementCount.textContent=say('المتطلبات: ','Requirements: ')+a.length+'/3 · '+a.reduce((n,x)=>n+[...x].length,0)+'/260'+(a.length&&!requirementsValid()?say(' — اكتب متطلبات مختلفة، كل سطر 120 حرف بحد أقصى.',' — Use distinct requirements, up to 120 characters per line.'):'');request.disabled=!enabled();check.disabled=busy||!!shown;acknowledge.disabled=busy||acknowledged||!shown||!matches();use.disabled=busy||!acknowledged||!shown||!matches()||!client.canApply();}
+- function clear(){generation++;snapshot=null;shown=null;acknowledged=false;body.textContent='';old.textContent='';evidence.replaceChildren();result.hidden=true;consent.checked=false;paint();}
+- function change(){feedback.textContent='';const hadPreview=shown||busy||snapshot!==null;if(hadPreview){client.invalidate();clear();status.textContent=say('اتغيّر الاختيار. تحقق من الإتاحة وراجع الموافقة من جديد.','Selection changed. Check availability and review consent again.');}else{consent.checked=false;paint();}}
++ const enabled=()=>client.available()&&consent.checked&&selection().length>0&&requirementsValid()&&!busy&&!shown&&!canRevoke();
++ function paint(){const a=requirements();requirementCount.textContent=say('المتطلبات: ','Requirements: ')+a.length+'/3 · '+a.reduce((n,x)=>n+[...x].length,0)+'/260'+(a.length&&!requirementsValid()?say(' — اكتب متطلبات مختلفة، كل سطر 120 حرف بحد أقصى.',' — Use distinct requirements, up to 120 characters per line.'):'');request.disabled=!enabled();check.disabled=busy||!!shown;const locked=busy||!!shown||canRevoke();req.disabled=locked;for(const x of boxes)x.box.disabled=locked;consent.disabled=busy;revoke.hidden=!consent.checked&&!shown&&!canRevoke();revoke.disabled=withdrawing||(busy&&!requestInFlight);acknowledge.disabled=busy||acknowledged||!shown||!matches()||client.canAcknowledge?.()!==true;use.disabled=busy||!acknowledged||!shown||!matches()||!client.canApply();}
++ function clear(){clearTimeout(expiryTimer);expiryTimer=null;generation++;snapshot=null;shown=null;acknowledged=false;body.textContent='';old.textContent='';evidence.replaceChildren();result.hidden=true;consent.checked=false;paint();}
++ function change(){feedback.textContent='';if(shown||snapshot!==null||canRevoke()){consent.checked=false;void withdraw();return;}consent.checked=false;paint();}
+  // Initial selections are intentionally unchecked; only whole visible values,
+  // never editable snippets/name/contact/hidden facts, are offered.
+  function facts(){factsBox.replaceChildren();boxes=[];const f=readFacts();for(const [kind,label] of [['summary',say('النبذة الظاهرة','Visible summary')],['example',say('مثال الخبرة الظاهر','Visible experience example')]]){
+   const text=f?.[kind];if(!text)continue;const box=el('input');box.type='checkbox';box.id='product-cover-fact-'+kind;box.addEventListener('change',change);const l=el('label');l.className='toggle';l.append(box,el('strong',label));const p=el('p',text);p.dir='auto';factsBox.append(l,p);boxes.push({kind,text,box});
+  }}
+  req.addEventListener('input',change);consent.addEventListener('change',()=>{if(!consent.checked){void withdraw();}else paint();});
+- check.addEventListener('click',async()=>{feedback.textContent='';busy=true;paint();const ticket=generation,r=await client.check();busy=false;if(!live()||ticket!==generation)return;if(!r.ok){status.textContent=say('الخدمة غير متاحة. استخدم المسودة المحلية.','Online service unavailable. Use local drafting.');form.hidden=true;paint();return;}form.hidden=!r.available;status.textContent=r.available?say('متاحة حاليًا حسب الخادم. تجربة خطاب واحدة ناجحة للحساب. المحاولات المتبقية اليوم: ','Currently available by server check. One successful cover trial per account. Attempts today remaining: ')+r.remainingToday:say('التجربة أو الحصة غير متاحة. المسودة المحلية مجانية.','Trial or quota unavailable. Local drafting remains free.');paint();});
+- async function withdraw(){++generation;busy=true;paint();const v=await client.revoke();busy=false;clear();if(live())status.textContent=v.ok?say('اتسحبت الموافقة؛ مش هنطبّق النص. النص اللي اتبعت بالفعل لا يمكن استرجاعه.','Consent withdrawn; nothing applied. Already transmitted text cannot be recalled.'):say('اتسحبت الموافقة محليًا؛ تأكيد الخادم غير متاح. لا نفترض حالة الرصيد.','Consent withdrawn locally; server confirmation unknown. Credit state is not inferred.');}
++ check.addEventListener('click',async()=>{feedback.textContent='';busy=true;paint();const ticket=generation,r=await client.check();if(!live()||ticket!==generation)return;busy=false;form.hidden=!r.ok||!r.available;status.textContent=coverTrialStatus(r,uiLang);paint();});
++ async function withdraw(){if(withdrawing)return;const ticket=++generation;withdrawing=true;requestInFlight=false;busy=true;paint();const wasConfirmed=acknowledged;const v=await client.revoke();if(ticket!==generation)return;withdrawing=false;busy=false;clear();if(live())status.textContent=wasConfirmed?say('اتلغت المعاينة والمسودة زي ما هي. التجربة اللي تأكدت من الخادم مش بتترجع.','Preview discarded; local draft unchanged. The server-confirmed trial is not restored.'):v.ok?say('اتسحبت الموافقة؛ مش هنطبّق النص. النص اللي اتبعت بالفعل لا يمكن استرجاعه، ومفيش وعد بإرجاع محاولة.','Consent withdrawn; nothing applied. Already transmitted text cannot be recalled, and no attempt refund is promised.'):say('اتسحبت الموافقة محليًا؛ تأكيد الخادم غير متاح. لا نفترض حالة الرصيد؛ تحقق من الإتاحة.','Consent withdrawn locally; server confirmation unknown. Credit state is not inferred; check availability.');}
+  revoke.addEventListener('click',withdraw);
+- request.addEventListener('click',async()=>{if(!enabled())return;const f=readFacts();if(!f)return;const ticket=generation;snapshot=key();busy=true;paint();status.textContent=say('بنطلب معاينة واحدة...','Requesting one preview…');
++ request.addEventListener('click',async()=>{if(!enabled())return;const f=readFacts();if(!f)return;const ticket=generation;snapshot=key();requestInFlight=true;busy=true;paint();status.textContent=say('بنطلب معاينة واحدة...','Requesting one preview…');
+   let privateTerms;try{privateTerms=getPrivateTerms?.()??[];}catch{privateTerms=null;}
+-  const v=await client.preview({facts:f,selections:selection(),requirements:requirements(),locale,consent:true,localPrivateTerms:privateTerms});busy=false;
+-  if(!live()||ticket!==generation||!consent.checked||!matches()){client.invalidate();clear();return;}
++  const v=await client.preview({facts:f,selections:selection(),requirements:requirements(),locale,consent:true,localPrivateTerms:privateTerms});if(ticket!==generation)return;requestInFlight=false;busy=false;
++  if(!live()||!consent.checked||!matches()){client.invalidate();clear();return;}
+   if(!v.ok){clear();feedback.textContent=previewFailureMessage(v.reason,uiLang);status.textContent=say('لا توجد معاينة مؤكدة.','No verified preview.');req.focus();return;}
+   shown=v;old.textContent=getDraft?.()||say('لا توجد مسودة حالية.','No current draft.');body.textContent=v.proposed;evidence.append(el('p',say('الحقائق المستخدمة: ','Exact facts: ')+v.evidence.map(x=>x.text).join(' · ')),el('p',say('المتطلب المختار للنقاش: ','Selected requirement to discuss: ')+v.targetRequirements.map(x=>x.text).join(' · ')));
+-  result.hidden=false;reviewTitle.focus({preventScroll:true});reviewTitle.scrollIntoView({block:'start'});status.textContent=say('راجع المعاينة، مش محفوظة.','Review the preview; it is not saved.');paint();
++  result.hidden=false;clearTimeout(expiryTimer);expiryTimer=setTimeout(()=>{if(!shown||!live())return;feedback.textContent=say('انتهت مهلة المعاينة؛ احتفظ بمسودتك أو ألغ المعاينة وتحقق من الإتاحة.','The preview expired. Keep your draft or discard the preview and check availability.');paint();},Math.max(0,v.expiresAt-Date.now()+25));reviewTitle.focus({preventScroll:true});reviewTitle.scrollIntoView({block:'start'});status.textContent=say('راجع المعاينة، مش محفوظة.','Review the preview; it is not saved.');paint();
+  });
+- acknowledge.addEventListener('click',async()=>{if(!live()||!shown||!matches()||!consent.checked||document.visibilityState!=='visible'||body.textContent!==shown.proposed||busy)return;const ticket=generation;busy=true;paint();const v=await client.acknowledgeDisplayed(true);busy=false;if(ticket!==generation||!live()||!matches())return;acknowledged=v.ok;status.textContent=v.ok?say('تم تأكيد التجربة من الخادم. اعتمد النص لو مناسب.','Trial delivery confirmed by server. Accept only if the text suits you.'):say('تأكيد العرض غير محسوم. لا نفترض حالة الرصيد.','Delivery unconfirmed. Credit state is not inferred.');paint();});
++ acknowledge.addEventListener('click',async()=>{if(!live()||!shown||!matches()||!consent.checked||document.visibilityState!=='visible'||body.textContent!==shown.proposed||busy||client.canAcknowledge?.()!==true)return;const ticket=generation;busy=true;paint();const v=await client.acknowledgeDisplayed(true);if(ticket!==generation||!live()||!matches())return;busy=false;acknowledged=v.ok;status.textContent=v.ok?say('تم تأكيد التجربة من الخادم. اعتمد النص لو مناسب.','Trial delivery confirmed by server. Accept only if the text suits you.'):say('تأكيد العرض غير محسوم. لا نفترض حالة الرصيد.','Delivery unconfirmed. Credit state is not inferred.');paint();});
+  use.addEventListener('click',()=>{if(!shown||!acknowledged||!consent.checked)return;if(!matches()||!client.canApply()){client.invalidate();clear();status.textContent=say('اتغيّر الحساب أو المسودة أو انتهت المعاينة. راجع من جديد.','Account, draft or preview changed. Review again.');return;}if(applyDraft(shown.proposed,getDraft())===true){client.invalidate();clear();status.textContent=say('تم اعتماد النص بعد مراجعتك.','Proposal accepted after review.');}});
+  const compare=el('div');compare.className='cover-compare';const a=el('div'),b=el('div');a.append(el('h4',say('المسودة الحالية','Current draft')),old);b.append(el('h4',say('المقترح','Proposed draft')),body);compare.append(a,b);
+  const controls=el('div');controls.className='cover-actions';controls.append(acknowledge,use);result.append(reviewTitle,compare,evidence,controls);
+  const reqLabel=el('label');reqLabel.className='field';reqLabel.append(el('span',say('متطلبات محددة من الإعلان، كل متطلب في سطر (حد أقصى 3، مش إعلان الوظيفة بالكامل)','Reviewed job requirements, one per line (maximum 3, not the full job posting)')),req);
+  const consentLabel=el('label');consentLabel.className='toggle cover-confirm';consentLabel.append(consent,el('span',say('راجعت الحقائق والمتطلبات المختارة، بدون أسماء أو بيانات تعريفية، وأوافق على إرسالها للمعاينة. لو فيها بيانات خاصة عدّل المصدر أولًا.','I reviewed the selected whole facts and requirements, removed identifying details, and consent to sending them for this preview. Edit the source first if it contains personal data.')));
+- form.append(factsBox,reqLabel,requirementCount,feedback,consentLabel,request,revoke,result);panel.append(el('h2',say('تخصيص الخطاب بالذكاء الاصطناعي','AI-assisted cover tailoring')),info,check,status,form);
++ form.append(factsBox,reqLabel,requirementCount,feedback,consentLabel,request,result);panel.append(el('h2',say('تخصيص الخطاب بالذكاء الاصطناعي','AI-assisted cover tailoring')),info,quotaExplain,check,status,form,revoke);
+  facts();paint();return panel;
+ }
+-- 
+2.56.1
+

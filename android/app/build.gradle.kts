@@ -1,16 +1,69 @@
+import java.security.MessageDigest
+
 plugins {
-    id("com.google.gms.google-services")
+    id("com.google.gms.google-services") apply false
     id("com.android.application")
     kotlin("android")
     kotlin("plugin.serialization")
     id("org.jetbrains.kotlin.plugin.compose")
+}
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
+// A deliberately offline, debug-only engine lab; never substitute the main library or signing identity.
+val offlineLab = providers.gradleProperty("cvOfflineLab").orNull == "true"
+// Renderer capability and account/network isolation are independent.
+val requestedVersionedExport = providers.gradleProperty("cvVersionedExport").orNull
+check(requestedVersionedExport == null || requestedVersionedExport in setOf("true", "false")) { "cvVersionedExport must be true or false" }
+check(!offlineLab || requestedVersionedExport != "false") { "Offline lab requires the strict versioned renderer" }
+val versionedExport = offlineLab || requestedVersionedExport == "true"
+val aiPolicyLab = providers.gradleProperty("cvAiPolicyLab").orNull == "true"
+val onboardingLab = providers.gradleProperty("cvOnboardingLab").orNull == "true"
+val restoreLab = providers.gradleProperty("cvRestoreLab").orNull == "true"
+val voiceLab = providers.gradleProperty("cvVoiceLab").orNull == "true"
+check(!voiceLab || (offlineLab && !aiPolicyLab && !onboardingLab && !restoreLab && (project.findProperty("cvPackageId")==null || project.findProperty("cvPackageId")=="app.cvbuilder.local"))) { "Voice draft QA requires dedicated offline debug lab" }
+check(!restoreLab || (offlineLab && !aiPolicyLab && !onboardingLab && (project.findProperty("cvPackageId")==null || project.findProperty("cvPackageId")=="app.cvbuilder.local"))) { "Restore QA requires separate offline debug lab" }
+check(!onboardingLab || (offlineLab && !aiPolicyLab && (project.findProperty("cvPackageId")==null || project.findProperty("cvPackageId")=="app.cvbuilder.local"))) { "Onboarding QA requires separate no-network debug lab" }
+check(!aiPolicyLab || offlineLab) { "AI policy preview is isolated to the offline debug lab" }
+val aiConnectedLab = providers.gradleProperty("cvAiConnectedPolicyLab").orNull == "true"
+check(!aiConnectedLab || (offlineLab && aiPolicyLab)) { "Connected mock must be explicitly isolated" }
+val aiLabPort = if (aiConnectedLab) requireNotNull(providers.gradleProperty("cvAiPolicyLabPort").orNull?.toIntOrNull()).also {
+    check(it in 1024..65535) { "Connected mock endpoint must use an explicit ephemeral lab port" }
+} else 0
+check(!aiConnectedLab || (project.findProperty("cvPackageId") == null || project.findProperty("cvPackageId") == "app.cvbuilder.local")) {
+    "Connected mock has one dedicated package"
+}
+val labNativePath = providers.gradleProperty("cvLabNativeDir").orNull
+val onlineNativePath = providers.gradleProperty("cvVersionedNativeDir").orNull
+check(labNativePath == null || offlineLab) { "cvLabNativeDir is only for the offline lab" }
+check(onlineNativePath == null || (versionedExport && !offlineLab)) { "cvVersionedNativeDir requires an explicit online versioned candidate" }
+val versionedNativeDir = if (versionedExport) file(requireNotNull(if (offlineLab) labNativePath else onlineNativePath) {
+    "Versioned export requires a separately materialized, validated candidate native directory"
+}) else null
+if (versionedExport) {
+    val candidate = requireNotNull(versionedNativeDir).resolve("arm64-v8a/libcvtypst.so")
+    check(candidate.isFile) { "Versioned native candidate is missing" }
+    val hash = MessageDigest.getInstance("SHA-256").digest(candidate.readBytes()).joinToString("") { "%02x".format(it) }
+    check(hash == "e168baa299c6204870a5a0163c7d1a5435d9857eb97f8f03d810428706b67ba6") { "Versioned native candidate SHA-256 mismatch" }
 }
 
 android {
     namespace = "cv.app"
     compileSdk = 36
     defaultConfig {
-        applicationId = (project.findProperty("cvPackageId") as String?) ?: "app.cvbuilder.local"
+        applicationId = ((project.findProperty("cvPackageId") as String?) ?: "app.cvbuilder.local") + if (aiConnectedLab) ".lab.ai" else if (onboardingLab) ".lab.onboarding" else if (restoreLab) ".lab.restore" else if (voiceLab) ".lab.voice" else if (offlineLab) ".lab" else ""
+        if (!file("google-services.json").exists()) {
+            resValue("string", "default_web_client_id", "")
+        }
+        buildConfigField("boolean", "CV_OFFLINE_LAB", offlineLab.toString())
+        buildConfigField("boolean", "CV_VERSIONED_EXPORT", versionedExport.toString())
+        buildConfigField("boolean", "CV_AI_POLICY_LAB", aiPolicyLab.toString())
+        buildConfigField("boolean", "CV_ONBOARDING_LAB", onboardingLab.toString())
+        buildConfigField("boolean", "CV_RESTORE_LAB", restoreLab.toString())
+        buildConfigField("boolean", "CV_VOICE_LAB", voiceLab.toString())
+        buildConfigField("boolean", "CV_AI_CONNECTED_LAB", aiConnectedLab.toString())
+        buildConfigField("int", "CV_AI_LAB_PORT", aiLabPort.toString())
         minSdk = 24
         targetSdk = 36
         versionCode = 2
@@ -30,7 +83,16 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
     testOptions { unitTests { isIncludeAndroidResources = true } }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
+    if (versionedExport) {
+        sourceSets.getByName("main").jniLibs.setSrcDirs(listOf(requireNotNull(versionedNativeDir)))
+        sourceSets.getByName("debug").assets.srcDir(file("../../contracts/layout-versions"))
+    }
+    if (offlineLab) {
+        sourceSets.getByName("debug").manifest.srcFile(if (aiConnectedLab) "src/connectedPolicyLab/AndroidManifest.xml" else if (voiceLab) "src/voiceDraftLab/AndroidManifest.xml" else "src/offlineLab/AndroidManifest.xml")
+        sourceSets.getByName("debug").res.srcDir(if (aiConnectedLab) "src/connectedPolicyLab/res" else if(onboardingLab) "src/onboardingLab/res" else if(restoreLab) "src/restoreLab/res" else "src/offlineLab/res")
+        if (aiPolicyLab) sourceSets.getByName("debug").assets.srcDir("src/aiPolicyLab/assets")
+    }
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
         // AGP 8.5.1+ supports 16KiB page-aligned, uncompressed libraries in APKs derived from an AAB.
@@ -38,6 +100,12 @@ android {
     }
     defaultConfig { ndk { abiFilters += "arm64-v8a" } }
     lint { abortOnError = false; checkReleaseBuilds = false }
+}
+
+androidComponents {
+    beforeVariants(selector().withBuildType("release")) { variant ->
+        if (versionedExport) variant.enable = false // strict candidate remains debug-only until independently validated for release
+    }
 }
 
 kotlin {
@@ -99,7 +167,10 @@ tasks.withType<Test>().configureEach {
     val needsNativeSoDir = listOf(
         "com.cvapp.pdf.TypstNativeSmokeTest",
         "com.cvapp.pdf.LongTokenRenderTest",
-        "com.cvapp.pdf.AllCasesRenderTest"
+        "com.cvapp.pdf.AllCasesRenderTest",
+        "app.cv.pdf.NativeLabRenderTest",
+        "app.cv.pdf.NativePhotoLabRenderTest",
+        "app.cv.pdf.NativeFooterNameRenderTest"
     )
     val excluded = mutableListOf<String>()
     if (project.findProperty("importFixturesDir") == null) excluded += needsImportFixturesDir

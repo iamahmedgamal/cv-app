@@ -1,0 +1,33 @@
+✔ EN preview only, existing credit committed on validated result, no UID/tier/idempotency in provider data (17.650704ms)
+✔ AR preserved Western digits, weekly scope and source quote (7.648844ms)
+✔ disabled flag defaults fail closed and no reservation (0.422244ms)
+✔ identity unverified, client tier or uid field, missing/old consent rejected (0.37239ms)
+✔ visible contact/personal identifiers, full CV, excessive size, arbitrary action not sent (0.978096ms)
+✔ job injection and absent tailor excerpt rejected without credits/provider (0.254586ms)
+✔ shared quota or credit insufficient prevents model call (0.530464ms)
+✔ missing quota attestation returned by ledger prevents provider (0.490325ms)
+✔ concurrent identical requests acquire only one lease, single provider call/credit (22.336137ms)
+✔ three user daily attempts, same model regardless of verified account plan (3.647185ms)
+✔ malformed JSON, duplicate JSON keys, non-final, wrong model, refusal and unexpected objects release (2.447443ms)
+✔ unsupported evidence, job claim as gap, schema wrong and PII output rejected (1.174494ms)
+✔ invented number, number as word, lost metric scope, increased role, unsupported SAP, fake ATS rejected (5.159088ms)
+✔ Arabic timing changed, fake skill, wrong locale and invented Eastern digits rejected (0.835253ms)
+✔ missing negation or uncertainty rejected (0.245713ms)
+✔ provider quota and ordinary failure release credit; no retries or raw error (0.697831ms)
+✔ timeout releases credit while conservative provider quota remains held; late result cannot commit (44.943755ms)
+✔ settlement failure withholds candidate; authoritative recovery/TTL required (1.737486ms)
+✔ UTC reset edge refuses inference, no capacity or credit held (0.23002ms)
+✔ ledger reserve timeout never calls provider; authoritative expiration handles late hold (40.152289ms)
+✔ ledger settle timeout never exposes preview; ledger recovery mandatory if settle was ambiguous (41.636622ms)
+✔ new written-out metrics and unsupported acronym rejected (1.836332ms)
+✔ lost acknowledgement AFTER commit is compensated by the same original credit ledger (40.470861ms)
+✔ failed cancellation discloses pending reconciliation instead of falsely reporting refund (1.175766ms)
+✔ late duplicate reserve cancellation by different attempt cannot refund a prior successful preview (38.268252ms)
+ℹ tests 25
+ℹ suites 0
+ℹ pass 25
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 503.708413

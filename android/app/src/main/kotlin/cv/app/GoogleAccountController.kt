@@ -39,7 +39,7 @@ class GoogleAccountController(
     }
     override fun signIn() {
         update(AccountState.Unknown)
-        launch(google.signInIntent)
+        try { launch(google.signInIntent) } catch (_: Exception) { update(AccountState.Failed("ui.account.failed")) }
     }
     fun result(data: Intent?) {
         val reauth = afterReauth

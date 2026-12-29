@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { blankDoc, loadDoc, normalizeDoc, saveDoc, watchSaveState, flushPendingDoc, clearLocalDoc } from '../src/doc.js';
+import { blankDoc, loadDoc, normalizeDoc, saveDoc, watchSaveState, flushPendingDoc, clearLocalDoc, beginLocalRestore, commitLocalRestore, localDocumentCurrent } from '../src/doc.js';
 import { applyCvImport } from '../src/import/apply.js';
 import { hasNewRemoteChanges } from '../src/shape.js';
 import { serialQueue } from '../src/serial.js';
@@ -39,6 +39,34 @@ ok('a failed autosave reports error and retains the pending edit for retry', () 
   localStorage.setItem = set; assert.equal(flushPendingDoc(), true);
   assert.equal(JSON.parse(state.get(key)).profile.personal.fullName.ar, 'مستخدم تجريبي');
   clearLocalDoc();
+});
+ok('restore persists before UI replacement and failed quota preserves exact old bytes',()=>{
+  clearLocalDoc();const old=blankDoc();old.profile.personal.fullName.en='Original synthetic';saveDoc(old);
+  const base=beginLocalRestore();assert.equal(base.ok,true);const bytes=state.get(key);
+  const replacement=blankDoc();replacement.profile.personal.fullName.en='Restored synthetic';
+  const set=localStorage.setItem;localStorage.setItem=()=>{throw Error('quota')};
+  assert.deepEqual(commitLocalRestore(replacement,base),{ok:false,reason:'storage_failed'});
+  assert.equal(state.get(key),bytes);assert.equal(old.profile.personal.fullName.en,'Original synthetic');
+  localStorage.setItem=set;assert.equal(flushPendingDoc(),true);assert.equal(state.get(key),bytes);
+  assert.deepEqual(commitLocalRestore(replacement,base),{ok:true});
+  assert.equal(JSON.parse(state.get(key)).profile.personal.fullName.en,'Restored synthetic');
+  assert.equal(old.profile.personal.fullName.en,'Original synthetic');
+  replaceDocument(old,replacement);assert.equal(old.profile.personal.fullName.en,'Restored synthetic');clearLocalDoc();
+});
+ok('restore refuses stale key, intervening pending edit, and unreadable previous bytes',()=>{
+  const d=blankDoc();saveDoc(d);const base=beginLocalRestore();const other=blankDoc();other.profile.personal.fullName.en='Other';
+  localStorage.setItem(key,JSON.stringify(other));assert.deepEqual(commitLocalRestore(d,base),{ok:false,reason:'stale'});
+  assert.equal(JSON.parse(state.get(key)).profile.personal.fullName.en,'Other');
+  assert.equal(beginLocalRestore().reason,'stale');loadDoc();const fresh=beginLocalRestore();assert.equal(fresh.ok,true);saveDoc(other);assert.equal(commitLocalRestore(d,fresh).reason,'stale');flushPendingDoc();
+  localStorage.setItem(key,'{damaged');assert.equal(beginLocalRestore().ok,false);assert.equal(state.get(key),'{damaged');loadDoc();clearLocalDoc();
+});
+ok('older tab autosave refuses to overwrite a changed storage revision',()=>{
+  clearLocalDoc();const d=blankDoc();saveDoc(d);assert.equal(flushPendingDoc(),true);
+  const fromOther=blankDoc();fromOther.profile.personal.fullName.en='Other tab';localStorage.setItem(key,JSON.stringify(fromOther));
+  d.profile.personal.fullName.en='Pending old tab';saveDoc(d);assert.equal(flushPendingDoc(),false);
+  assert.equal(JSON.parse(state.get(key)).profile.personal.fullName.en,'Other tab');assert.equal(localDocumentCurrent(),false);
+  // Explicit reload/clear of the synthetic fixture, not an automatic overwrite.
+  loadDoc();clearLocalDoc();
 });
 ok('sparse valid documents have safe editable lists without dropping existing data', () => {
   const doc = normalizeDoc({ schemaVersion: 1, profile: { personal: { fullName: { en: 'Demo' } }, experience: [{id:'e1',title:{en:'Analyst'},company:{und:'ACME'}}] }, cvs:[{id:'v1'}] });

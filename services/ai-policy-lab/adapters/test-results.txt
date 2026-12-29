@@ -1,0 +1,25 @@
+test_ack_retry_vault_reconcile (test_verified_adapters.Test.test_ack_retry_vault_reconcile) ... ok
+test_bad_signature_parameters_duplicate_and_order (test_verified_adapters.Test.test_bad_signature_parameters_duplicate_and_order) ... ok
+test_cap_and_web_unavailable (test_verified_adapters.Test.test_cap_and_web_unavailable) ... ok
+test_concurrent_purchase_and_single_consume (test_verified_adapters.Test.test_concurrent_purchase_and_single_consume) ... ok
+test_disabled_no_external_calls (test_verified_adapters.Test.test_disabled_no_external_calls) ... ok
+test_existing_uid_web_shared_no_gateway (test_verified_adapters.Test.test_existing_uid_web_shared_no_gateway) ... ok
+test_google_exact_paths (test_verified_adapters.Test.test_google_exact_paths) ... ok
+test_intent_reuse_and_timestamp (test_verified_adapters.Test.test_intent_reuse_and_timestamp) ... ok
+test_issued_valid_after_policy_pause (test_verified_adapters.Test.test_issued_valid_after_policy_pause) ... ok
+test_multi_quantity_rejected (test_verified_adapters.Test.test_multi_quantity_rejected) ... ok
+test_nonconsumable_ack_and_pass_expiry (test_verified_adapters.Test.test_nonconsumable_ack_and_pass_expiry) ... ok
+test_notification_only_hint_and_known_token (test_verified_adapters.Test.test_notification_only_hint_and_known_token) ... ok
+test_play_pending_no_grant_then_verified_consume (test_verified_adapters.Test.test_play_pending_no_grant_then_verified_consume) ... ok
+test_revoke_refund_preserve_other_credit_and_no_resurrection (test_verified_adapters.Test.test_revoke_refund_preserve_other_credit_and_no_resurrection) ... ok
+test_rotation_unknown_key_and_stale_keys_fail_closed (test_verified_adapters.Test.test_rotation_unknown_key_and_stale_keys_fail_closed) ... ok
+test_transport_failure_sanitized_no_token (test_verified_adapters.Test.test_transport_failure_sanitized_no_token) ... ok
+test_valid_signature_wrong_account_or_placement_or_nonce (test_verified_adapters.Test.test_valid_signature_wrong_account_or_placement_or_nonce) ... ok
+test_verified_signature_replay_concurrent (test_verified_adapters.Test.test_verified_signature_replay_concurrent) ... ok
+test_voided_page_known_only_replay_and_bounds (test_verified_adapters.Test.test_voided_page_known_only_replay_and_bounds) ... ok
+test_wrong_account_unknown_offer_and_consumed_unseen (test_verified_adapters.Test.test_wrong_account_unknown_offer_and_consumed_unseen) ... ok
+
+----------------------------------------------------------------------
+Ran 20 tests in 0.123s
+
+OK

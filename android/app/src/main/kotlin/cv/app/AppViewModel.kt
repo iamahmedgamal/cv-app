@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import android.util.Base64
+import app.cv.pdf.FontPack
 import cv.core.PhotoMigration
 import cv.core.Backup
 import cv.core.CoverLetter
@@ -23,6 +24,8 @@ import cv.core.UndoStack
 import cv.core.Looks
 import cv.core.RenderSnapshot
 import cv.core.Resolver
+import cv.core.LayoutVersion
+import cv.core.VersionedResolver
 import cv.core.ResolvedCv
 import cv.core.SchemaInfo
 import java.io.File
@@ -46,6 +49,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 enum class SaveState { IDLE, SAVING, SAVED, FAILED }
+internal enum class CloudSyncState { IDLE, PENDING, SYNCING, SYNCED, RETRY, CONFLICT }
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     val strings = UiStrings(app)
@@ -53,19 +57,29 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val tokens: Tokens = Tokens.parse(tokensJson)
     val settings = Settings.of(app)
     /** Which local collection is being read, and the order a session change happens in. Guest until a session says otherwise. */
-    private val collections = SessionCollections(LocalCollectionRouter(app.filesDir))
+    private val collections = SessionCollections(LocalCollectionRouter(app.filesDir),writerToken=Any())
     private val deletionRecovery = DeletionRecovery(app.filesDir)
+    private val _recoveryRequired = MutableStateFlow(collections.recoveryRequired)
+    val recoveryRequired: StateFlow<Boolean> = _recoveryRequired.asStateFlow()
     @Volatile private var verifiedSessionUid: String? = null
     private val root: File get() = collections.root
     val store: FileCvStore get() = collections.cvs
     private val coverStore: CoverLetterStore get() = collections.covers
     val photos: PhotoStore get() = collections.photos
 
-    private val _doc = MutableStateFlow(store.load() ?: Edit.emptyDocument(settings.uiLang, strings.get(settings.uiLang, "ui.home.firstCvName")))
+    private fun knownNativeLayouts(d:CvDocument)=if(BuildConfig.CV_VERSIONED_EXPORT)
+        VersionedResolver.normalizeWorkspace(d,BuildConfig.CV_OFFLINE_LAB||collections.uid==null) else d
+    /** New view explicitly constructed by this native app; never guesses origin of other account CVs. */
+    internal fun pinNewNativeLayout(d:CvDocument,cvId:String)=if(BuildConfig.CV_VERSIONED_EXPORT)
+        VersionedResolver.pinNewNativeView(d,cvId)else d
+    private fun emptyCollection() = Edit.emptyDocument(settings.uiLang, strings.get(settings.uiLang, "ui.home.firstCvName")).let {
+        if(BuildConfig.CV_VERSIONED_EXPORT)VersionedResolver.pinNativeLocal(it)else it
+    }
+    private val _doc = MutableStateFlow(knownNativeLayouts(if (collections.recoveryRequired) emptyCollection() else store.load() ?: emptyCollection()))
     val doc: StateFlow<CvDocument> = _doc.asStateFlow()
     private val _save = MutableStateFlow(SaveState.IDLE)
     val saveState: StateFlow<SaveState> = _save.asStateFlow()
-    private val _covers = MutableStateFlow(coverStore.load())
+    private val _covers = MutableStateFlow(if(collections.recoveryRequired) emptyList() else coverStore.load())
     val covers: StateFlow<List<CoverLetter>> = _covers.asStateFlow()
     private val _uiLang = MutableStateFlow(settings.uiLang)
     val uiLang: StateFlow<String> = _uiLang.asStateFlow()
@@ -84,7 +98,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** One engine measurement, counters only: the PDF bytes are released as soon as they are read. */
     sealed interface MeasureState {
         object Busy : MeasureState
-        class Done(val pageCount: Int, val fitLevel: Int, val fitReached: Boolean, val uncovered: List<String>) : MeasureState
+        class Done(val pageCount: Int, val fitLevel: Int, val fitReached: Boolean, val uncovered: List<String>, val photoDropped: Boolean = false, val photoDroppedReason: String? = null) : MeasureState
         class Unavailable(val why: String) : MeasureState
         object Failed : MeasureState
     }
@@ -93,6 +107,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val measure: StateFlow<Map<String, MeasureState>> = _measure.asStateFlow()
     private val measureKey = HashMap<String, String>()
     private val measureLock = Mutex()
+    private val preparedPdf = PreparedPdfSlot()
+    internal fun pdfExportStamp(cvId: String) = PdfExportStamp(cvId, sessionEpoch, draftRevision, cvId in _fitOn.value)
+    internal fun stagePdf(stamp: PdfExportStamp, rendered: cv.core.PdfResult) = preparedPdf.stage(stamp, pdfExportStamp(stamp.cvId), rendered)
+    internal fun hasPreparedPdf(cvId: String) = preparedPdf.hasPending(pdfExportStamp(cvId))
+    internal fun takePreparedPdf(cvId: String) = preparedPdf.take(pdfExportStamp(cvId))
+    internal fun cancelPreparedPdf() = preparedPdf.clear()
+
 
     /**
      * Measure [cvId] once per (document, fit switch) and share the answer: the preview's FitPanel and the hidden-pane
@@ -113,7 +134,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val r = withContext(Dispatchers.Default) {
                     Engines.pdf.renderPdf(resolved(cvId), PdfOptions(if (on) "auto" else "none", 1))
                 }
-                MeasureState.Done(r.pageCount, r.fitLevel, r.fitReached, r.uncoveredChars)
+                MeasureState.Done(r.pageCount, r.fitLevel, r.fitReached, r.uncoveredChars, r.photoDropped, r.photoDroppedReason)
             } catch (e: app.cv.pdf.PdfUnavailableException) {
                 MeasureState.Unavailable(e.message ?: "")
             } catch (c: kotlinx.coroutines.CancellationException) {
@@ -149,11 +170,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val versionsTick: StateFlow<Int> = _versionsTick.asStateFlow()
 
     private var saveJob: Job? = null
-    private val persistenceLock = Any()
+    private val persistenceLock = CollectionWriteGate.lock
     @Volatile private var sessionEpoch = 0L
     @Volatile private var draftRevision = 0L
     private var persistedRevision = 0L
-    @Volatile private var trashRevision = 0L
     @Volatile private var snapRevision = 0L
     @Volatile private var coverRevision = 0L
     private val lastSnapshot = HashMap<String, Long>()
@@ -171,7 +191,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun undoEdit() { if (!undo.canUndo) return; applyHistory(undo.undo()) }
     fun redoEdit() { if (!undo.canRedo) return; applyHistory(undo.redo()) }
     private fun applyHistory(d: CvDocument) = synchronized(persistenceLock) {
-        _doc.value = d; lastEditAt = 0L; undoFlags(); writeDraft(d)
+        if(!currentWriter()) return
+        val safe=knownNativeLayouts(d)
+        _doc.value = safe; lastEditAt = 0L; undoFlags(); writeDraft(safe)
         d.cvs.forEach { dirtyCvs.add(it.id) }
         scheduleSave()
     }
@@ -183,7 +205,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val revision = ++draftRevision
         viewModelScope.launch(Dispatchers.IO) {
             synchronized(persistenceLock) {
-                if (epoch == sessionEpoch && revision == draftRevision && revision > persistedRevision) runCatching { cv.core.Draft.write(target, d) }
+                if (epoch == sessionEpoch && revision == draftRevision && revision > persistedRevision && currentWriter()) runCatching { cv.core.Draft.write(target, d) }
             }
         }
     }
@@ -191,34 +213,40 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // ---- trash (30 days) and named snapshots, app-only files
     private val trashFile: File get() = File(root, "trash.json")
     private val snapFile: File get() = File(root, "snapshots.json")
-    private val _trash = MutableStateFlow(try { if (trashFile.exists()) HistoryCodec.purge(HistoryCodec.decodeTrash(trashFile.readText()), System.currentTimeMillis()) else emptyList() } catch (_: Exception) { emptyList() })
+    private val _trash = MutableStateFlow(try { if (!collections.recoveryRequired && trashFile.exists()) HistoryCodec.purge(HistoryCodec.decodeTrash(trashFile.readText()), System.currentTimeMillis()) else emptyList() } catch (_: Exception) { emptyList() })
     val trash: StateFlow<List<TrashedCv>> = _trash.asStateFlow()
-    private val _snaps = MutableStateFlow(try { if (snapFile.exists()) HistoryCodec.decodeSnapshots(snapFile.readText()) else emptyList() } catch (_: Exception) { emptyList() })
+    private val _snaps = MutableStateFlow(try { if (!collections.recoveryRequired && snapFile.exists()) HistoryCodec.decodeSnapshots(snapFile.readText()) else emptyList() } catch (_: Exception) { emptyList() })
     val snapshots: StateFlow<List<NamedSnapshot>> = _snaps.asStateFlow()
-    private fun persistTrash() {
-        val l = _trash.value; val target = trashFile; val epoch = sessionEpoch; val rev = ++trashRevision
-        viewModelScope.launch(Dispatchers.IO) { synchronized(persistenceLock) {
-            if (epoch == sessionEpoch && rev == trashRevision) runCatching { atomicWrite(target, HistoryCodec.encodeTrash(l)) }
-        } }
-    }
     private fun persistSnaps() {
         val l = _snaps.value; val target = snapFile; val epoch = sessionEpoch; val rev = ++snapRevision
         viewModelScope.launch(Dispatchers.IO) { synchronized(persistenceLock) {
-            if (epoch == sessionEpoch && rev == snapRevision) runCatching { atomicWrite(target, HistoryCodec.encodeSnapshots(l)) }
+            if (epoch == sessionEpoch && rev == snapRevision && currentWriter()) runCatching { atomicWrite(target, HistoryCodec.encodeSnapshots(l)) }
         } }
     }
 
-    fun deleteCv(cvId: String) {
-        val cv = _doc.value.cvs.firstOrNull { it.id == cvId } ?: return
-        if (_doc.value.cvs.size <= 1) return
-        _trash.value = HistoryCodec.purge(_trash.value, System.currentTimeMillis()) + TrashedCv(cvId, System.currentTimeMillis(), cv)
-        persistTrash()
-        edit(null) { Edit.deleteCv(it, cvId) }
-    }
-    fun restoreFromTrash(cvId: String) {
-        val e = HistoryCodec.purge(_trash.value, System.currentTimeMillis()).firstOrNull { it.id == cvId } ?: return
-        _trash.value = _trash.value.filter { it.id != cvId }; persistTrash()
-        edit(cvId) { d -> d.copy(cvs = d.cvs.filter { it.id != e.cv.id } + e.cv) }
+    // No asynchronous trash removal or cloud-delete intent may precede a durable recoverable copy.
+    fun deleteCv(cvId: String) { changeTrash(cvId,false) }
+    fun restoreFromTrash(cvId: String) { changeTrash(cvId,true) }
+    private fun changeTrash(cvId:String,restore:Boolean):Unit=synchronized(persistenceLock) {
+        if(!currentWriter())return
+        if(!restore&&(_doc.value.cvs.size<=1||_doc.value.cvs.none { it.id==cvId }))return
+        if(restore&&HistoryCodec.purge(_trash.value,System.currentTimeMillis()).none { it.id==cvId })return
+        try{
+            // Recovery rolls back to this exact latest draft even if its ordinary autosave has not run.
+            if(needsSessionFlush(draftRevision,persistedRevision))cv.core.Draft.write(root,_doc.value)
+            // The collection generation will change; flush other pending local edits before invalidating callbacks.
+            if(coverRevision>0)coverStore.save(_covers.value)
+            if(snapRevision>0)atomicWrite(snapFile,HistoryCodec.encodeSnapshots(_snaps.value))
+            store.trashTransaction(_doc.value,cvId,restore)
+        }catch(_:Exception){
+            if(File(root,RestoreJournalV2.PENDING).exists())blockStorage() else _save.value=SaveState.FAILED
+            return
+        }
+        // Commit succeeded. Reopen under the same lease; stale editor, sync and draft completions cannot apply.
+        saveJob?.cancel(); cancelAutoSyncLocked(); sessionEpoch++
+        if(!collections.reopen()){blockStorage();return}
+        loadCurrentCollection()
+        if(!_recoveryRequired.value) { _save.value=SaveState.SAVED; syncInBackground(verifiedSessionUid) }
     }
     fun takeSnapshot(cvId: String, name: String) {
         val cv = _doc.value.cvs.firstOrNull { it.id == cvId } ?: return
@@ -233,8 +261,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         // recover an unsaved draft left by a crash or kill within the autosave debounce
-        cv.core.Draft.recover(root, store.load())?.let { _doc.value = it; store.save(it, null) }
-        migratePhoto()
+        if (!collections.recoveryRequired) {
+            try { recoverDraft(); migratePhoto() } catch (_: Exception) { blockStorage() }
+        }
         // A first launch shows a placeholder CV but does not write it: the store stays empty until the person edits
         // something. A saved placeholder is a CV this device claims to own, and every install creates its first CV
         // with the same id ("cv1"), so on a first sync the placeholder would meet the account's own first CV under
@@ -247,6 +276,39 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * that cannot be read is left exactly as it is, so the photo keeps printing on this device and nothing is deleted:
      * every failure here lands on the state we were already in.
      */
+    private fun recoverDraft() {
+        val draft = File(root, cv.core.Draft.FILE)
+        if (!draft.exists()) return
+        if (!draft.isFile) throw java.io.IOException("Draft recovery required")
+        val value = cv.core.Codec.parseDocument(draft.readText(Charsets.UTF_8))
+        val persisted = store.load()
+        if (value != persisted) store.save(value, null)
+        if (!draft.delete()) throw java.io.IOException("Could not retire recovered draft")
+        _doc.value = knownNativeLayouts(store.load() ?: value)
+    }
+
+    private fun currentWriter():Boolean {
+        if(_recoveryRequired.value)return false
+        return try { store.assertCurrent(); true } catch(_:java.io.IOException){blockStorage();false}
+    }
+    override fun onCleared() {
+        synchronized(persistenceLock) {
+            // Release collection only after an unsaved local edit is safely handed to the next process/session.
+            if(currentWriter() && needsSessionFlush(draftRevision,persistedRevision)) {
+                runCatching { cv.core.Draft.write(root,_doc.value) }
+            }
+            cancelAutoSyncLocked()
+            collections.close()
+        }
+        super.onCleared()
+    }
+
+    private fun blockStorage() {
+        collections.requireRecovery()
+        _recoveryRequired.value = true
+        _save.value = SaveState.FAILED
+    }
+
     private fun migratePhoto() {
         val ref = _doc.value.profile.personal.photo ?: return
         if (!PhotoMigration.needsConverting(ref)) return
@@ -280,37 +342,64 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun onSession(verifiedUid: String?) {
         synchronized(persistenceLock) {
             verifiedSessionUid = verifiedUid
-            // While the verified account is awaiting auth deletion, never open its wiped collection again.
             val routeUid = verifiedUid?.takeUnless { deletionRecovery.pending(it) }
             if (routeUid == collections.uid) return
             saveJob?.cancel()
-            syncScope?.cancel(); syncScope = null
+            cancelAutoSyncLocked()
             sessionEpoch++
-            collections.switchTo(routeUid) { left ->
-                // Flush the old collection, including any app-only history queued on the IO dispatcher.
-                if (left.load() != null || draftRevision > 0) {
-                    left.save(_doc.value, null)
-                    cv.core.Draft.clear(root)
+            try {
+                collections.switchTo(routeUid) { left ->
+                    if (needsSessionFlush(draftRevision, persistedRevision)) {
+                        // The last uncommitted edit is durable before touching the stored document.
+                        cv.core.Draft.write(root,_doc.value)
+                        left.save(_doc.value, null)
+                        cv.core.Draft.clear(root)
+                    }
+                    if (coverRevision > 0) coverStore.save(_covers.value)
+                    if (snapRevision > 0) atomicWrite(snapFile, HistoryCodec.encodeSnapshots(_snaps.value))
                 }
-                if (coverRevision > 0) coverStore.save(_covers.value)
-                if (trashRevision > 0) atomicWrite(trashFile, HistoryCodec.encodeTrash(_trash.value))
-                if (snapRevision > 0) atomicWrite(snapFile, HistoryCodec.encodeSnapshots(_snaps.value))
+            } catch (_: Exception) {
+                // A failed outgoing flush leaves the old collection and memory intact, but never displays it under a new UID.
+                _recoveryRequired.value=true; _save.value=SaveState.FAILED
+                return
             }
-            draftRevision = 0; persistedRevision = 0; trashRevision = 0; snapRevision = 0; coverRevision = 0
-            _doc.value = store.load() ?: Edit.emptyDocument(settings.uiLang, strings.get(settings.uiLang, "ui.home.firstCvName"))
-            cv.core.Draft.recover(root, store.load())?.let { _doc.value = it; store.save(it, null) }
+            loadCurrentCollection()
+        }
+    }
+
+    private fun loadCurrentCollection() {
+        draftRevision = 0; persistedRevision = 0; snapRevision = 0; coverRevision = 0
+        _recoveryRequired.value=collections.recoveryRequired
+        if(collections.recoveryRequired) {
+            _doc.value=knownNativeLayouts(emptyCollection());_covers.value=emptyList();_trash.value=emptyList();_snaps.value=emptyList()
+        } else try {
+            _doc.value = knownNativeLayouts(store.load() ?: emptyCollection())
+            recoverDraft()
             _covers.value = coverStore.load()
             _trash.value = runCatching { if (trashFile.exists()) HistoryCodec.purge(HistoryCodec.decodeTrash(trashFile.readText()), System.currentTimeMillis()) else emptyList() }.getOrDefault(emptyList())
             _snaps.value = runCatching { if (snapFile.exists()) HistoryCodec.decodeSnapshots(snapFile.readText()) else emptyList() }.getOrDefault(emptyList())
-            undo.reset(_doc.value); undoFlags(); lastEditAt = 0
-            dirtyCvs.clear(); lastSnapshot.clear(); _fitOn.value = emptySet(); _pages.value = emptyMap(); _measure.value = emptyMap(); measureKey.clear()
-            _versionsTick.value++; _save.value = SaveState.IDLE
+        } catch (_: Exception) { blockStorage() }
+        undo.reset(_doc.value); undoFlags(); lastEditAt = 0
+        dirtyCvs.clear(); lastSnapshot.clear(); _fitOn.value = emptySet(); _pages.value = emptyMap(); _measure.value = emptyMap(); measureKey.clear()
+        _versionsTick.value++; _save.value = if(_recoveryRequired.value) SaveState.FAILED else SaveState.IDLE
+    }
+
+    fun retryStorageRecovery() = synchronized(persistenceLock) {
+        val routeUid=verifiedSessionUid?.takeUnless { deletionRecovery.pending(it) }
+        if (routeUid!=collections.uid) onSession(verifiedSessionUid)
+        else if(collections.recoveryRequired) {
+            if(collections.reopen()) { cancelAutoSyncLocked(); sessionEpoch++; loadCurrentCollection(); syncInBackground(verifiedSessionUid) }
+        } else if(_recoveryRequired.value) {
+            // A session flush did not finish, and the user returned to that same identity.
+            _recoveryRequired.value=false
+            if(needsSessionFlush(draftRevision,persistedRevision)) scheduleSave()
         }
     }
 
     fun edit(changedCv: String? = null, f: (CvDocument) -> CvDocument): Unit = synchronized(persistenceLock) {
+        if (!currentWriter()) return
         val before = _doc.value
-        val next = f(before)
+        val next = knownNativeLayouts(f(before))
         val now = System.currentTimeMillis()
         if (now - lastEditAt > 1200) undo.push(next) else undo.replaceCurrent(next)
         lastEditAt = now; undoFlags()
@@ -325,10 +414,32 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (changedCv != null) restyleBlock(before, next, changedCv)
     }
 
+    /** A reviewed voice item cannot cross account/session boundaries or race a changed CV.
+     * Durably journal the complete new document before updating UI; never publish partial fields. */
+    internal data class VoiceDraftStamp(val epoch:Long,val revision:Long,val uid:String?,val document:CvDocument)
+    internal fun voiceDraftStamp():VoiceDraftStamp? = synchronized(persistenceLock) {
+        if(!currentWriter())null else VoiceDraftStamp(sessionEpoch,draftRevision,collections.uid,_doc.value)
+    }
+    internal suspend fun commitVoiceDraft(stamp:VoiceDraftStamp,kind:String,locale:String,values:Map<String,String>,confirmed:Boolean,cvId:String?,sectionId:String?):Boolean = withContext(Dispatchers.IO) {
+        synchronized(persistenceLock) {
+            if(!currentWriter()||sessionEpoch!=stamp.epoch||draftRevision!=stamp.revision||collections.uid!=stamp.uid||_doc.value!=stamp.document)return@synchronized false
+            val raw=VoiceDraftRules.addReviewed(stamp.document,kind,locale,values,confirmed,cvId,sectionId)?:return@synchronized false
+            val next=knownNativeLayouts(raw)
+            try { cv.core.Draft.write(root,next) } catch(_:Exception){ _save.value=SaveState.FAILED;return@synchronized false }
+            // Previous asynchronous writer revisions are obsolete after this journal commit.
+            draftRevision++
+            undo.push(next);lastEditAt=0L;undoFlags()
+            _doc.value=next
+            for(view in next.cvs)if(stamp.document.cvs.firstOrNull{it.id==view.id}!=view)dirtyCvs.add(view.id)
+            scheduleSave()
+            true
+        }
+    }
+
     /** The document values a render block is derived from, apart from the fit level, which the measurement owns. */
     private fun blockInputs(cv: CvView): List<Any?> = listOf(
         cv.templateId, cv.page, cv.locale,
-        cv.style?.get("margins"), cv.style?.get("accent"), cv.style?.get("fontSizeScale"),
+        cv.style?.get("margins"), cv.style?.get("accent"), cv.style?.get("fontSizeScale"), cv.style?.get("layoutVersion"), cv.style?.get("variant"),
     )
 
     /**
@@ -370,6 +481,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** A write that is not a user edit (the render snapshot follows the measurement), so it must not add an undo step. */
     private fun writeWithoutUndo(next: CvDocument, changedCv: String?) = synchronized(persistenceLock) {
+        if(!currentWriter()) return
         _doc.value = next
         if (changedCv != null) dirtyCvs.add(changedCv)
         writeDraft(next)
@@ -386,14 +498,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private data class SaveTarget(val doc: CvDocument, val store: FileCvStore, val dir: File, val epoch: Long, val revision: Long, val due: List<String>)
-    private suspend fun flushNow() {
+    private suspend fun flushNow(queueCloud: Boolean = true) {
         val now = System.currentTimeMillis()
         val pending = synchronized(persistenceLock) {
             SaveTarget(_doc.value, store, root, sessionEpoch, draftRevision, dirtyCvs.filter { now - (lastSnapshot[it] ?: 0L) > 120_000 })
         }
         try {
             val written = withContext(Dispatchers.IO) { synchronized(persistenceLock) {
-                if (pending.epoch != sessionEpoch || pending.revision != draftRevision) false else {
+                if (pending.epoch != sessionEpoch || pending.revision != draftRevision || !currentWriter()) false else {
                     if (pending.revision > 0 || pending.store.load() != null) {
                         pending.store.save(pending.doc, null)
                         pending.due.forEach { pending.store.save(pending.doc, it) }
@@ -408,6 +520,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 pending.due.forEach { lastSnapshot[it] = now; dirtyCvs.remove(it) }
                 if (pending.due.isNotEmpty()) _versionsTick.value++
                 _save.value = SaveState.SAVED
+                if (queueCloud) syncInBackground(verifiedSessionUid)
             }
         } catch (e: kotlinx.coroutines.CancellationException) { throw e }
         catch (e: Exception) { if (pending.epoch == sessionEpoch) _save.value = SaveState.FAILED }
@@ -418,11 +531,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val snapshot = _doc.value; val target = store; val epoch = sessionEpoch; val rev = draftRevision
         viewModelScope.launch {
             val written = try { withContext(Dispatchers.IO) { synchronized(persistenceLock) {
-                if (epoch != sessionEpoch || rev != draftRevision) false else { target.save(snapshot, cvId); true }
+                if (epoch != sessionEpoch || rev != draftRevision || !currentWriter()) false else { target.save(snapshot, cvId); true }
             } } } catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (e: Exception) { if (epoch == sessionEpoch) _save.value = SaveState.FAILED; false }
-            if (written && epoch == sessionEpoch && rev == draftRevision) {
-                lastSnapshot[cvId] = System.currentTimeMillis(); dirtyCvs.remove(cvId); _versionsTick.value++
+            synchronized(persistenceLock) {
+                if (written && epoch == sessionEpoch && rev == draftRevision) {
+                    lastSnapshot[cvId] = System.currentTimeMillis(); dirtyCvs.remove(cvId); _versionsTick.value++
+                    syncInBackground(verifiedSessionUid)
+                }
             }
         }
     }
@@ -431,12 +547,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun restoreVersion(cvId: String, id: Long) {
         saveJob?.cancel()
         synchronized(persistenceLock) {
+            if(!currentWriter()) return
             val d = store.restore(cvId, id) ?: return
             draftRevision++
             persistedRevision = draftRevision
             cv.core.Draft.clear(root)
             undo.push(d); undoFlags(); lastEditAt = 0L
             _doc.value = d; _versionsTick.value++; _save.value = SaveState.SAVED
+            syncInBackground(verifiedSessionUid)
         }
     }
 
@@ -453,7 +571,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // Consent follows the verified, isolated account collection, never the old device-global ownership record.
     // Upgraded users give explicit consent again; their legacy metadata and all guest/account files remain untouched.
     private fun currentOwnership(uid: String?): LocalOwnershipStore? =
-        uid?.takeIf { it == collections.uid }?.let { LocalOwnershipStore(root) }
+        uid?.takeIf { !_recoveryRequired.value && it == collections.uid && it == verifiedSessionUid }?.let { LocalOwnershipStore(root) }
 
     /** The app shell sets this to build the signed-in account's remote store. Null means this build has no transport. */
     var remoteFor: ((String) -> RemoteStore)? = null
@@ -474,10 +592,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** One tick bound to the consent and epoch captured together; a queued tick cannot fall back to guest. */
-    suspend fun syncNow(uid: String?): Boolean {
+    suspend fun syncNow(uid: String?): Boolean = syncNowChecked(uid, null)
+
+    private suspend fun syncNowChecked(uid: String?, requiredEpoch: Long?): Boolean {
         val factory = remoteFor ?: return false
         if (uid == null) return false
         val (epoch, consent) = synchronized(persistenceLock) {
+            if (requiredEpoch != null && sessionEpoch != requiredEpoch) return false
             val owner = currentOwnership(uid) ?: return false
             val value = runCatching { owner.read() }.getOrNull() ?: return false
             if (!value.permitsUpload(uid)) return false
@@ -487,13 +608,87 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private var syncScope: kotlinx.coroutines.CoroutineScope? = null
+    private var autoSyncWorker: Job? = null
+    private val autoSyncQueue = AutoSyncQueue()
+    private val _cloudSync = MutableStateFlow(CloudSyncState.IDLE)
+    internal val cloudSync: StateFlow<CloudSyncState> = _cloudSync.asStateFlow()
 
-    /** Fire a tick without blocking the caller. The tick itself refuses to upload without a claimed owner. */
-    fun syncInBackground(uid: String?) {
-        if (uid == null || remoteFor == null) return
-        val scope = syncScope ?: kotlinx.coroutines.CoroutineScope(
-            kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).also { syncScope = it }
-        scope.launch { runCatching { syncNow(uid) } }
+    private fun cancelAutoSyncLocked() {
+        syncScope?.cancel()
+        syncScope = null
+        autoSyncWorker = null
+        autoSyncQueue.invalidateLease()
+        _cloudSync.value = CloudSyncState.IDLE
+    }
+
+    private fun isSyncAuthorityCurrent(ticket: AutoSyncQueue.Authority): Boolean =
+        ticket.epoch == sessionEpoch && verifiedSessionUid == ticket.uid && collections.uid == ticket.uid &&
+            remoteFor != null && maySync(ticket.uid)
+
+    // Foreground refresh and durable saves share one queue. A sync's own flush never queues another sync.
+    fun resumeSync() = syncInBackground(verifiedSessionUid)
+
+    fun syncInBackground(uid: String?, userRetry: Boolean = false) {
+        synchronized(persistenceLock) {
+            if (uid == null || remoteFor == null || !maySync(uid)) return
+            if (_cloudSync.value == CloudSyncState.CONFLICT && !userRetry) return
+            val ticket = AutoSyncQueue.Authority(uid, sessionEpoch)
+            autoSyncQueue.request(ticket, android.os.SystemClock.elapsedRealtime())
+            if (_cloudSync.value != CloudSyncState.SYNCING) _cloudSync.value = CloudSyncState.PENDING
+            if (autoSyncWorker != null) return
+            val scope = syncScope ?: kotlinx.coroutines.CoroutineScope(
+                kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).also { syncScope = it }
+            autoSyncWorker = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) { drainAutoSync(ticket) }
+            autoSyncWorker?.start()
+        }
+    }
+
+    private suspend fun drainAutoSync(ticket: AutoSyncQueue.Authority) {
+        while (true) {
+            val wait = synchronized(persistenceLock) {
+                if (!isSyncAuthorityCurrent(ticket)) {
+                    if (ticket.epoch == sessionEpoch) autoSyncWorker = null
+                    return
+                }
+                val next = autoSyncQueue.waitMs(ticket, android.os.SystemClock.elapsedRealtime())
+                if (next == null) {
+                    autoSyncWorker = null
+                    return
+                }
+                next
+            }
+            if (wait > 0) delay(wait)
+            val started = synchronized(persistenceLock) {
+                if (!isSyncAuthorityCurrent(ticket)) {
+                    if (ticket.epoch == sessionEpoch) autoSyncWorker = null
+                    return
+                }
+                autoSyncQueue.begin(ticket, android.os.SystemClock.elapsedRealtime()).also {
+                    if (it) _cloudSync.value = CloudSyncState.SYNCING
+                }
+            }
+            if (!started) continue
+            val result = try {
+                if (syncNowChecked(ticket.uid, ticket.epoch)) CloudSyncState.SYNCED else CloudSyncState.RETRY
+            } catch (c: kotlinx.coroutines.CancellationException) {
+                throw c
+            } catch (e: Exception) {
+                // Firestore Tasks.await can wrap an atomic/CAS conflict in an execution exception.
+                val conflict = generateSequence<Throwable>(e) { it.cause }.take(8).any {
+                    it is cv.core.NativeSyncConflict || it is cv.core.AccountDeletedException
+                }
+                if (conflict) CloudSyncState.CONFLICT else CloudSyncState.RETRY
+            }
+            synchronized(persistenceLock) {
+                if (!isSyncAuthorityCurrent(ticket)) {
+                    if (ticket.epoch == sessionEpoch) autoSyncWorker = null
+                    return
+                }
+                if (result == CloudSyncState.CONFLICT) autoSyncQueue.discardPending(ticket)
+                val queued = autoSyncQueue.waitMs(ticket, android.os.SystemClock.elapsedRealtime()) != null
+                _cloudSync.value = if (queued) CloudSyncState.PENDING else result
+            }
+        }
     }
 
     /**
@@ -516,9 +711,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun deletionPending(uid: String): Boolean = deletionRecovery.pending(uid)
     fun finishAuthDeletion(uid: String, success: Boolean) = deletionRecovery.authFinished(uid, success)
 
-    suspend fun deleteAccount(uid: String): cv.core.WipeResult {
+    suspend fun deleteAccount(uid: String): cv.core.WipeResult = syncLock.withLock { deleteAccountLocked(uid) }
+    private suspend fun deleteAccountLocked(uid: String): cv.core.WipeResult {
         val (target, epoch) = synchronized(persistenceLock) {
-            require(verifiedSessionUid == uid) { "Account session changed" }
+            require(!_recoveryRequired.value && verifiedSessionUid == uid) { "Account session changed or local recovery required" }
             // The destructive cloud + local phase already completed. Retrying is auth-only.
             if (deletionRecovery.pending(uid)) return cv.core.WipeResult(0, 0)
             require(collections.uid == uid) { "Account collection changed" }
@@ -532,18 +728,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         synchronized(persistenceLock) {
             // The network completed for the captured account, never delete the new session's files.
             if (sessionEpoch == epoch) {
-                saveJob?.cancel(); syncScope?.cancel(); syncScope = null
+                saveJob?.cancel(); cancelAutoSyncLocked()
                 sessionEpoch++
                 check(target.deleteRecursively()) { "Could not remove local account data" }
                 deletionRecovery.dataWiped(uid)
                 collections.switchTo(null) { }
-                _doc.value = store.load() ?: Edit.emptyDocument(settings.uiLang, strings.get(settings.uiLang, "ui.home.firstCvName"))
+                _doc.value = knownNativeLayouts(store.load() ?: Edit.emptyDocument(settings.uiLang, strings.get(settings.uiLang, "ui.home.firstCvName")))
                 _covers.value = coverStore.load()
                 _trash.value = runCatching { if (trashFile.exists()) HistoryCodec.decodeTrash(trashFile.readText()) else emptyList() }.getOrDefault(emptyList())
                 _snaps.value = runCatching { if (snapFile.exists()) HistoryCodec.decodeSnapshots(snapFile.readText()) else emptyList() }.getOrDefault(emptyList())
                 undo.reset(_doc.value); undoFlags(); lastEditAt = 0
                 dirtyCvs.clear(); lastSnapshot.clear(); _fitOn.value = emptySet(); _pages.value = emptyMap(); _measure.value = emptyMap(); measureKey.clear()
-                draftRevision = 0; persistedRevision = 0; trashRevision = 0; snapRevision = 0; coverRevision = 0
+                draftRevision = 0; persistedRevision = 0; snapRevision = 0; coverRevision = 0
                 _save.value = SaveState.SAVED
             } else {
                 check(target != root && target.deleteRecursively()) { "Could not remove the deleted account's local data" }
@@ -553,12 +749,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return result
     }
 
-    private val syncLock = Mutex()
+    private val syncLock = CollectionWriteGate.syncLock
     suspend fun syncOnce(remote: RemoteStore, authenticatedUid: String?, ownership: SyncOwnership): Boolean =
         syncLock.withLock { syncOnceLocked(remote, authenticatedUid, ownership) }
 
     private suspend fun syncOnceLocked(remote: RemoteStore, authenticatedUid: String?, ownership: SyncOwnership, expectedEpoch: Long? = null): Boolean {
-        if (!ownership.permitsUpload(authenticatedUid)) return false
+        if (_recoveryRequired.value || !ownership.permitsUpload(authenticatedUid)) return false
         val epoch = sessionEpoch
         if (expectedEpoch != null && (epoch != expectedEpoch || collections.uid != authenticatedUid)) return false
         val target = store; val revision = draftRevision
@@ -566,10 +762,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (collections.uid != null && collections.uid != authenticatedUid) return false
         // What the person typed lives in memory until the autosave debounce fires. A merge that read the store first
         // would not see it and would write back a document without it, so the tick flushes before it reads.
-        flushNow()
+        flushNow(queueCloud = false)
         return withContext(Dispatchers.IO) {
             val state = synchronized(persistenceLock) {
-                if (epoch != sessionEpoch || revision != draftRevision) return@withContext false
+                if (epoch != sessionEpoch || revision != draftRevision || persistedRevision!=revision || !currentWriter()) return@withContext false
                 val meta = target.syncMeta()
                 SyncState(
                 // An empty store is an empty document, not a document with one placeholder CV: a placeholder would
@@ -579,13 +775,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 profileChangedAt = meta.profileChangedAt,
                 deletedAt = meta.deletedAt,
                 base = meta.base,
+                explicitDeleteIds=meta.explicitDeleteIds,
+                agreedCvDigests=meta.agreedCvDigests,
+                agreedProfileDigest=meta.agreedProfileDigest,
                 )
             }
             val merged = SyncEngine.tick(state, remote)
             synchronized(persistenceLock) {
-            if (epoch != sessionEpoch || revision != draftRevision) return@withContext false
+            if (epoch != sessionEpoch || revision != draftRevision || !currentWriter()) return@withContext false
             target.applyMerged(merged)
-            _doc.value = target.load() ?: _doc.value
+            _doc.value = knownNativeLayouts(target.load() ?: _doc.value)
             // The merge replaces the document with something this device did not type. Undoing across that boundary
             // would put a pre-sync copy back on the screen and make the CVs that just arrived from another device look
             // like a local edit of this one - and the next tick would then have to fight the undo. The merged document
@@ -619,6 +818,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         getApplication<Application>().assets.open("pdf/template.typ").bufferedReader().use { it.readText() }
     }
 
+    private val layoutSources: Map<String,String> by lazy {
+        if(BuildConfig.CV_VERSIONED_EXPORT) LayoutVersion.hashes.mapValues{(id,hash)->
+            getApplication<Application>().assets.open("$id.typ").bufferedReader().use{it.readText()}.also { source ->
+                check(FontPack.sha256(source.toByteArray(Charsets.UTF_8))==hash){"Layout hash mismatch"}
+            }
+        } else emptyMap()
+    }
+
     private val pageMm: Map<String, Pair<Double, Double>> by lazy {
         val page = kotlinx.serialization.json.Json.parseToJsonElement(tokensJson).jsonObject["page"]?.jsonObject ?: return@lazy emptyMap()
         val out = LinkedHashMap<String, Pair<Double, Double>>()
@@ -634,12 +841,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** The block this CV would render with at [level]; null when the template cannot be read as expected, and then nothing is written. */
     fun snapshotFor(cv: CvView, level: Int): kotlinx.serialization.json.JsonObject? {
         fun styleStr(k: String): String? = (cv.style?.get(k) as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull
-        val accent = styleStr("accent") ?: tokens.templateColours[cv.templateId] ?: "#141414"
+        val route = if(BuildConfig.CV_VERSIONED_EXPORT) VersionedResolver.route(cv) else null
+        if(BuildConfig.CV_VERSIONED_EXPORT && route !is LayoutVersion.Route.Selected)return null
+        val selected=route as? LayoutVersion.Route.Selected
+        val colours=if(selected!=null)LayoutVersion.colours(selected)else tokens.templateColours
+        val accent = styleStr("accent") ?: colours[cv.templateId] ?: "#141414"
+        val source=if(selected!=null)layoutSources.getValue(selected.version)else templateText
         val scale = styleStr("fontSizeScale")?.toDoubleOrNull() ?: 1.0
         return RenderSnapshot.build(
-            templateText = templateText, lookId = cv.templateId, marginsKey = styleStr("margins") ?: "normal",
+            templateText = source, lookId = cv.templateId, marginsKey = styleStr("margins") ?: "normal",
             level = level, footer = false, dir = dirOf(cv.locale), fontSizeScale = scale, accent = accent,
-            templateHash = app.cv.pdf.PdfBundle.TEMPLATE_SHA_PREFIX, page = cv.page ?: "A4", pageMm = pageMm,
+            templateHash = selected?.sha256?.take(12) ?: app.cv.pdf.PdfBundle.TEMPLATE_SHA_PREFIX, page = cv.page ?: "A4", pageMm = pageMm, variant=selected?.variant ?: "a",
         )
     }
 
@@ -650,13 +862,32 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun applyTemplate(cvId: String, templateId: String) {
         val cv = _doc.value.cvs.firstOrNull { it.id == cvId } ?: return
-        val next = cv.copy(templateId = templateId)
+        val route=if(BuildConfig.CV_VERSIONED_EXPORT)VersionedResolver.route(cv) as? LayoutVersion.Route.Selected else null
+        if(BuildConfig.CV_VERSIONED_EXPORT && route==null){
+            if(templateId in LayoutVersion.templateIds)edit(cvId){d->d.copy(cvs=d.cvs.map{if(it.id==cvId)it.copy(templateId=templateId,render=null,style=layoutStyle(it,"choice-required","a").let{kotlinx.serialization.json.JsonObject(it.filterKeys{k->k!="variant"})})else it})}
+            return
+        }
+        val style=if(route!=null) layoutStyle(cv,route.version,route.variant) else cv.style
+        val next = cv.copy(templateId = templateId, style=style, render=if(route!=null)null else cv.render)
         val block = snapshotFor(next, RenderSnapshot.levelOf(cv.render) ?: 0)
-        edit(cvId) { Edit.setTemplate(it, cvId, templateId, block) }
+        if(route!=null && block!=null) edit(cvId){d->d.copy(cvs=d.cvs.map{if(it.id==cvId)next.copy(render=block)else it})}
+        else if(!BuildConfig.CV_VERSIONED_EXPORT)edit(cvId) { Edit.setTemplate(it, cvId, templateId, block) }
     }
 
-    fun resolved(cvId: String): ResolvedCv =
-        Resolver.resolve(_doc.value, cvId, strings.locales, strings.catalogs, templateColours = tokens.templateColours)
+    private fun layoutStyle(cv: CvView, version: String, variant: String) = kotlinx.serialization.json.JsonObject(
+        (cv.style ?: kotlinx.serialization.json.JsonObject(emptyMap()))+mapOf("layoutVersion" to kotlinx.serialization.json.JsonPrimitive(version),"variant" to kotlinx.serialization.json.JsonPrimitive(variant))
+    )
+    fun chooseLayout(cvId:String,version:String,variant:String) {
+        if(!BuildConfig.CV_VERSIONED_EXPORT || version !in LayoutVersion.hashes || variant !in setOf("a","b") || (version=="native-legacy"&&variant!="a"))return
+        val old=_doc.value.cvs.firstOrNull{it.id==cvId}?:return
+        val next=old.copy(style=layoutStyle(old,version,variant),render=null)
+        val block=snapshotFor(next,RenderSnapshot.levelOf(old.render)?:0)?:return
+        edit(cvId){d->d.copy(cvs=d.cvs.map{if(it.id==cvId)next.copy(render=block)else it})}
+    }
+    private fun resolveDocument(d:CvDocument,cvId:String):ResolvedCv =
+        if(BuildConfig.CV_VERSIONED_EXPORT)VersionedResolver.resolve(d,cvId,strings.locales,strings.catalogs,tokens.templateColours)
+        else Resolver.resolve(d,cvId,strings.locales,strings.catalogs,templateColours=tokens.templateColours,templateColoursB=tokens.templateColoursB)
+    fun resolved(cvId: String): ResolvedCv = resolveDocument(_doc.value,cvId)
 
     /** Looks the bundled engine template declares, in declaration order. The picker grows when the template does. */
     val looks: List<String> by lazy {
@@ -673,8 +904,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      *  over; with no accent pick the look's own signature colour applies (contract 1.0.55). Nothing is persisted. */
     fun resolvedAs(cvId: String, templateId: String): ResolvedCv {
         val d = _doc.value
-        val patched = d.copy(cvs = d.cvs.map { if (it.id == cvId) it.copy(templateId = templateId) else it })
-        return Resolver.resolve(patched, cvId, strings.locales, strings.catalogs, templateColours = tokens.templateColours)
+        val patched = d.copy(cvs = d.cvs.map { if (it.id == cvId) {
+            val route=if(BuildConfig.CV_VERSIONED_EXPORT)VersionedResolver.route(it) as? LayoutVersion.Route.Selected else null
+            it.copy(templateId=templateId,style=if(route!=null)layoutStyle(it,route.version,route.variant)else it.style,render=if(BuildConfig.CV_VERSIONED_EXPORT)null else it.render)
+        } else it })
+        return resolveDocument(patched, cvId)
     }
 
     /** Resolve [cvId] as it would render if its language were [locale] (the "your text is in the other language"
@@ -682,7 +916,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun resolvedInLocale(cvId: String, locale: String): ResolvedCv {
         val d = _doc.value
         val patched = d.copy(cvs = d.cvs.map { if (it.id == cvId) it.copy(locale = locale) else it })
-        return Resolver.resolve(patched, cvId, strings.locales, strings.catalogs, templateColours = tokens.templateColours)
+        return resolveDocument(patched, cvId)
     }
 
     fun setUiLang(code: String) { settings.uiLang = code; _uiLang.value = code }
@@ -700,18 +934,63 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun persistCovers() {
         val l = _covers.value; val target = coverStore; val epoch = sessionEpoch; val rev = ++coverRevision
         viewModelScope.launch(Dispatchers.IO) { synchronized(persistenceLock) {
-            if (epoch == sessionEpoch && rev == coverRevision) runCatching { target.save(l) }
+            if (epoch == sessionEpoch && rev == coverRevision && currentWriter()) runCatching { target.save(l) }
         } }
     }
 
     // ---- backup
+    /** Recovery before sign-in never opens a different UID collection and never restores or writes an account. */
+    fun hasGuestRecovery(): Boolean = synchronized(persistenceLock) {
+        !_recoveryRequired.value && verifiedSessionUid == null && collections.uid == null && File(root, "document.json").isFile
+    }
+    fun guestRecoveryBackup(): String? = synchronized(persistenceLock) {
+        if (_recoveryRequired.value || verifiedSessionUid != null || collections.uid != null || !File(root, "document.json").isFile) null
+        else Backup.export(_doc.value, store.allVersions(), System.currentTimeMillis())
+    }
+
     fun backupText(): String = Backup.export(_doc.value, store.allVersions(), System.currentTimeMillis())
 
-    /** Returns null on success or the backup error code (not_a_backup | newer_version | corrupt). */
-    fun restoreBackup(text: String): String? = try {
-        val (d, v) = Backup.import(text)
-        _doc.value = d; store.save(d, null); store.replaceVersions(v); _versionsTick.value++; _save.value = SaveState.SAVED; null
-    } catch (e: Backup.BackupException) { e.message ?: "corrupt" }
+    internal data class BackupRestoreStamp(val epoch:Long,val revision:Long,val tick:Int,val uid:String?,val document:CvDocument)
+    internal fun backupRestoreStamp(): BackupRestoreStamp? = synchronized(persistenceLock) {
+        if(!currentWriter()) null else BackupRestoreStamp(sessionEpoch,draftRevision,_versionsTick.value,collections.uid,_doc.value)
+    }
+
+    /** Null only after durable transaction commit; picker is bound to original collection and revision. */
+    internal suspend fun restoreBackup(text: String, stamp:BackupRestoreStamp): String? = syncLock.withLock {
+        withContext(Dispatchers.IO) {
+            val (loaded,v)=try { Backup.import(text) } catch(e:Backup.BackupException) {
+                return@withContext e.message ?: "corrupt"
+            }
+            if(loaded.cvs.isEmpty()) return@withContext "corrupt"
+            synchronized(persistenceLock) {
+                if(_recoveryRequired.value) return@synchronized "recovery_required"
+                if(stamp!=backupRestoreStamp()) return@synchronized "stale"
+                val d=if(BuildConfig.CV_VERSIONED_EXPORT)VersionedResolver.markUnknown(loaded)else loaded
+                val versions=if(BuildConfig.CV_VERSIONED_EXPORT)v.map{it.copy(cv=VersionedResolver.markUnknown(it.cv))}else v
+                try {
+                    if(needsSessionFlush(draftRevision,persistedRevision)) cv.core.Draft.write(root,_doc.value)
+                    // App-only files are outside the backup contract; drain queued writes before invalidating callbacks.
+                    if(coverRevision>0) coverStore.save(_covers.value)
+                    if(snapRevision>0) atomicWrite(snapFile,HistoryCodec.encodeSnapshots(_snaps.value))
+                    store.restoreTransaction(d,versions,RestoreFaultForQa.afterInstall(getApplication(),root))
+                } catch(e:java.io.IOException) {
+                    if(File(root,RestoreJournalV2.PENDING).exists()) blockStorage()
+                    else _save.value=SaveState.FAILED
+                    return@synchronized if(_recoveryRequired.value) "recovery_required" else "storage_failed"
+                } catch(e:Exception) {
+                    if(File(root,RestoreJournalV2.PENDING).exists()) blockStorage()
+                    else _save.value=SaveState.FAILED
+                    return@synchronized if(_recoveryRequired.value) "recovery_required" else "storage_failed"
+                }
+                // Invalidate every queued old document/draft/history/remote callback only after the commit.
+                saveJob?.cancel(); cancelAutoSyncLocked(); sessionEpoch++
+                if(!collections.reopen()){blockStorage();return@synchronized "recovery_required"}
+                loadCurrentCollection()
+                if(_recoveryRequired.value) "recovery_required" else { _save.value=SaveState.SAVED; syncInBackground(verifiedSessionUid); null }
+            }
+        }
+    }
+
 }
 
 /** Local builds only. Release for users stays false until Ahmed has reviewed the Arabic entries. */

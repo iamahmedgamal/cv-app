@@ -3,23 +3,33 @@
 // (it ships in every client); what protects the data is the rule, not the key.
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, signInWithPopup, getRedirectResult, signOut, onAuthStateChanged, deleteUser, reauthenticateWithPopup } from 'firebase/auth';
-import { getFirestore, doc, getDoc, setDoc, collection, getDocs, deleteDoc, onSnapshot } from 'firebase/firestore';
-import { readAccount, planSave } from './shape.js';
+import { getFirestore, doc, getDocFromServer, setDoc, collection, getDocsFromServer, deleteDoc, onSnapshot, runTransaction } from 'firebase/firestore';
+import { readAccount } from './shape.js';
+import { baselineOf, planGuardedWrites, verifyGuardedWrites, committedBaseline, isCleanAgainstBaseline, SyncConflictError } from './sync-guard.js';
 
-const firebaseConfig = {
-  apiKey: 'AIzaSyB9O4iA5EFr39TQSl4tnsj46U-V6CGmaCo',
-  authDomain: 'rafeeq-cv.firebaseapp.com',
-  projectId: 'rafeeq-cv',
-  storageBucket: 'rafeeq-cv.firebasestorage.app',
-  messagingSenderId: '32466981374',
-  appId: '1:32466981374:web:7d740454d6ce2a0fd830af',
-};
+// The target is chosen by the build, never by a URL parameter, local storage or an auth fallback.
+import { selectFirebaseRuntime } from './firebase-target.js';
+const buildTarget = typeof __CV_FIREBASE_BUILD__ === 'undefined' ? null : __CV_FIREBASE_BUILD__;
+const selection = selectFirebaseRuntime(buildTarget, typeof location === 'undefined' ? '' : location.origin);
+let auth = null, db = null;
+let configReason = selection.reason;
+if (selection.config) {
+  try {
+    const app = initializeApp(selection.config);
+    auth = getAuth(app);
+    db = getFirestore(app);
+  } catch {
+    auth = null; db = null; configReason = 'initialization-failed';
+  }
+}
+export { auth };
+export const authConfiguration = Object.freeze({ target: selection.target, ready: !!auth && !!db, reason: configReason });
+function requireConfigured() {
+  if (!authConfiguration.ready) { const err = new Error('Sign-in is unavailable in this build.'); err.code = 'cv-auth-unavailable'; throw err; }
+}
 
-const app = initializeApp(firebaseConfig);
-export const auth = getAuth(app);
-const db = getFirestore(app);
 
-// Any Google account may sign in: the account exists only to sync, never as a condition to start or download.
+// The editor requires provider identity before first setup; signed-in cached sessions may edit offline. Sync consent is separate.
 // Firestore rules scope every document to its owner's uid, so one account can never read another's CVs. (The
 // Firebase project's OAuth consent screen must also be out of Testing mode, or Google itself refuses strangers —
 // that switch lives in the Firebase console, not in this file.)
@@ -34,7 +44,8 @@ const cvsRef = (uid) => collection(db, 'users', uid, 'cvs');
 const cvRef = (uid, cvId) => doc(db, 'users', uid, 'cvs', cvId);
 
 export function watchAuth(cb) {
-  return onAuthStateChanged(auth, user => cb(user));
+  if (!authConfiguration.ready) { queueMicrotask(() => cb(null)); return () => {}; }
+  return onAuthStateChanged(auth, user => { identityEpoch++; seenByAccount.clear(); cb(user); });
 }
 
 // Popup only, never a full-page redirect. The redirect leaves the tab on the Firebase auth handler page, and when
@@ -42,6 +53,7 @@ export function watchAuth(cb) {
 // the app never changes. A blocked popup is its own answer, so the app can ask for permission and let the person try
 // again in the tab they are already looking at.
 export async function signIn() {
+  requireConfigured();
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
   try {
@@ -60,25 +72,33 @@ export async function signIn() {
 }
 
 export async function finishRedirect() {
+  if (!authConfiguration.ready) return null;
   const result = await getRedirectResult(auth);
   return result ? result.user : null;
 }
 
 export function signOutNow() {
+  requireConfigured();
   return signOut(auth);
 }
 
 // The mapping itself lives in shape.js, where it is tested without a network; this file only moves the bytes.
 const seenByAccount = new Map();
+const savingAccounts = new Set();
+let identityEpoch=0;
 
 export async function loadRemote(uid) {
-  const profileSnap = await getDoc(profileRef(uid));
-  const docs = await getDocs(cvsRef(uid));
-  const { document, seen, deletedAtMillis } = readAccount(
+  requireConfigured();
+  const epoch=identityEpoch;
+  if(auth.currentUser?.uid!==uid)throw new Error('account changed');
+  const profileSnap = await getDocFromServer(profileRef(uid));
+  const docs = await getDocsFromServer(cvsRef(uid));
+  if(auth.currentUser?.uid!==uid||epoch!==identityEpoch)throw new Error('account changed');
+  const { document, deletedAtMillis } = readAccount(
     profileSnap.exists() ? profileSnap.data() : null,
     docs.docs.map(d => [d.id, d.data() || {}]),
   );
-  seenByAccount.set(uid, seen);
+  seenByAccount.set(uid,baselineOf(profileSnap.exists()?profileSnap.data():null,docs.docs.map(d=>[d.id,d.data()||{}])));
   // A half-finished deletion reads as {deleted:true}, not as an empty account: the caller resumes
   // the wipe instead of uploading the local document over the marker.
   if (deletedAtMillis != null) return { deleted: true, deletedAtMillis, cvs: [] };
@@ -90,46 +110,60 @@ export async function loadRemote(uid) {
 // — and a stale copy cannot quietly write over a newer one. The snapshots carry the data, so a change costs no extra
 // reads beyond the documents Firestore sends.
 export function watchRemote(uid, onChange) {
-  let profileData = null;
-  let cvs = new Map();
-  let stopped = false;
-  let profileReady = false, cvsReady = false;
-  let timer = 0;
-  const emit = () => {
-    if (stopped || !profileReady || !cvsReady) return;
-    const { document, seen, deletedAtMillis } = readAccount(profileData, [...cvs]);
-    seenByAccount.set(uid, seen);
-    if (deletedAtMillis != null) { onChange({ deleted: true, deletedAtMillis, cvs: [] }); return; }
-    onChange(document);
+  requireConfigured();
+  const epoch=identityEpoch;
+  let profileData=null,cvs=new Map(),stopped=false,profileReady=false,cvsReady=false,timer=0;
+  const emit=()=>{
+    if(stopped||epoch!==identityEpoch||auth.currentUser?.uid!==uid||!profileReady||!cvsReady)return;
+    if(savingAccounts.has(uid)){timer=setTimeout(emit,150);return;}
+    const incoming=baselineOf(profileData,[...cvs]);
+    const {document,deletedAtMillis}=readAccount(profileData,[...cvs]);
+    const context={
+      canAdopt:(editor,deleteIds=[])=>isCleanAgainstBaseline(editor,seenByAccount.get(uid),deleteIds),
+      accept:()=>{if(!stopped&&epoch===identityEpoch&&auth.currentUser?.uid===uid)seenByAccount.set(uid,incoming);},
+    };
+    if(deletedAtMillis!=null){onChange({deleted:true,deletedAtMillis,cvs:[]},context);return;}
+    onChange(document||{profile:null,cvs:[],profileUpdatedAtMillis:0},context);
   };
-  const schedule = () => { clearTimeout(timer); timer = setTimeout(emit, 120); };
-  const stopProfile = onSnapshot(profileRef(uid), snap => { profileData = snap.exists() ? snap.data() : null; profileReady = true; schedule(); },
-    () => {});
-  const stopCvs = onSnapshot(cvsRef(uid), snap => {
-    cvs = new Map(snap.docs.map(d => [d.id, d.data() || {}]));
-    cvsReady = true;
-    schedule();
-  }, () => {});
-  return () => { stopped = true; clearTimeout(timer); stopProfile(); stopCvs(); };
+  const schedule=()=>{clearTimeout(timer);timer=setTimeout(emit,120);};
+  const stopProfile=onSnapshot(profileRef(uid),{includeMetadataChanges:true},snap=>{
+    if(snap.metadata.fromCache||snap.metadata.hasPendingWrites){profileReady=false;return;}
+    profileData=snap.exists()?snap.data():null;profileReady=true;schedule();
+  },()=>{});
+  const stopCvs=onSnapshot(cvsRef(uid),{includeMetadataChanges:true},snap=>{
+    if(snap.metadata.fromCache||snap.metadata.hasPendingWrites){cvsReady=false;return;}
+    cvs=new Map(snap.docs.map(d=>[d.id,d.data()||{}]));cvsReady=true;schedule();
+  },()=>{});
+  return ()=>{stopped=true;clearTimeout(timer);stopProfile();stopCvs();};
 }
 
-export async function saveRemote(uid, document) {
-  if (auth.currentUser?.uid !== uid) throw new Error('account changed');
-  const prior = seenByAccount.get(uid) || new Map();
-  const { writes, keep, dropped } = planSave(document, prior, Date.now());
-  for (const w of writes) {
-    if (auth.currentUser?.uid !== uid) throw new Error('account changed');
-    if (w.kind === 'profile') await setDoc(profileRef(uid), w.fields);
-    else await setDoc(cvRef(uid, w.id), w.fields);
-  }
-  // The caller owns UI state. Its session or document may have changed while Firestore was awaiting the network.
-  // Return ids only, never mutate the live editor object here.
-  if (auth.currentUser?.uid !== uid) throw new Error('account changed');
-  const after = new Map(prior);
-  for (const w of writes) if (w.kind === 'cv') after.set(w.id, w.fields.deletedAtMillis ?? null);
-  for (const id of keep) after.set(id, null);
-  seenByAccount.set(uid, after);
-  return { dropped };
+export async function saveRemote(uid, document, deleteIds=[]) {
+  requireConfigured();
+  const epoch=identityEpoch;
+  const current=()=>auth.currentUser?.uid===uid&&identityEpoch===epoch;
+  if(!current())throw new Error('account changed');
+  const baseline=seenByAccount.get(uid);
+  const writes=planGuardedWrites(document,baseline,deleteIds);
+  if(!writes.length)return {dropped:[],deletedIds:[]};
+  if(savingAccounts.has(uid))throw new SyncConflictError('concurrent-local-save');
+  savingAccounts.add(uid);
+  try{
+    await runTransaction(db,async txn=>{
+      if(!current())throw new Error('account changed');
+      const m=await txn.get(profileRef(uid)), marker=m.exists()?m.data():null;
+      const actual=new Map();
+      for(const w of writes){
+        if(w.kind==='profile'){actual.set(w,marker);continue;}
+        const snap=await txn.get(cvRef(uid,w.id));actual.set(w,snap.exists()?snap.data():null);
+      }
+      if(!current())throw new Error('account changed');
+      const needed=verifyGuardedWrites(writes,w=>actual.get(w),marker);
+      for(const w of needed)txn.set(w.kind==='profile'?profileRef(uid):cvRef(uid,w.id),w.fields);
+    },{maxAttempts:3});
+    if(!current())throw new Error('account changed');
+    seenByAccount.set(uid,committedBaseline(baseline,writes));
+    return {dropped:[],deletedIds:writes.filter(w=>w.fields.deletedAtMillis!=null).map(w=>w.id)};
+  }finally{savingAccounts.delete(uid);}
 }
 
 // Delete the account and everything under it, in the order docs/DELETE-ACCOUNT.md fixes: marker first (so no
@@ -142,6 +176,7 @@ export async function saveRemote(uid, document) {
 // the error carries dataWiped so the UI can say "data gone, account not yet" and clear locally; signing in
 // again later finds the marker (loadRemote {deleted:true}) and resumes this same idempotent wipe.
 export async function deleteAccountData(user) {
+  requireConfigured();
   const uid = user.uid;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     const err = new Error('offline'); err.stage = 'offline'; err.dataWiped = false; throw err;
@@ -150,11 +185,11 @@ export async function deleteAccountData(user) {
   try {
     await setDoc(profileRef(uid), { deletedAtMillis: Date.now() });
     stage = 'wipe';
-    const docs = await getDocs(cvsRef(uid));
+    const docs = await getDocsFromServer(cvsRef(uid));
     for (const d of docs.docs) {
       // Deleting a CV document does not delete its versions subcollection in Firestore; the snapshots
       // would survive the account deletion as orphans, so they go first, as DELETE-ACCOUNT.md fixes.
-      const versions = await getDocs(collection(db, 'users', uid, 'cvs', d.id, 'versions'));
+      const versions = await getDocsFromServer(collection(db, 'users', uid, 'cvs', d.id, 'versions'));
       for (const v of versions.docs) await deleteDoc(doc(db, 'users', uid, 'cvs', d.id, 'versions', v.id));
       await deleteDoc(cvRef(uid, d.id));
     }

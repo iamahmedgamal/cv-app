@@ -1,0 +1,12 @@
+{
+  "name": "cvlineo-authority-disabled-offline-review",
+  "main": "disabled-entry.mjs",
+  "compatibility_date": "2026-12-17",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [],
+  "observability": {"enabled": false},
+  "durable_objects": {"bindings": [{"name": "ACCOUNT_AUTHORITY", "class_name": "AccountAuthority"}]},
+  "migrations": [{"tag": "v1", "new_sqlite_classes": ["AccountAuthority"]}]
+}

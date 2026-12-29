@@ -1,0 +1,26 @@
+[
+  {
+    "scope": "offline-fictional-review-v1",
+    "revision": "final-2",
+    "locale": "ar",
+    "mandatoryFacts": [{"id":"F1","text":"أعددت 4 تقارير شهرية","required":true}],
+    "optionalFact": {"id":"F2","text":"راجعت الأرقام باستخدام إكسل","required":false},
+    "supportedRequirement": {"id":"R1","text":"إعداد تقارير شهرية"},
+    "mandatoryAloneSupportsTarget": true,
+    "optionalIndependent": true,
+    "omitDoesNotRemoveQualificationOrNegation": true,
+    "authorReviewed": true
+  },
+  {
+    "scope": "offline-fictional-review-v1",
+    "revision": "final-8",
+    "locale": "en",
+    "mandatoryFacts": [{"id":"F1","text":"Prepared 4 monthly reports","required":true}],
+    "optionalFact": {"id":"F2","text":"Checked figures using Excel","required":false},
+    "supportedRequirement": {"id":"R1","text":"monthly reporting"},
+    "mandatoryAloneSupportsTarget": true,
+    "optionalIndependent": true,
+    "omitDoesNotRemoveQualificationOrNegation": true,
+    "authorReviewed": true
+  }
+]

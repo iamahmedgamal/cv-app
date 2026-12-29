@@ -28,6 +28,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import cv.core.AtsView
+import cv.core.VersionedResolver
+import cv.core.LayoutVersion
 import cv.core.Docx
 import cv.core.Edit
 import androidx.compose.material3.MaterialTheme
@@ -65,16 +67,38 @@ fun ExportScreen(vm: AppViewModel, cvId: String, back: () -> Unit) {
     val cv = doc.cvs.firstOrNull { it.id == cvId } ?: run { back(); return }
     var msg by remember { mutableStateOf<String?>(null) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    fun bytes(): ByteArray = Engines.pdf.renderPdf(vm.resolved(cvId), cv.let { PdfOptions(if (cvId in vm.fitOn.value) "auto" else "none", 1) }).pdf
+    var pdfBusy by remember { mutableStateOf(false) }
+    val fit by vm.fitOn.collectAsState()
+    val measured by vm.measure.collectAsState()
+    val checking=BuildConfig.CV_VERSIONED_EXPORT&&(measured[cvId]==null||measured[cvId] is AppViewModel.MeasureState.Busy)
+    androidx.compose.runtime.LaunchedEffect(doc,fit) { if(BuildConfig.CV_VERSIONED_EXPORT)vm.measure(cvId) }
+    fun omitted(reason:String?):String = if(reason=="legacy-layout") {
+        if(env.lang=="ar")"هذا التصميم السابق لا يدعم الصورة." else "This previous layout has no photo slot."
+    } else if(env.lang=="ar")"لم تُدرج الصورة حتى لا تزيد عدد الصفحات." else "Photo omitted to avoid adding a page."
+    suspend fun result(resolved: cv.core.ResolvedCv,opts:PdfOptions) = withContext(Dispatchers.Default){Engines.pdf.renderPdf(resolved,opts)}
+    fun opts()=PdfOptions(if(cvId in vm.fitOn.value)"auto"else"none",1)
+    fun doneText(r:cv.core.PdfResult)=env.t("ui.export.saved")+(if(r.photoDropped)" · "+omitted(r.photoDroppedReason)else"")
+
     val fileName = (cv.name.ifBlank { "cv" }.replace(Regex("[^\\p{L}\\p{N}_-]+"), "_")) + ".pdf"
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
-        if (uri != null) try {
-            ctx.contentResolver.openOutputStream(uri)?.use { it.write(bytes()) }; msg = env.t("ui.export.saved")
-        } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (t: Throwable) { msg = env.t("ui.export.failed") }
+        val r = vm.takePreparedPdf(cvId)
+        if (uri == null) { pdfBusy=false }
+        else if (r == null) { pdfBusy=false; msg=env.t("ui.export.failed") }
+        else {
+            pdfBusy=true
+            scope.launch {
+                try {
+                    withContext(Dispatchers.IO){ DocumentOutput.write(ctx.contentResolver.openOutputStream(uri), r.pdf) }
+                    msg=doneText(r)
+                }catch(c:kotlinx.coroutines.CancellationException){throw c}catch(t:Throwable){msg=env.t("ui.export.failed")}
+                finally{pdfBusy=false}
+            }
+        }
     }
     @Composable fun saver(mime: String, make: () -> String) = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(mime)) { uri: Uri? ->
         if (uri != null) try {
-            ctx.contentResolver.openOutputStream(uri)?.use { it.write(make().toByteArray(Charsets.UTF_8)) }; msg = env.t("ui.export.saved")
+            val bytes = make().toByteArray(Charsets.UTF_8)
+            DocumentOutput.write(ctx.contentResolver.openOutputStream(uri), bytes); msg = env.t("ui.export.saved")
         } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (t: Throwable) { msg = env.t("ui.export.failed") }
     }
     val baseName = cv.name.ifBlank { "cv" }.replace(Regex("[^\\p{L}\\p{N}_-]+"), "_")
@@ -92,7 +116,8 @@ fun ExportScreen(vm: AppViewModel, cvId: String, back: () -> Unit) {
             // The photo the page shows, when the CV has one: the same bytes the preview decodes. A photo the store cannot
             // read is left out rather than written as a broken part, so the file still opens.
             val photo = r.header.photo?.let { ref -> vm.photos.bytes(ref) }
-            ctx.contentResolver.openOutputStream(uri)?.use { it.write(Docx.write(r, photo)) }; msg = env.t("ui.export.saved")
+            val bytes = Docx.write(r, photo)
+            DocumentOutput.write(ctx.contentResolver.openOutputStream(uri), bytes); msg = env.t("ui.export.saved")
         } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (t: Throwable) { msg = env.t("ui.export.failed") }
     }
     Page(env.t("ui.export.title"), back) { pad ->
@@ -107,35 +132,67 @@ fun ExportScreen(vm: AppViewModel, cvId: String, back: () -> Unit) {
                 val noSections = remember(doc) { vm.resolved(cvId).sections.isEmpty() }
                 fun guard(go: () -> Unit) { if (noSections) msg = env.t("ui.export.needsSection") else go() }
                 if (noSections) Muted(env.t("ui.export.needsSection"))
-                UncoveredNote(remember(doc) { Engines.uncovered(vm.resolved(cvId)) })
+                val measurement=measured[cvId] as? AppViewModel.MeasureState.Done
+                val selectedLayout = !BuildConfig.CV_VERSIONED_EXPORT || VersionedResolver.route(cv) is LayoutVersion.Route.Selected
+                val pdfReady = PdfExportPreflight.canLaunch(!noSections, !unavailable, BuildConfig.CV_VERSIONED_EXPORT,
+                    selectedLayout, measurement != null, pdfBusy || vm.hasPreparedPdf(cvId))
+                if(checking)Muted(if(env.lang=="ar")"جارٍ تجهيز ملف PDF…" else "Preparing PDF…")
+                (measured[cvId] as? AppViewModel.MeasureState.Unavailable)?.let{Muted(unavailablePdfLabel(env,it.why))}
+                if (measured[cvId] is AppViewModel.MeasureState.Failed) Muted(env.t("ui.export.failed"))
+                if(measurement?.photoDropped==true)Muted(omitted(measurement.photoDroppedReason))
+                UncoveredNote(if(BuildConfig.CV_VERSIONED_EXPORT)measurement?.uncovered?:emptyList()else remember(doc) { Engines.uncovered(vm.resolved(cvId)) })
                 // contracts 1.0.63: the PDF text layer carries the unmarked form (the renderer projects harakat out), so the
                 // export says so whenever this CV carries marks. The model keeps them; only the delivered text layer differs.
                 val hasMarks = remember(doc) {
                     vm.resolved(cvId).sections.any { sec -> sec.items.any { it.lines.any { ln -> ln.runs.any { r -> r.text.any { c -> c.code in 0x064B..0x065F || c.code == 0x0670 } } } } }
                 }
-                if (hasMarks) Muted(env.t("ui.export.marks"))
-                PrimaryButton(env.t("ui.export.savePdf"), { guard { if (!unavailable) save.launch(fileName) } }, Modifier.fillMaxWidth(), enabled = !noSections)
+                if (hasMarks && vm.resolved(cvId).style["layoutVersion"]?.let{(it as? kotlinx.serialization.json.JsonPrimitive)?.content}!="web-legacy") Muted(env.t("ui.export.marks"))
+                PrimaryButton(env.t("ui.export.savePdf"), {
+                    if (!pdfReady) return@PrimaryButton
+                    val stamp=vm.pdfExportStamp(cvId)
+                    val resolved=vm.resolved(cvId); val options=opts(); pdfBusy=true
+                    scope.launch {
+                        try {
+                            val r=result(resolved,options)
+                            if (!vm.stagePdf(stamp,r)) { msg=env.t("ui.export.failed"); pdfBusy=false }
+                            else save.launch(fileName)
+                        }catch(c:kotlinx.coroutines.CancellationException){vm.cancelPreparedPdf();pdfBusy=false;throw c}
+                        catch(t:Throwable){vm.cancelPreparedPdf();pdfBusy=false;msg=env.t("ui.export.failed")}
+                    }
+                }, Modifier.fillMaxWidth(), enabled = pdfReady)
                 SecondaryButton(env.t("ui.export.share"), {
                     if (noSections) { msg = env.t("ui.export.needsSection"); return@SecondaryButton }
                     if (unavailable) { msg = env.t("ui.export.engineUnavailable"); return@SecondaryButton }
-                    try {
-                        val dir = File(ctx.cacheDir, "share").apply { mkdirs() }
-                        val f = File(dir, fileName).apply { writeBytes(bytes()) }
-                        val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
-                        val send = Intent(Intent.ACTION_SEND).apply { type = "application/pdf"; putExtra(Intent.EXTRA_STREAM, uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-                        ctx.startActivity(Intent.createChooser(send, env.t("ui.export.share")))
-                    } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (t: Throwable) { msg = env.t("ui.export.failed") }
-                }, Modifier.fillMaxWidth(), enabled = !noSections)
+                    if(!pdfReady)return@SecondaryButton
+                    val resolved=vm.resolved(cvId);val options=opts();pdfBusy=true
+                    scope.launch{
+                        try{
+                            val r=result(resolved,options)
+                            val f=withContext(Dispatchers.IO){
+                                val dir=File(ctx.cacheDir,"share/"+java.util.UUID.randomUUID()).apply{mkdirs()}
+                                File(dir,fileName).apply{writeBytes(r.pdf)}
+                            }
+                            val uri=FileProvider.getUriForFile(ctx,ctx.packageName+".files",f)
+                            val send=Intent(Intent.ACTION_SEND).apply{type="application/pdf";putExtra(Intent.EXTRA_STREAM,uri);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)}
+                            if(r.photoDropped)msg=omitted(r.photoDroppedReason)
+                            ctx.startActivity(Intent.createChooser(send,env.t("ui.export.share")))
+                        }catch(c:kotlinx.coroutines.CancellationException){throw c}catch(t:Throwable){msg=env.t("ui.export.failed")}
+                        finally{pdfBusy=false}
+                    }
+                }, Modifier.fillMaxWidth(), enabled = pdfReady)
                 val other = doc.cvs.firstOrNull { it.id != cvId && it.locale != cv.locale }
                 if (other == null) Muted(env.t("ui.export.bothNeedTwo"))
+                val otherHasSections = other?.let { remember(doc,it.id) { vm.resolved(it.id).sections.isNotEmpty() } } ?: false
+                val pairReady = pdfReady && other != null && otherHasSections && (!BuildConfig.CV_VERSIONED_EXPORT || VersionedResolver.route(other) is LayoutVersion.Route.Selected)
                 SecondaryButton(env.t("ui.export.bothLanguages"), {
-                    if (unavailable || other == null) return@SecondaryButton
+                    if (!pairReady || other == null) return@SecondaryButton
                     val opts = PdfOptions(if (cvId in vm.fitOn.value) "auto" else "none", 1)
                     val a = vm.resolved(cvId); val b = vm.resolved(other.id)
+                    pdfBusy=true
                     scope.launch {
                         try {
                             val out = withContext(Dispatchers.Default) { Engines.pdf.renderPair(linkedMapOf(cv.locale to a, other.locale to b), opts) }
-                            val dir = File(ctx.cacheDir, "share").apply { mkdirs() }
+                            val dir = File(ctx.cacheDir, "share/"+java.util.UUID.randomUUID()).apply { mkdirs() }
                             val uris = ArrayList<Uri>()
                             for ((loc, r) in out) {
                                 val base = (if (loc == cv.locale) cv.name else other.name).ifBlank { "cv" }.replace(Regex("[^\\p{L}\\p{N}_-]+"), "_")
@@ -143,10 +200,12 @@ fun ExportScreen(vm: AppViewModel, cvId: String, back: () -> Unit) {
                                 uris.add(FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f))
                             }
                             val send = Intent(Intent.ACTION_SEND_MULTIPLE).apply { type = "application/pdf"; putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                            out.values.firstOrNull{it.photoDropped}?.let{msg=omitted(it.photoDroppedReason)}
                             ctx.startActivity(Intent.createChooser(send, env.t("ui.export.bothLanguages")))
                         } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (t: Throwable) { msg = env.t("ui.export.failed") }
+                        finally{pdfBusy=false}
                     }
-                }, Modifier.fillMaxWidth(), enabled = !noSections && !unavailable && other != null)
+                }, Modifier.fillMaxWidth(), enabled = pairReady)
                 SecondaryButton(env.t("ui.export.docx"), { guard { saveDocx.launch("$baseName.docx") } }, Modifier.fillMaxWidth(), enabled = !noSections)
                 SecondaryButton(env.t("ui.export.markdown"), { guard { saveMd.launch("$baseName.md") } }, Modifier.fillMaxWidth(), enabled = !noSections)
                 SecondaryButton(env.t("ui.export.jsonResume"), { guard { saveJson.launch("$baseName.json") } }, Modifier.fillMaxWidth(), enabled = !noSections)
@@ -238,9 +297,19 @@ fun SettingsScreen(vm: AppViewModel, go: (Screen) -> Unit, back: () -> Unit) {
             // Four destinations, one list, with the chevron every other row in the app has. As four separate cards each
             // holding one line they read as four labels: no chevron, no hint, nothing that says a tap goes anywhere.
             item { SectionCard {
+                if (!BuildConfig.CV_OFFLINE_LAB || BuildConfig.CV_ONBOARDING_LAB) {
+                    ClickRow({ go(Screen.Account) }) { RowTitle(env.t("ui.account.title"), Modifier.weight(1f)); Chevron() }
+                    Hairline()
+                }
                 ClickRow({ go(Screen.Trash) }) { RowTitle(env.t("ui.trash.title"), Modifier.weight(1f)); Chevron() }
                 Hairline()
                 ClickRow({ go(Screen.Backup) }) { RowTitle(env.t("ui.backup.title"), Modifier.weight(1f)); Chevron() }
+                Hairline()
+                ClickRow({ go(Screen.FreeAiStudio) }) { RowTitle(if (env.lang == "ar") "مساعد CVLineo الذكي (مجاني)" else "CVLineo AI Studio (Free)", Modifier.weight(1f)); Chevron() }
+                if (BuildConfig.CV_AI_POLICY_LAB) {
+                    Hairline()
+                    ClickRow({ go(Screen.AiPolicyLab) }) { RowTitle(if (env.lang == "ar") "معاينة رصيد الذكاء الاصطناعي (تجريبية)" else "AI credit preview (lab)", Modifier.weight(1f)); Chevron() }
+                }
                 Hairline()
                 ClickRow({ go(Screen.Privacy) }) { RowTitle(env.t("ui.privacy.title"), Modifier.weight(1f)); Chevron() }
                 Hairline()
@@ -262,27 +331,73 @@ fun BackupScreen(vm: AppViewModel, back: () -> Unit) {
     val ctx = LocalContext.current
     var msg by remember { mutableStateOf<String?>(null) }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
-        if (uri != null) try { ctx.contentResolver.openOutputStream(uri)?.use { it.write(vm.backupText().toByteArray(Charsets.UTF_8)) }; msg = env.t("ui.backup.exported") }
+        if (uri != null) try {
+            val bytes = vm.backupText().toByteArray(Charsets.UTF_8)
+            DocumentOutput.write(ctx.contentResolver.openOutputStream(uri), bytes); msg = env.t("ui.backup.exported")
+        }
         catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (t: Throwable) { msg = env.t("ui.export.failed") }
     }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var stamp by remember { mutableStateOf<AppViewModel.BackupRestoreStamp?>(null) }
+    var selected by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    fun local(en:String,ar:String)=if(env.lang=="ar")ar else en
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri != null) {
-            val text = try { ctx.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } } catch (e: Exception) { null }
-            val err = if (text == null) "corrupt" else vm.restoreBackup(text)
-            msg = when (err) {
-                null -> env.t("ui.backup.restored")
-                "not_a_backup" -> env.t("import.error.notBackup") + " " + env.t("import.error.notBackup.action") // contract keys v1.0.43
-                else -> env.t("ui.backup.error.$err")
+        val captured=stamp
+        if(uri!=null && captured!=null) {
+            busy=true
+            scope.launch {
+                selected=try {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        ctx.contentResolver.openInputStream(uri)?.use { input ->
+                            val bytes=java.io.ByteArrayOutputStream();val buf=ByteArray(16384);var n=0
+                            while(input.read(buf).also{n=it}!=-1){
+                                if(bytes.size()+n>64*1024*1024) throw java.io.IOException("too large")
+                                bytes.write(buf,0,n)
+                            }
+                            bytes.toString("UTF-8")
+                        }
+                    }
+                } catch(c:kotlinx.coroutines.CancellationException){throw c} catch(_:Exception){null}
+                if(selected==null) msg=local("Cannot read this backup (missing, inaccessible or too large). Nothing was changed.","مش قادرين نقرأ النسخة (الملف مش متاح أو حجمه كبير). مفيش حاجة اتغيّرت.")
+                busy=false
             }
-        }
+        } else { stamp=null; if(uri!=null) msg=local("Restore session expired. Pick the file again.","جلسة الاسترجاع انتهت. اختار الملف من جديد.") }
+    }
+    selected?.let { text ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest={selected=null;stamp=null},
+            title={Text(local("Replace current CVs?","استبدال السير الحالية؟"))},
+            text={Text(local("This replaces your current CV profile and versions and may sync those changes if sync is enabled. Export a current backup first if you want to keep both.","ده هيستبدل بيانات وسير وحفظ الإصدارات بالنسخة الاحتياطية، وممكن يزامن التغييرات لو المزامنة مفعّلة. صدّر نسخة من بياناتك الحالية الأول لو عايز تحتفظ بالاتنين."))},
+            confirmButton={androidx.compose.material3.TextButton(onClick={
+                val captured=stamp;selected=null;stamp=null
+                if(captured==null){msg=local("Restore session expired. Pick the file again.","جلسة الاسترجاع انتهت. اختار الملف من جديد.")}
+                else {busy=true;scope.launch {
+                    val err=vm.restoreBackup(text,captured)
+                    msg=when(err){
+                        null -> env.t("ui.backup.restored")
+                        "not_a_backup" -> env.t("import.error.notBackup")+" "+env.t("import.error.notBackup.action")
+                        "stale" -> local("The account or document changed. Nothing was restored. Pick the backup again.","الحساب أو السيرة اتغيّروا. مفيش حاجة اتسترجعت. اختار النسخة من جديد.")
+                        "storage_failed" -> local("Restore did not complete. Your previous data was kept.","الاسترجاع ما اكتملش. بياناتك القديمة محفوظة.")
+                        "recovery_required" -> local("Storage recovery is required. Do not clear app data.","البيانات محتاجة استرجاع. ما تمسحش بيانات التطبيق.")
+                        else -> env.t("ui.backup.error.$err")
+                    };busy=false
+                }}
+            }){Text(env.t("ui.backup.restore"))}},
+            dismissButton={androidx.compose.material3.TextButton(onClick={selected=null;stamp=null}){Text(env.t("ui.account.cancel"))}}
+        )
     }
     Page(env.t("ui.backup.title"), back) { pad ->
         ListPage(pad) {
             item { SectionCard {
                 Muted(env.t("ui.backup.hint"))
                 Muted(env.t("ui.studio.backupPrivacy"))
-                PrimaryButton(env.t("ui.backup.export"), { export.launch("CVLineo-backup.json") }, Modifier.fillMaxWidth())
-                SecondaryButton(env.t("ui.backup.restore"), { import.launch(arrayOf("application/json", "text/plain", "*/*")) }, Modifier.fillMaxWidth())
+                if(!busy) PrimaryButton(env.t("ui.backup.export"), { export.launch("CVLineo-backup.json") }, Modifier.fillMaxWidth())
+                if(!busy) SecondaryButton(env.t("ui.backup.restore"), {
+                    stamp=vm.backupRestoreStamp()
+                    if(stamp!=null) import.launch(arrayOf("application/json", "text/plain", "*/*"))
+                }, Modifier.fillMaxWidth())
+                else StatusText(local("Preparing restore…","جاري تجهيز الاسترجاع…"))
                 Muted(env.t("ui.backup.restoreWarning"))
                 msg?.let { StatusText(it) }
             } }
@@ -313,13 +428,73 @@ fun CoverEditScreen(vm: AppViewModel, id: String, back: () -> Unit) {
     val ctx = LocalContext.current
     val list by vm.covers.collectAsState()
     val c = list.firstOrNull { it.id == id } ?: run { back(); return }
+    val doc by vm.doc.collectAsState()
+    val eligible = doc.cvs.filter { it.locale == c.locale && c.locale in listOf("ar", "en") }
+    var selected by remember(id, c.locale) { mutableStateOf<String?>(c.cvId?.takeIf { key -> eligible.any { it.id == key } }) }
+    var role by remember(id, c.locale) { mutableStateOf("") }
+    var company by remember(id, c.locale) { mutableStateOf("") }
+    var includeSummary by remember(id, c.locale) { mutableStateOf(true) }
+    var includeExample by remember(id, c.locale) { mutableStateOf(true) }
+    var draft by remember(id, c.locale) { mutableStateOf<String?>(null) }
+    var baseBody by remember(id, c.locale) { mutableStateOf<String?>(null) }
+    var draftDoc by remember(id, c.locale) { mutableStateOf<cv.core.CvDocument?>(null) }
+    var draftError by remember(id, c.locale) { mutableStateOf(false) }
+    fun invalidate() { draft = null; baseBody = null; draftDoc = null; draftError = false }
     Page(env.t("ui.cover.title"), back) { pad ->
         ListPage(pad) {
             item { SectionCard {
                 LabeledField(env.t("ui.cover.name"), c.title, { v -> vm.updateCover(id) { it.copy(title = v) } })
                 Muted(env.t("ui.profile.writingIn"))
                 ChipRow(vm.strings.locales.filter { it.tier <= 2 }.map { it.code to it.name!! }, c.locale) { v -> vm.updateCover(id) { it.copy(locale = v) } }
-                LabeledField(env.t("ui.cover.body"), c.body, { v -> vm.updateCover(id) { it.copy(body = v) } }, multiline = true)
+                LabeledField(env.t("ui.cover.body"), c.body, { v -> vm.updateCover(id) { it.copy(body = v) }; invalidate() }, multiline = true)
+                RowTitle(env.t("ui.cover.localDraft"))
+                Muted(env.t("ui.cover.localDraftHint"))
+                if (eligible.isEmpty()) {
+                    Muted(env.t("ui.cover.localDraftNoCv"))
+                } else {
+                    ChipRow(eligible.map { it.id to it.name }, selected.orEmpty()) { selected = it; invalidate() }
+                    LabeledField(env.t("ui.cover.jobRole"), role, { role = it; invalidate() })
+                    LabeledField(env.t("ui.cover.company"), company, { company = it; invalidate() })
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(env.t("ui.cover.includeSummary"), Modifier.weight(1f))
+                        Switch(checked = includeSummary, onCheckedChange = { includeSummary = it; invalidate() })
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(env.t("ui.cover.includeExample"), Modifier.weight(1f))
+                        Switch(checked = includeExample, onCheckedChange = { includeExample = it; invalidate() })
+                    }
+                    SecondaryButton(env.t("ui.cover.previewDraft"), {
+                        val key = selected
+                        if (key != null && eligible.any { it.id == key }) {
+                            invalidate()
+                            try {
+                                val snapshot = vm.doc.value
+                                val facts = cv.core.FactualCoverDraft.facts(vm.resolved(key))
+                                if (snapshot == vm.doc.value) {
+                                    draft = cv.core.FactualCoverDraft.draft(facts, c.locale, role, company, includeSummary, includeExample)
+                                    baseBody = c.body; draftDoc = snapshot
+                                } else draftError = true
+                            } catch (_: Exception) { draftError = true }
+                        }
+                    }, Modifier.fillMaxWidth(), enabled = eligible.any { it.id == selected })
+                    if (draftError) StatusText(env.t("ui.cover.draftUnavailable"), error = true)
+                    draft?.let { proposal ->
+                        RowTitle(env.t("ui.cover.before"))
+                        Text(baseBody.orEmpty().ifBlank { env.t("ui.cover.emptyBody") })
+                        RowTitle(env.t("ui.cover.after"))
+                        Text(proposal)
+                        val unchanged = c.body == baseBody && doc == draftDoc && selected != null
+                        if (!unchanged) StatusText(env.t("ui.cover.draftChanged"), error = true)
+                        PrimaryButton(env.t("ui.cover.applyDraft"), {
+                            val now = vm.covers.value.firstOrNull { it.id == id }
+                            if (now?.body == baseBody && now?.locale == c.locale && vm.doc.value == draftDoc && selected != null) {
+                                vm.updateCover(id) { it.copy(body = proposal, cvId = selected) }
+                                invalidate()
+                            }
+                        }, Modifier.fillMaxWidth(), enabled = unchanged)
+                        SecondaryButton(env.t("ui.cover.discardDraft"), { invalidate() }, Modifier.fillMaxWidth())
+                    }
+                }
                 SecondaryButton(env.t("ui.cover.share"), {
                     val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, c.body) }
                     ctx.startActivity(Intent.createChooser(send, env.t("ui.cover.share")))
@@ -431,7 +606,7 @@ fun ImportScreen(vm: AppViewModel, go: (Screen) -> Unit, back: () -> Unit) {
                             vm.doc.value.cvs.forEach { vm.snapshotNow(it.id) }
                             val l = if (vm.strings.locales.any { it.code == x.locale }) x.locale else "en"
                             var newId = ""
-                            vm.edit(null) { d -> val (nd, i) = Edit.addCv(d.copy(profile = p), p.personal.fullName.let { m -> m[l] ?: m.values.firstOrNull() }.orEmpty().ifBlank { env.t("ui.home.firstCvName") }, l); newId = i; nd }
+                            vm.edit(null) { d -> val (nd, i) = Edit.addCv(d.copy(profile = p), p.personal.fullName.let { m -> m[l] ?: m.values.firstOrNull() }.orEmpty().ifBlank { env.t("ui.home.firstCvName") }, l); newId = i; vm.pinNewNativeLayout(nd,i) }
                             go(Screen.CvEditor(newId))
                         }
                         if (confirm) androidx.compose.material3.AlertDialog(

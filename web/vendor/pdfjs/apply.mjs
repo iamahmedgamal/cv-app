@@ -14,10 +14,11 @@
 //   node vendor/pdfjs/apply.mjs <in> <out>    patch any copy
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const MARKER = '/* PDFJS-TEXT-FIX */';
 const ANCHOR = /if\s*\(\s*([A-Za-z_$][\w$]*)\.isInvisibleFormatMark\s*\)\s*\{?\s*continue;?\s*\}?/g;
-const HERE = path.dirname(new URL(import.meta.url).pathname);
+const HERE = path.dirname(fileURLToPath(import.meta.url));
 const VENDORED = path.join(HERE, 'pdf.worker.min.mjs');
 const SOURCE = path.join(HERE, '..', '..', 'node_modules', 'pdfjs-dist', 'build', 'pdf.worker.min.mjs');
 

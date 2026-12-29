@@ -62,7 +62,7 @@ fun FitPanel(vm: AppViewModel, cvId: String) {
         Muted(env.t("ui.fit.d"))
         when (m) {
             is AppViewModel.MeasureState.Busy -> Muted("\u2026")
-            is AppViewModel.MeasureState.Unavailable -> Muted(env.t("ui.export.engineUnavailable"))
+            is AppViewModel.MeasureState.Unavailable -> Muted(unavailablePdfLabel(env,m.why))
             is AppViewModel.MeasureState.Failed -> Muted(env.t("ui.export.failed"))
             is AppViewModel.MeasureState.Done -> {
                 val r = m
@@ -98,6 +98,9 @@ fun FitPanel(vm: AppViewModel, cvId: String) {
                     Muted(env.t("ui.fit.level") + ": " + r.fitLevel + " / 3" + if (r.fitLevel >= 2) " \u00B7 " + env.t("ui.fit.margins") + " 12 " + env.t("ui.fit.mm") else "")
                     FitSteps(r.fitLevel)
                 }
+                if (r.photoDropped) Muted(if(r.photoDroppedReason=="legacy-layout") {
+                    if(env.lang=="ar") "هذا التصميم السابق لا يدعم الصورة. اختر التصميم الجديد لإضافتها." else "This previous layout has no photo slot. Choose the new layout to include it."
+                } else if (env.lang == "ar") "لم تُدرج الصورة حتى لا تزيد عدد الصفحات." else "Photo omitted to avoid adding a page.")
                 UncoveredNote(r.uncovered)
             }
         }
@@ -144,4 +147,15 @@ fun PageMeasure(vm: AppViewModel, cvId: String) {
         kotlinx.coroutines.delay(900)
         vm.measure(cvId)
     }
+}
+
+
+/** User-actionable candidate failures, without exposing native parser text or internal paths. */
+internal fun unavailablePdfLabel(env: Env, reason: String): String {
+    val ar=env.lang=="ar"
+    return if(BuildConfig.CV_VERSIONED_EXPORT && (reason.contains("layout",ignoreCase=true)||reason.contains("snapshot",ignoreCase=true)||reason.contains("variant",ignoreCase=true)||reason.contains("template",ignoreCase=true))) {
+        if(ar)"اختر إصدار تصميم صالحًا من إعدادات السيرة قبل تصديرها." else "Choose a supported layout version in CV settings before exporting."
+    } else if(BuildConfig.CV_VERSIONED_EXPORT && reason.contains("photo",ignoreCase=true)) {
+        if(ar)"الصورة غير صالحة للتصدير. اختر صورة أخرى أو أخفها." else "The photo cannot be exported. Choose another photo or hide it."
+    } else env.t("ui.export.engineUnavailable")
 }

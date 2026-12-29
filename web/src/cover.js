@@ -1,3 +1,4 @@
+import {isPaginationMarker,withoutPaginationLines} from './pagination-marker.js';
 // A cover letter drafted from the CV and the job posting, on the device, with no model and no network.
 //
 // This is deliberately not "write me a letter": a letter that invents experience is worse than no letter, and a CV
@@ -47,7 +48,7 @@ export function keywords(text, limit = 40) {
 // What the CV can honestly claim: the words it contains, from skills, titles, summary and bullets.
 export function cvVocabulary(profile, locale) {
   const parts = [];
-  const push = (v) => { if (v) parts.push(typeof v === 'string' ? v : Object.values(v).join(' ')); };
+  const push = (v) => { if (v) parts.push(typeof v === 'string' ? withoutPaginationLines(v) : Object.values(v).map(withoutPaginationLines).join(' ')); };
   push(profile.summary && profile.summary[locale]);
   for (const s of profile.skills || []) push(s.name && (s.name.und || s.name[locale]));
   for (const e of profile.experience || []) {
@@ -87,7 +88,7 @@ export function matchPosting(profile, locale, posting) {
 const HARAKAT = /[\u064B-\u065F\u0670\u06D6-\u06ED]/;
 export function quotable(s) {
   const text = String(s || '');
-  if (!text.trim()) return false;
+  if (!text.trim() || isPaginationMarker(text)) return false;
   if (HARAKAT.test(text)) return false;
   if (/(^|\s)[\u064B-\u065F\u0670]/.test(text)) return false;
   // A single Arabic letter standing as its own word is a word the extractor split ("تجا ز" for "تجاوز"), not a word.
@@ -101,7 +102,7 @@ export function quotable(s) {
 export function strongestBullet(profile, locale) {
   const bullets = [];
   for (const e of profile.experience || []) for (const b of e.bullets || []) {
-    const t = b.text && b.text[locale];
+    const t = withoutPaginationLines(b.text && b.text[locale]);
     if (t && t.trim() && quotable(t)) {
       const clean = t.trim();
       const last = clean.split(/\s+/).pop() || '';
@@ -119,10 +120,10 @@ export function strongestBullet(profile, locale) {
 // The role the letter names is the CV's headline, not the first job title: a job title can carry the dates it was
 // printed beside ("مدير حساب يناير 2022"), and a letter that opens with that reads as a machine wrote it.
 const firstRole = (profile, locale) => {
-  const headline = profile.personal && profile.personal.headline && profile.personal.headline[locale];
+  const headline = withoutPaginationLines(profile.personal && profile.personal.headline && profile.personal.headline[locale]);
   if (headline && headline.trim()) return headline.trim();
   const e = (profile.experience || [])[0];
-  const t = e && e.title ? (e.title[locale] || '') : '';
+  const t = withoutPaginationLines(e && e.title ? (e.title[locale] || '') : '');
   return t.replace(/\s*(?:\d{4}.*|(?:[A-Za-z]{3,9}\.?\s*)?\d{4})\s*$/, '').trim();
 };
 
@@ -133,14 +134,14 @@ const firstRole = (profile, locale) => {
 export function buildCoverLetter(input) {
   const { profile, locale, posting } = input;
   const ar = locale === 'ar';
-  const name = input.name || (profile.personal.fullName && profile.personal.fullName[locale]) || '';
+  const name = withoutPaginationLines(input.name || (profile.personal.fullName && profile.personal.fullName[locale]) || '');
   const role = (input.role || '').trim() || firstRole(profile, locale);
   const company = (input.company || '').trim();
   // `missing` is returned for the screen only. It never enters the letter: a letter that lists what the person cannot do
   // argues against the interview it is asking for.
   const { matched, missing } = posting && posting.trim() ? matchPosting(profile, locale, posting) : { matched: [], missing: [] };
   const bullet = strongestBullet(profile, locale);
-  const rawSummary = (profile.summary && profile.summary[locale]) || '';
+  const rawSummary = withoutPaginationLines((profile.summary && profile.summary[locale]) || '');
   const summary = quotable(rawSummary) ? tidySummary(rawSummary) : '';
 
   const lines = [];
@@ -215,4 +216,23 @@ function listWords(words, locale) {
     return words.map((w, i) => (i ? `و${w}` : w)).join(' ');
   }
   return `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
+}
+
+// New reviewed draft path: exact visible CV facts only, with user-selected
+// sections. Keyword overlap is not proof of proficiency or an ATS score.
+export function reviewedCoverFacts(profile,locale,posting){
+ const name=withoutPaginationLines(profile.personal?.fullName?.[locale]??''),headline=withoutPaginationLines(profile.personal?.headline?.[locale]??''),summary=withoutPaginationLines(profile.summary?.[locale]??'');
+ const example=strongestBullet(profile,locale)?.text??'';
+ const vocab=cvVocabulary(profile,locale),terms=[...new Set(norm(posting).split(' ').map(w=>w.replace(/^\.+|\.+$/g,'')).filter(w=>w&&(w.length>=3||ACRONYMS.has(w))&&!STOP.has(w)))];
+ return {name,headline,summary,example,matched:terms.filter(w=>vocab.has(w)).slice(0,12).map(printWord),missing:terms.filter(w=>!vocab.has(w)).slice(0,12).map(printWord)};
+}
+export function buildReviewedCoverLetter({facts,locale,role='',company='',includeSummary=true,includeExample=true,includeMatches=true}){
+ const ar=locale==='ar',r=role.trim()||facts.headline,c=company.trim(),lines=[ar?'السلام عليكم ورحمة الله وبركاته،':'Dear Hiring Manager,',''];
+ lines.push(ar?(r?(c?'أتقدّم لوظيفة '+r+' في '+c+'، وأرفق سيرتي الذاتية.':'أتقدّم لوظيفة '+r+'، وأرفق سيرتي الذاتية.'):'أتقدّم لهذه الوظيفة، وأرفق سيرتي الذاتية.'):(r?(c?'I am applying for the '+r+' role at '+c+', and my CV is attached.':'I am applying for the '+r+' role, and my CV is attached.'):'I am applying for this role, and my CV is attached.'));
+ const summary=withoutPaginationLines(facts.summary).trim(),example=withoutPaginationLines(facts.example).trim();
+ if(includeSummary&&summary)lines.push('',summary);
+ if(includeExample&&example)lines.push('',ar?'ومن الأمثلة الواردة في سيرتي:':'One example from my CV:',example);
+ if(includeMatches&&facts.matched.length)lines.push('',ar?'من الكلمات الواردة في الإعلان والمذكورة في سيرتي: '+facts.matched.slice(0,5).join('، ')+'.':'Terms in the posting that also appear in my CV: '+facts.matched.slice(0,5).join(', ')+'.');
+ lines.push('',ar?'شكرًا لوقتكم، وأتطلع إلى مناقشة طلبي.':'Thank you for your time. I look forward to discussing my application.','',facts.name.trim());
+ return lines.join('\n').trim();
 }

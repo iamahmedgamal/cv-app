@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import puppeteer from 'puppeteer-core';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+const bundle=path.resolve(process.argv[2]),origin='http://127.0.0.1:4179';
+const fixtures=JSON.parse(await fs.readFile('../services/ai-policy-lab/staging-ai-gate/clef-final-eval-20261227.json','utf8')).cases;
+const browser=await puppeteer.launch({executablePath:'/tmp/chromium',headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--disable-sync','--no-first-run','--disable-extensions']});const evidence=[];
+try{for(const [lang,id,width] of [['ar',1,390],['en',7,1440]]){
+ const ctx=await browser.createBrowserContext(),p=await ctx.newPage(),outside=[],errors=[],failed=[];await p.setViewport({width,height:900});
+ await p.setRequestInterception(true);p.on('request',r=>{const url=r.url();if(url.startsWith(origin+'/')||url.startsWith('data:')||url.startsWith('blob:'))r.continue();else{outside.push(url);r.abort()}});p.on('pageerror',e=>errors.push(e.message));p.on('requestfailed',r=>failed.push([r.url(),r.failure()?.errorText]));
+ await p.goto(origin+'/app.html?lang='+lang);await p.waitForFunction(()=>!document.querySelector('#app').hidden&&!document.querySelector('#app').inert,{timeout:20000});
+ assert.equal(await p.evaluate(()=>document.documentElement.dir),lang==='ar'?'rtl':'ltr');
+ assert.ok(await p.evaluate(()=>document.body.innerText.includes('PRIVATE OFFLINE DEMO')));
+ if(width<700)await p.click('[data-panel=preview]');
+ await p.waitForFunction(()=>document.querySelectorAll('#pages canvas').length>0,{timeout:15000});
+ await fs.mkdir(path.join(bundle,'QA'),{recursive:true});await p.screenshot({path:path.join(bundle,'QA',lang+'-editor.png')});
+ const fixture=fixtures.find(c=>c.fixture===id).input;
+ assert.equal(await p.evaluate(l=>JSON.parse(localStorage.getItem('cv-studio.document.v1')).profile.summary[l],lang),fixture.facts[0].text);
+ await p.click('#nav-cover');await p.waitForSelector('#product-cover-ai');await p.click('#product-cover-check');
+ await p.waitForSelector('#product-cover-fact-summary',{visible:true});await p.click('#product-cover-fact-summary');await p.click('#product-cover-fact-example');
+ await p.$eval('#product-cover-requirements',(e,values)=>{e.value=values.join('\n');e.dispatchEvent(new Event('input'));},fixture.requirements.map(r=>r.text));
+ assert.equal(await p.$eval('#product-cover-request',e=>e.disabled),true);await p.click('#product-cover-consent');await p.click('#product-cover-request');
+ await p.waitForSelector('#product-cover-result:not([hidden])',{timeout:10000});
+ const preview=await p.$eval('#product-cover-proposal',e=>e.textContent);for(const fact of fixture.facts)assert.ok(preview.includes(fact.text));
+ assert.equal(await p.$eval('#product-cover-use',e=>e.disabled),true);await p.screenshot({path:path.join(bundle,'QA',lang+'-cover-review.png')});
+ await p.click('#product-cover-ack');await p.waitForFunction(()=>!document.querySelector('#product-cover-use').disabled);await p.click('#product-cover-use');assert.equal(await p.$eval('.cover-text',e=>e.value),preview);
+ await p.click('#nav-editor');if(width<700)await p.click('#edit-tab');await p.waitForSelector('#local-voice-panel');await p.$eval('#local-voice-panel',e=>{e.open=true});
+ const draft=await p.$('#local-voice-panel textarea');const appended=lang==='ar'?'راجعت سجل طلبات تجريبي.':'Reviewed a fictional order log.';
+ await draft.type(appended);assert.equal(await p.$eval('#local-voice-panel .primary',e=>e.disabled),true);await p.click('#local-voice-panel input[type=checkbox]');await p.click('#local-voice-panel .primary');
+ await p.waitForFunction((l,t)=>JSON.parse(localStorage.getItem('cv-studio.document.v1')).profile.summary[l].includes(t),{},lang,appended);
+ assert.ok(await p.evaluate(l=>JSON.parse(localStorage.getItem('cv-studio.document.v1')).profile.summary[l],lang).then(x=>x.includes(fixture.facts[0].text)&&x.includes(appended)));
+ assert.deepEqual(outside,[]);assert.deepEqual(errors,[]);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ evidence.push({lang,width,direction:true,actualCanvas:true,trialReview:true,manualTranscriptAppend:true,externalRequests:outside.length,pageErrors:errors.length});
+ await p.screenshot({path:path.join(bundle,'QA',lang+'-voice-review.png')});await ctx.close();console.log('PASS packaged offline browser',lang,JSON.stringify(evidence.at(-1)));
+}}finally{await browser.close()}
+await fs.writeFile(path.join(bundle,'QA','results.json'),JSON.stringify(evidence,null,2)+'\n');

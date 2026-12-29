@@ -1,5 +1,5 @@
 {
- "note": "English CV with missing English text: resolver warns missing_text and never fills it by itself.",
+ "note": "English CV with Arabic text that has no English yet: the Arabic prints as it is in the preview and the export (Muse 2026-12-28; this replaces the old silent-gap behaviour).",
  "lines": [
   "Ahmed Gamal",
   "Key Account Manager",
@@ -7,11 +7,14 @@
   "+20 100 123 4567",
   "Cairo, Egypt",
   "linkedin.com/in/test-user",
+  "Summary",
+  "مدير حساب بخبرة 5 سنوات في إدارة العملاء لدى Orange Egypt وVodafone، حققت زيادة 25% في الإيرادات باستخدام C++ و SQL و CRM.",
   "Experience",
   "Key Account Manager",
   "Orange Egypt | Cairo",
   "Jan 2022 – Jun 2024",
   "Managed 40 key accounts worth EGP 3.5M",
+  "خفض معدل فقدان العملاء بنسبة 12% خلال C# و .NET",
   "Sales Representative",
   "Vodafone Egypt",
   "Mar 2019 – Dec 2021",

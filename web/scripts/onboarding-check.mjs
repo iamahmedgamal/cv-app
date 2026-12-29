@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import { onboardingDestination as gate } from '../src/onboarding-gate.js';
+const g=(o={})=>gate({ready:true,uid:null,linkedUid:null,hasLocalWork:false,...o});
+assert.equal(g({ready:false}),'checking');
+assert.equal(g({ready:false,uid:'cached'}),'checking');
+assert.equal(g(),'sign-in');
+assert.equal(g({linkedUid:'old',hasLocalWork:true}),'sign-in');
+assert.equal(g({uid:'  '}),'sign-in');
+assert.equal(g({uid:'cached',linkedUid:'cached',hasLocalWork:true}),'workspace');
+assert.equal(g({uid:'new',linkedUid:'old',hasLocalWork:true}),'different-owner');
+assert.equal(g({uid:'new',hasLocalWork:true}),'guest-migration');
+assert.equal(g({uid:'new',linkedUid:'new',hasLocalWork:true}),'workspace');
+assert.equal(g({uid:'new',ownerStorageFailed:true}),'owner-storage-error');
+assert.equal(g({uid:'cached',deletionPending:true}),'deletion');
+assert.equal(g({uid:null,linkedUid:'cached',hasLocalWork:true}),'sign-in');
+console.log('12/12 onboarding destination assertions passed');

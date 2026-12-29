@@ -1,7 +1,7 @@
 // Pure-logic proof for the six-template studio. Run: node scripts/studio-check.mjs
 import assert from 'node:assert/strict';
 import { resolve } from '../../contracts/reference/resolve.mjs';
-import { SIX_TEMPLATES, migrateTemplateId, atsCheck, keywordMatch, duplicateCv, languageTwin, deleteCv, importStartsTicked, arrangeImportedSection, mergeImportedSection, jsonBackup, parseBackup, docxBytes, crc32 } from '../src/studio.js';
+import { SIX_TEMPLATES, migrateTemplateId, atsCheck, atsTemplateRisk, keywordMatch, duplicateCv, languageTwin, deleteCv, importStartsTicked, arrangeImportedSection, mergeImportedSection, jsonBackup, parseBackup, docxBytes, crc32 } from '../src/studio.js';
 import { mergeOnSignIn, pdfFileName, planSave, readAccount } from '../src/shape.js';
 import { parseCv } from '../src/import/parse.js';
 
@@ -24,7 +24,7 @@ const doc = () => ({
   },
   cvs: [{ id: 'cv1', name: 'Sara CV', locale: 'en', templateId: 'clean-1', preset: 'international',
     sections: ['summary', 'experience', 'education', 'skills', 'languages', 'courses'].map((kind, i) => ({ id: kind, kind, visible: true, order: i })),
-    fields: {}, style: { dateFormat: 'MMM YYYY', digits: 'latin', fontSizeScale: 1, fitTarget: 1 }, updatedAtMillis: 100 }],
+    fields: {}, style: { dateFormat: 'MMM YYYY', digits: 'latin', fontSizeScale: 1, fitTarget: 1, layoutVersion:'ats-v3', variant:'a' }, updatedAtMillis: 100 }],
 });
 
 ok('exactly six templates, one ATS-safe default, creative warned', () => {
@@ -38,37 +38,56 @@ ok('every legacy template migrates into the six', () => {
     assert.ok(SIX_TEMPLATES.some(t => t.id === migrateTemplateId(id)), id);
   }
 });
-ok('ATS check: clean CV passes, creative+photo+3 pages warned', () => {
-  const d = doc();
-  const good = Object.fromEntries(atsCheck({ doc: d, cv: d.cvs[0], pageCount: 1 }).map(c => [c.id, c.level]));
-  assert.deepEqual([good.template, good.contact, good.headings, good.pages], ['ok', 'ok', 'ok', 'ok']);
-  // Text layer is measured from extracted export text, never asserted: unmeasured is unknown,
-  // extracted-with-identity is ok, extracted-empty is bad, text without name/email warns.
-  assert.equal(good.textlayer, 'unknown');
-  const tl = (pdfText) => atsCheck({ doc: d, cv: d.cvs[0], pageCount: 1, pdfText }).find(c => c.id === 'textlayer').level;
-  assert.equal(tl('Sara Ali Accountant sara@example.com Excel SAP'), 'ok');
-  assert.equal(tl(''), 'bad');
-  assert.equal(tl('lorem ipsum dolor sit amet consectetur'), 'warn');
-  d.cvs[0].templateId = 'creative-1';
-  d.profile.personal.photo = 'data:image/jpeg;base64,x';
-  d.cvs[0].fields = { 'personal.photo': { visible: true } };
-  const bad = Object.fromEntries(atsCheck({ doc: d, cv: d.cvs[0], pageCount: 3 }).map(c => [c.id, c.level]));
-  assert.deepEqual([bad.template, bad.photo, bad.pages], ['bad', 'warn', 'warn']);
-  assert.equal(atsCheck({ doc: d, cv: d.cvs[0], pageCount: 0 }).find(c => c.id === 'pages').level, 'unknown');
-  // Printed order follows the sections' `order`, not array position (restored/synced docs may differ).
-  const shuffled = doc();
-  shuffled.cvs[0].sections = [...shuffled.cvs[0].sections].reverse();
-  assert.equal(atsCheck({ doc: shuffled, cv: shuffled.cvs[0], pageCount: 1 }).find(c => c.id === 'order').level, 'ok');
-  // The service-worker preset prints the photo without an explicit toggle; ATS must still warn.
-  const sw = doc(); sw.cvs[0].preset = 'service-worker'; sw.profile.personal.photo = 'data:image/jpeg;base64,x';
-  assert.equal(atsCheck({ doc: sw, cv: sw.cvs[0], pageCount: 1 }).find(c => c.id === 'photo').level, 'warn');
-  // Hidden contact fields do not count as contact on the printed page.
-  const hidden = doc(); hidden.cvs[0].fields = { 'personal.email': { visible: false }, 'personal.phone': { visible: false } };
-  assert.equal(atsCheck({ doc: hidden, cv: hidden.cvs[0], pageCount: 1 }).find(c => c.id === 'contact').level, 'bad');
+const check = (d, pageCount = 1, pdfText = null) => {
+  const cv=d.cvs[0],resolved=resolve(d,cv.id);
+  return Object.fromEntries(atsCheck({doc:d,cv,resolved,pageCount,pdfText}).map(x=>[x.id,x]));
+};
+const resolvedText = r => [
+  (r.header.name||[]).map(x=>x.text).join(''),
+  (r.header.headline||[]).map(x=>x.text).join(''),
+  ...(r.header.contacts||[]).map(c=>c.runs.map(x=>x.text).join('')),
+  ...r.sections.flatMap(s=>[s.title.text,...s.items.flatMap(i=>i.lines.map(l=>l.runs.map(x=>x.text).join('')))])
+].join('\n');
+ok('ATS preflight reports layout risk not parser certification, actual extraction samples', () => {
+  const d=doc(),cv=d.cvs[0],good=check(d);
+  assert.deepEqual([good.template.level,good.contact.level,good.headings.level,good.pages.level],['ok','ok','ok','ok']);
+  assert.equal(good.textlayer.level,'unknown');
+  assert.equal(check(d,1,'Sara Ali Accountant sara@example.com Excel SAP').textlayer.level,'warn');
+  assert.equal(check(d,1,'').textlayer.level,'bad');
+  assert.equal(check(d,1,resolvedText(resolve(d,cv.id))).textlayer.level,'ok');
+  cv.templateId='creative-1'; d.profile.personal.photo='data:image/jpeg;base64,x';cv.fields={'personal.photo':{visible:true}};
+  assert.deepEqual([check(d,3).template.level,check(d,3).photo.level,check(d,3).pages.level],['warn','warn','warn']);
+  assert.equal(check(d,0).pages.level,'unknown');
+  assert.equal(atsTemplateRisk(cv),'complex');
+  cv.templateId='clean-1';cv.style.variant='b';assert.equal(atsTemplateRisk(cv),'check');
+  cv.style.variant='a';assert.equal(atsTemplateRisk(cv),'simple');
+  cv.style.layoutVersion='choice-required';assert.equal(atsTemplateRisk(cv),'unknown');
+});
+ok('ATS visible content only: selected sections, item filters, hidden dates/skills/contacts and renamed headings',()=>{
+  const d=doc(),cv=d.cvs[0];cv.sections.reverse();
+  assert.equal(check(d).order.level,'ok');
+  cv.fields={'personal.email':{visible:false},'personal.phone':{visible:false},'experience.e1.end':{visible:false},'skills.s0':{visible:false}};
+  assert.equal(check(d).contact.level,'bad');
+  assert.equal(check(d).dates.detail,'0/1');
+  assert.equal(check(d).skills.detail,'4');
+  cv.sections.find(x=>x.kind==='skills').visible=false;assert.equal(check(d).skills.detail,'0');
+  cv.sections.find(x=>x.kind==='experience').itemIds=[];assert.equal(check(d).dates.detail,'0/0');
+  cv.sections.find(x=>x.kind==='summary').titleOverride={en:'My story'};
+  assert.equal(check(d).headings.level,'warn');
+  d.profile.personal.photo='data:image/jpeg;base64,x';cv.preset='service-worker';
+  assert.equal(check(d).photo.level,'warn');
+});
+ok('missing resolved document stays unknown; Arabic visual-order extraction warns',()=>{
+  const d=doc();const cv=d.cvs[0];
+  assert.equal(atsCheck({doc:d,cv,pdfText:'Sara'}).find(c=>c.id==='textlayer').level,'unknown');
+  cv.locale='ar';const r=resolve(d,cv.id);const exact=resolvedText(r);
+  assert.equal(check(d,1,exact).textlayer.level,'ok');
+  assert.equal(check(d,1,exact.replace('سارة علي','علي سارة')).textlayer.level,'warn');
+  assert.equal(check(d,1,exact.replace('سارة علي','سارة\u202aعلي')).textlayer.level,'ok');
 });
 ok('keyword match splits present and missing, drops stopwords', () => {
   const d = doc();
-  const kw = keywordMatch(d, d.cvs[0], 'We need an accountant with Excel, SAP and Oracle experience and strong reporting');
+  const kw = keywordMatch(resolve(d,d.cvs[0].id), 'We need an accountant with Excel, SAP and Oracle experience and strong reporting');
   assert.ok(kw.matched.includes('excel') && kw.matched.includes('sap'));
   assert.ok(kw.missing.includes('oracle'));
   assert.ok(!kw.missing.includes('with'));
@@ -78,9 +97,11 @@ ok('keyword match splits present and missing, drops stopwords', () => {
   sub.profile.summary.en = 'excellent javascript work';
   sub.profile.skills = [];
   sub.profile.personal.photo = 'data:image/jpeg;base64,b3JhY2xlZXhjZWw=';
-  const kw2 = keywordMatch(sub, sub.cvs[0], 'excel java oracle');
+  const kw2 = keywordMatch(resolve(sub,sub.cvs[0].id), 'excel java oracle');
   assert.deepEqual(kw2.matched, []);
   assert.deepEqual(kw2.missing, ['excel', 'java', 'oracle']);
+  d.cvs[0].sections.find(s=>s.kind==='skills').visible=false;
+  assert.ok(keywordMatch(resolve(d,d.cvs[0].id),'Excel SAP').missing.includes('excel'));
 });
 ok('duplicate for a job + language twin + delete guards', () => {
   const d = doc();
