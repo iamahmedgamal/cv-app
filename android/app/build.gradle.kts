@@ -1,11 +1,14 @@
 import java.security.MessageDigest
 
 plugins {
-    id("com.google.gms.google-services")
+    id("com.google.gms.google-services") apply false
     id("com.android.application")
     kotlin("android")
     kotlin("plugin.serialization")
     id("org.jetbrains.kotlin.plugin.compose")
+}
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
 }
 
 // A deliberately offline, debug-only engine lab; never substitute the main library or signing identity.

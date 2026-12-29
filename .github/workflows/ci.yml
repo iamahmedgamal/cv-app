@@ -108,9 +108,16 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
-      - name: Compile :app and its unit-test sources
+      - name: Compile :app, assemble Debug APK, and compile unit-test sources
         working-directory: android
-        run: gradle :app:compileDebugKotlin :app:compileDebugUnitTestKotlin -PcontractsDir="$GITHUB_WORKSPACE/contracts" --stacktrace
+        run: gradle :app:assembleDebug :app:compileDebugUnitTestKotlin -PcontractsDir="$GITHUB_WORKSPACE/contracts" --stacktrace
+
+      - name: Upload CVLineo Debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: CVLineo-debug-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
 
       # The app tests that need nothing this repository does not already have. Named one by one, so this step runs
       # exactly these three classes and cannot grow a silent pass over tests that would fail for a missing fixture.
