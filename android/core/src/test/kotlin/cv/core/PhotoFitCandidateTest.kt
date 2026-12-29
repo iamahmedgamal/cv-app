@@ -11,7 +11,7 @@ class PhotoFitCandidateTest {
         val file = File(System.getProperty("contractsDir"), "corpus/expected/05-ar-minimal.resolved.json")
         val cv = Codec.json.decodeFromString(ResolvedCv.serializer(), file.readText())
         return cv.copy(templateId="clean-1", header=cv.header.copy(photo=if (visible) fixture else null),
-            style=JsonObject(cv.style + mapOf("layoutVersion" to JsonPrimitive(version),"photoShape" to JsonPrimitive("round"))),render=null)
+            style=JsonObject(cv.style + mapOf("layoutVersion" to JsonPrimitive(version),"variant" to JsonPrimitive("a"),"photoShape" to JsonPrimitive("round"))),render=null)
     }
     @Test fun allSizesMatchRegistryAndRoundAliasIsVersioned() {
         val t = Json.parseToJsonElement(File(System.getProperty("contractsDir"), "tokens.json").readText()).jsonObject

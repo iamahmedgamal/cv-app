@@ -53,6 +53,9 @@ android {
     compileSdk = 36
     defaultConfig {
         applicationId = ((project.findProperty("cvPackageId") as String?) ?: "app.cvbuilder.local") + if (aiConnectedLab) ".lab.ai" else if (onboardingLab) ".lab.onboarding" else if (restoreLab) ".lab.restore" else if (voiceLab) ".lab.voice" else if (offlineLab) ".lab" else ""
+        if (!file("google-services.json").exists()) {
+            resValue("string", "default_web_client_id", "")
+        }
         buildConfigField("boolean", "CV_OFFLINE_LAB", offlineLab.toString())
         buildConfigField("boolean", "CV_VERSIONED_EXPORT", versionedExport.toString())
         buildConfigField("boolean", "CV_AI_POLICY_LAB", aiPolicyLab.toString())
