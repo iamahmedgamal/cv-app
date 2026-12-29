@@ -85,6 +85,11 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit) {
                             Chevron()
                         }
                         Hairline()
+                        ClickRow({ go(Screen.FreeAiStudio) }) {
+                            Text(if (env.lang == "ar") "مساعد CVLineo الذكي (مجاني)" else "CVLineo AI Studio (Free)", Modifier.weight(1f))
+                            Chevron()
+                        }
+                        Hairline()
                         ClickRow({ go(Screen.Website) }) {
                             Text(env.t("ui.home.website"), Modifier.weight(1f))
                             Chevron()
@@ -146,6 +151,11 @@ fun HomeScreen(vm: AppViewModel, go: (Screen) -> Unit) {
                         Hairline()
                         ClickRow({ go(Screen.CoverList) }) {
                             Text(env.t("ui.home.coverLetters"), Modifier.weight(1f))
+                            Chevron()
+                        }
+                        Hairline()
+                        ClickRow({ go(Screen.FreeAiStudio) }) {
+                            Text(if (env.lang == "ar") "مساعد CVLineo الذكي (مجاني)" else "CVLineo AI Studio (Free)", Modifier.weight(1f))
                             Chevron()
                         }
                         Hairline()
