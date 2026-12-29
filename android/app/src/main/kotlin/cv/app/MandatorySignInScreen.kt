@@ -13,7 +13,12 @@ import cv.core.AccountController
 import cv.core.AccountState
 
 @Composable
-internal fun MandatorySignInScreen(vm: AppViewModel, accounts: AccountController, state: AccountState) {
+internal fun MandatorySignInScreen(
+    vm: AppViewModel,
+    accounts: AccountController,
+    state: AccountState,
+    onContinueOffline: (() -> Unit)? = null,
+) {
     val env = LocalEnv.current
     val ar = env.lang == "ar"
     val ctx = LocalContext.current
@@ -35,10 +40,15 @@ internal fun MandatorySignInScreen(vm: AppViewModel, accounts: AccountController
     Page(copy("Welcome to CVLineo", "أهلاً بك في CVLineo"), null) { pad ->
         ListPage(pad) {
             item { RowTitle(copy("Your own CV workspace", "مساحة سيرتك الذاتية")) }
-            item { Muted(copy("Sign in once to start Free or Pro. After sign-in, you can keep editing and exporting saved CVs offline.", "سجّل الدخول مرة واحدة للبدء، سواء مجانًا أو Pro. بعد تسجيل الدخول تقدر تعدّل وتصدّر سيرك المحفوظة من غير إنترنت.")) }
+            item { Muted(copy("Sign in to sync across devices, or start immediately for free on this device.", "سجّل الدخول للمزامنة بين أجهزتك، أو ابدأ مجانًا فوراً على هذا الجهاز بدون حساب.")) }
             item {
                 if (state == AccountState.Unknown) StatusText(env.t("ui.account.checking"))
                 else PrimaryButton(if(BuildConfig.CV_ONBOARDING_LAB) copy("Simulate sign-in (QA only)", "محاكاة الدخول (اختبار فقط)") else copy("Continue with Google", "المتابعة باستخدام Google"), { accounts.signIn() }, Modifier.fillMaxWidth())
+            }
+            if (onContinueOffline != null) {
+                item {
+                    SecondaryButton(copy("Start free without an account", "ابدأ مجانًا بدون حساب"), onContinueOffline, Modifier.fillMaxWidth())
+                }
             }
             if (state is AccountState.Failed) item { StatusText(copy("Sign-in did not finish. Your local drafts are unchanged. Check your connection and try again.", "تسجيل الدخول ما اكتملش. مسوداتك المحلية زي ما هي. راجع الاتصال وحاول تاني.")) }
             if (state != AccountState.Unknown && vm.hasGuestRecovery()) item {

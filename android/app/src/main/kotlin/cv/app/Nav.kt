@@ -24,4 +24,5 @@ sealed class Screen {
     data class CoverEdit(val id: String) : Screen()
     object Website : Screen()
     object ImportCv : Screen()
+    object FreeAiStudio : Screen()
 }

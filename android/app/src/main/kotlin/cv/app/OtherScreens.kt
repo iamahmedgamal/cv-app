@@ -304,6 +304,8 @@ fun SettingsScreen(vm: AppViewModel, go: (Screen) -> Unit, back: () -> Unit) {
                 ClickRow({ go(Screen.Trash) }) { RowTitle(env.t("ui.trash.title"), Modifier.weight(1f)); Chevron() }
                 Hairline()
                 ClickRow({ go(Screen.Backup) }) { RowTitle(env.t("ui.backup.title"), Modifier.weight(1f)); Chevron() }
+                Hairline()
+                ClickRow({ go(Screen.FreeAiStudio) }) { RowTitle(if (env.lang == "ar") "مساعد CVLineo الذكي (مجاني)" else "CVLineo AI Studio (Free)", Modifier.weight(1f)); Chevron() }
                 if (BuildConfig.CV_AI_POLICY_LAB) {
                     Hairline()
                     ClickRow({ go(Screen.AiPolicyLab) }) { RowTitle(if (env.lang == "ar") "معاينة رصيد الذكاء الاصطناعي (تجريبية)" else "AI credit preview (lab)", Modifier.weight(1f)); Chevron() }

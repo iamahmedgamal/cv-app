@@ -125,6 +125,7 @@ jobs:
         working-directory: android
         run: |
           gradle :app:testDebugUnitTest -PcontractsDir="$GITHUB_WORKSPACE/contracts" \
+            -PbuildStamp="build=${GITHUB_SHA::7}" -PbuildDirty=0 \
             --tests 'cv.app.MeasureTest' --tests 'cv.app.StyleBlockTest' --tests 'cv.app.PdfGlyphsTest' \
             --tests 'cv.app.ScreenHarnessTest' --tests 'cv.app.PreviewFontsTest' --stacktrace
 

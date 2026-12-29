@@ -144,7 +144,11 @@ fun Root(vm: AppViewModel, accounts: AccountController) {
             }
         }
         OnboardingDestination.DELETION_RECOVERY -> AccountScreen(vm, accounts, null)
-        OnboardingDestination.CHECKING, OnboardingDestination.SIGN_IN -> MandatorySignInScreen(vm, accounts, state)
+        OnboardingDestination.CHECKING, OnboardingDestination.SIGN_IN -> {
+            var guestOffline by remember { mutableStateOf(false) }
+            if (guestOffline) WorkspaceRoot(vm, accounts)
+            else MandatorySignInScreen(vm, accounts, state, onContinueOffline = { guestOffline = true })
+        }
     }
 }
 
@@ -178,5 +182,6 @@ private fun WorkspaceRoot(vm: AppViewModel, accounts: AccountController) {
         Screen.Website -> WebsiteScreen(vm, ::back)
         is Screen.Ats -> AtsScreen(vm, s.cvId, ::back)
         Screen.ImportCv -> ImportScreen(vm, ::go, ::back)
+        Screen.FreeAiStudio -> FreeAiStudioScreen(vm, ::back)
     }
 }
